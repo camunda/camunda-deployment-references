@@ -169,6 +169,10 @@
     {
       "version": "1.11.0-debian-12-r19",
       "newDigest": "sha256:3e52f3d64e293ee4fba48f564dda6ff02b6753392472b9cc0e39107b766e82f1"
+    },
+    {
+      "version": "1.11.0-debian-12-r20",
+      "newDigest": "sha256:864f3e84d26ac9618ce15ac197086b6f908119cdcfd3e4057fcb754e0a3d6554"
     }
   ]
 }
