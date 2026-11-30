@@ -75,7 +75,7 @@
   ],
   customDatasources: {
     'azure-postgresql-flexible-server': {
-      description: 'PostgreSQL major versions that Azure Database for PostgreSQL Flexible Server offers, from its Microsoft Learn page, which answers `Accept: text/plain` with Markdown. Only the headings without a suffix count: the azurerm provider rejects the `(preview)` ones (#4159), and `(Extended Support)` ones are older.',
+      description: 'PostgreSQL major versions that Azure Database for PostgreSQL Flexible Server offers, from its Microsoft Learn page, which answers `Accept: text/plain` with Markdown. Only the headings without a suffix count: the azurerm provider rejects the `(preview)` ones (#4159), and `(Extended Support)` ones are older. The filter matches only the heading format `## PostgreSQL version <n>`: if Microsoft changes it, those versions no longer match and Renovate proposes no update for them, so check the page headings first when an update is missing.',
       defaultRegistryUrlTemplate: 'https://learn.microsoft.com/en-us/azure/postgresql/configure-maintain/concepts-supported-versions',
       format: 'plain',
       transformTemplates: [
