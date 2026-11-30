@@ -25,10 +25,13 @@ get_subctl_version() {
     echo "$version"
 }
 
-SUBCTL_VERSION=$(get_subctl_version "$CLUSTER_0")
-SUBCTL_VERSION_1=$(get_subctl_version "$CLUSTER_1")
+# Support both the 0-indexed (CLUSTER_0/CLUSTER_1) and 1-indexed (CLUSTER_1_NAME/CLUSTER_2_NAME) naming conventions.
+C0="${CLUSTER_0:-${CLUSTER_1_NAME:-}}"
+C1="${CLUSTER_1:-${CLUSTER_2_NAME:-}}"
+SUBCTL_VERSION=$(get_subctl_version "$C0")
+SUBCTL_VERSION_1=$(get_subctl_version "$C1")
 if [ "$SUBCTL_VERSION" != "$SUBCTL_VERSION_1" ]; then
-    echo "Submariner versions differ: $SUBCTL_VERSION in $CLUSTER_0, $SUBCTL_VERSION_1 in $CLUSTER_1. Wait for the ACM upgrade to finish and retry." >&2
+    echo "Submariner versions differ: $SUBCTL_VERSION in $C0, $SUBCTL_VERSION_1 in $C1. Wait for the ACM upgrade to finish and retry." >&2
     exit 1
 fi
 
