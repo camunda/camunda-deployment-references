@@ -25,8 +25,9 @@ Outputs:
 | name | description | required | default |
 | --- | --- | --- | --- |
 | `vault-addr` | <p>Vault address (typically secrets.VAULT_ADDR).</p> | `true` | `""` |
-| `vault-role-id` | <p>Vault AppRole role id (typically secrets.VAULT<em>ROLE</em>ID).</p> | `true` | `""` |
-| `vault-secret-id` | <p>Vault AppRole secret id (typically secrets.VAULT<em>SECRET</em>ID).</p> | `true` | `""` |
+| `vault-jwt-path` | <p>Vault JWT auth mount path (typically secrets.VAULT<em>JWT</em>PATH).</p> | `true` | `""` |
+| `vault-jwt-role` | <p>Vault JWT role (typically secrets.VAULT<em>JWT</em>ROLE).</p> | `true` | `""` |
+| `vault-jwt-audience` | <p>GitHub OIDC audience of the Vault JWT role (typically secrets.VAULT<em>JWT</em>AUDIENCE).</p> | `true` | `""` |
 | `vault-secret-path` | <p>Vault KV v2 data path holding the basic-auth credentials. Defaults to the shared <code>ci/common</code> secret already used by other workflows: its <code>CI_CAMUNDA_USER_TEST_CLIENT_ID</code> / <code>CI_CAMUNDA_USER_TEST_CLIENT_SECRET</code> keys are reused here as the Camunda basic-auth username/password (the chart provisions a local user matching them via the generated overlay values).</p> | `false` | `secret/data/products/infrastructure-experience/ci/common` |
 
 
@@ -52,14 +53,20 @@ This action is a `composite` action.
     # Required: true
     # Default: ""
 
-    vault-role-id:
-    # Vault AppRole role id (typically secrets.VAULT_ROLE_ID).
+    vault-jwt-path:
+    # Vault JWT auth mount path (typically secrets.VAULT_JWT_PATH).
     #
     # Required: true
     # Default: ""
 
-    vault-secret-id:
-    # Vault AppRole secret id (typically secrets.VAULT_SECRET_ID).
+    vault-jwt-role:
+    # Vault JWT role (typically secrets.VAULT_JWT_ROLE).
+    #
+    # Required: true
+    # Default: ""
+
+    vault-jwt-audience:
+    # GitHub OIDC audience of the Vault JWT role (typically secrets.VAULT_JWT_AUDIENCE).
     #
     # Required: true
     # Default: ""
