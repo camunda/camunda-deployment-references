@@ -7,11 +7,14 @@ inputs:
     vault-addr:
         description: The URL of the Vault server
         required: true
-    vault-role-id:
-        description: The Vault Role ID
+    vault-jwt-path:
+        description: Vault JWT auth mount path (typically secrets.VAULT_JWT_PATH).
         required: true
-    vault-secret-id:
-        description: The Vault Secret ID
+    vault-jwt-role:
+        description: Vault JWT role (typically secrets.VAULT_JWT_ROLE).
+        required: true
+    vault-jwt-audience:
+        description: GitHub OIDC audience of the Vault JWT role (typically secrets.VAULT_JWT_AUDIENCE).
         required: true
     aws-profile:
         description: AWS CLI profile name
@@ -28,9 +31,10 @@ runs:
           uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
           with:
               url: ${{ inputs.vault-addr }}
-              method: approle
-              roleId: ${{ inputs.vault-role-id }}
-              secretId: ${{ inputs.vault-secret-id }}
+              method: jwt
+              path: ${{ inputs.vault-jwt-path }}
+              role: ${{ inputs.vault-jwt-role }}
+              jwtGithubAudience: ${{ inputs.vault-jwt-audience }}
               exportEnv: false
               secrets: |
                   secret/data/products/infrastructure-experience/ci/common AWS_ACCESS_KEY;

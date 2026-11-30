@@ -9,8 +9,9 @@ Import AWS Secrets from Vault and configure AWS CLI profile
 | name | description | required | default |
 | --- | --- | --- | --- |
 | `vault-addr` | <p>The URL of the Vault server</p> | `true` | `""` |
-| `vault-role-id` | <p>The Vault Role ID</p> | `true` | `""` |
-| `vault-secret-id` | <p>The Vault Secret ID</p> | `true` | `""` |
+| `vault-jwt-path` | <p>Vault JWT auth mount path (typically secrets.VAULT<em>JWT</em>PATH).</p> | `true` | `""` |
+| `vault-jwt-role` | <p>Vault JWT role (typically secrets.VAULT<em>JWT</em>ROLE).</p> | `true` | `""` |
+| `vault-jwt-audience` | <p>GitHub OIDC audience of the Vault JWT role (typically secrets.VAULT<em>JWT</em>AUDIENCE).</p> | `true` | `""` |
 | `aws-profile` | <p>AWS CLI profile name</p> | `true` | `""` |
 | `aws-region` | <p>AWS region</p> | `true` | `""` |
 
@@ -30,14 +31,20 @@ This action is a `composite` action.
     # Required: true
     # Default: ""
 
-    vault-role-id:
-    # The Vault Role ID
+    vault-jwt-path:
+    # Vault JWT auth mount path (typically secrets.VAULT_JWT_PATH).
     #
     # Required: true
     # Default: ""
 
-    vault-secret-id:
-    # The Vault Secret ID
+    vault-jwt-role:
+    # Vault JWT role (typically secrets.VAULT_JWT_ROLE).
+    #
+    # Required: true
+    # Default: ""
+
+    vault-jwt-audience:
+    # GitHub OIDC audience of the Vault JWT role (typically secrets.VAULT_JWT_AUDIENCE).
     #
     # Required: true
     # Default: ""
