@@ -8,13 +8,13 @@ inputs:
         description: The URL of the Vault server
         required: true
     vault-jwt-path:
-        description: Vault JWT auth mount path (typically secrets.VAULT_JWT_PATH).
+        description: 'Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`. The calling job needs `id-token: write`.'
         required: true
     vault-jwt-role:
-        description: Vault JWT role (typically secrets.VAULT_JWT_ROLE).
+        description: Vault JWT role, typically `secrets.VAULT_JWT_ROLE`.
         required: true
     vault-jwt-audience:
-        description: GitHub OIDC audience of the Vault JWT role (typically secrets.VAULT_JWT_AUDIENCE).
+        description: GitHub OIDC audience of the Vault JWT role, typically `secrets.VAULT_JWT_AUDIENCE`.
         required: true
     aws-profile:
         description: AWS CLI profile name

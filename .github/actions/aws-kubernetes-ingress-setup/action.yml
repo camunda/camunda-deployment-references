@@ -50,13 +50,14 @@ inputs:
         description: Vault server address (required when use-wildcard-cert is true)
         required: false
     vault-jwt-path:
-        description: Vault JWT auth mount path (typically secrets.VAULT_JWT_PATH).
+        description: 'Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH` (required when use-wildcard-cert is true). The calling job needs `id-token:
+            write`.'
         required: false
     vault-jwt-role:
-        description: Vault JWT role (typically secrets.VAULT_JWT_ROLE).
+        description: Vault JWT role, typically `secrets.VAULT_JWT_ROLE` (required when use-wildcard-cert is true).
         required: false
     vault-jwt-audience:
-        description: GitHub OIDC audience of the Vault JWT role (typically secrets.VAULT_JWT_AUDIENCE).
+        description: GitHub OIDC audience of the Vault JWT role, typically `secrets.VAULT_JWT_AUDIENCE` (required when use-wildcard-cert is true).
         required: false
 
 runs:
