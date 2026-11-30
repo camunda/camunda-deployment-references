@@ -795,9 +795,11 @@ jobs:
                   namespace: ${{ env.CAMUNDA_NAMESPACE }}
                   # Plaintext in-cluster Elasticsearch is intentional in the OpenShift domain variant;
                   # TLS-to-database is validated in camunda-platform-helm. Refs #4257.
+                  # No distro gating: the warning fires only when global.tls.caBundle is set,
+                  # which only the OpenShift domain variant does, so these match nothing elsewhere.
                   exclude-patterns: |-
-                      ${{ matrix.distro.type == 'openshift' && "the secondary-storage URL 'http://elasticsearch-es-http:9200' is plaintext" || '' }}
-                      ${{ matrix.distro.type == 'openshift' && "optimize.database.elasticsearch.url.protocol is plaintext 'http'" || '' }}
+                      the secondary-storage URL 'http://elasticsearch-es-http:9200' is plaintext
+                      optimize.database.elasticsearch.url.protocol is plaintext 'http'
                   vault-addr: ${{ secrets.VAULT_ADDR }}
                   vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
                   vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
