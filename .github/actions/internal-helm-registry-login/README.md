@@ -13,8 +13,9 @@ Retrieves credentials from Vault automatically.
 | --- | --- | --- | --- |
 | `helm-chart-version` | <p>The Helm chart version being used. Login is only performed for non-standard versions (e.g. dev-latest).</p> | `true` | `""` |
 | `vault-addr` | <p>Vault server URL</p> | `true` | `""` |
-| `vault-role-id` | <p>Vault AppRole role ID</p> | `true` | `""` |
-| `vault-secret-id` | <p>Vault AppRole secret ID</p> | `true` | `""` |
+| `vault-jwt-path` | <p>Vault JWT auth mount path (typically secrets.VAULT<em>JWT</em>PATH).</p> | `true` | `""` |
+| `vault-jwt-role` | <p>Vault JWT role (typically secrets.VAULT<em>JWT</em>ROLE).</p> | `true` | `""` |
+| `vault-jwt-audience` | <p>GitHub OIDC audience of the Vault JWT role (typically secrets.VAULT<em>JWT</em>AUDIENCE).</p> | `true` | `""` |
 | `registry-host` | <p>The OCI registry host to authenticate against</p> | `false` | `registry.camunda.cloud` |
 
 
@@ -39,14 +40,20 @@ This action is a `composite` action.
     # Required: true
     # Default: ""
 
-    vault-role-id:
-    # Vault AppRole role ID
+    vault-jwt-path:
+    # Vault JWT auth mount path (typically secrets.VAULT_JWT_PATH).
     #
     # Required: true
     # Default: ""
 
-    vault-secret-id:
-    # Vault AppRole secret ID
+    vault-jwt-role:
+    # Vault JWT role (typically secrets.VAULT_JWT_ROLE).
+    #
+    # Required: true
+    # Default: ""
+
+    vault-jwt-audience:
+    # GitHub OIDC audience of the Vault JWT role (typically secrets.VAULT_JWT_AUDIENCE).
     #
     # Required: true
     # Default: ""
