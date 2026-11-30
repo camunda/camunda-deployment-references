@@ -10,8 +10,9 @@ cat submariner-install.sh
 # Read the installed Submariner CSV on one cluster. Polling with "oc get" works with any oc version.
 get_subctl_version() {
     local cluster="$1" csv="" version
-    for _ in $(seq 1 60); do
-        csv=$(oc --context "$cluster" -n submariner-operator get subscriptions.operators.coreos.com/submariner \
+    local deadline=$((SECONDS + 300))
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        csv=$(oc --request-timeout=10s --context "$cluster" -n submariner-operator get subscriptions.operators.coreos.com/submariner \
             -o jsonpath='{.status.installedCSV}' 2>/dev/null || true)
         [ -n "$csv" ] && break
         sleep 5
