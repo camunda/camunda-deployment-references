@@ -53,6 +53,10 @@ env:
 
 jobs:
     bootstrap:
+        permissions:
+            contents: read
+            checks: read
+            id-token: write
         name: Bootstrap sheet
         # Manual only: the bootstrap pulls Vault secrets and runs repo code, so it
         # is never wired to PR events (no secrets-exfiltration surface).
@@ -66,9 +70,10 @@ jobs:
               uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: approle
-                  roleId: ${{ secrets.VAULT_ROLE_ID }}
-                  secretId: ${{ secrets.VAULT_SECRET_ID }}
+                  method: jwt
+                  path: ${{ secrets.VAULT_JWT_PATH }}
+                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common GOOGLE_SHEETS_SA_KEY;
@@ -106,6 +111,7 @@ jobs:
         permissions:
             contents: read
             actions: read
+            id-token: write
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -159,8 +165,9 @@ jobs:
               uses: ./.github/actions/internal-report-event-to-sheet
               with:
                   vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   spreadsheet-id: ${{ env.SHEET_ID }}
                   event-type: failure
                   category: ${{ steps.dispatched.outputs.category }}
@@ -187,9 +194,10 @@ jobs:
               uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: approle
-                  roleId: ${{ secrets.VAULT_ROLE_ID }}
-                  secretId: ${{ secrets.VAULT_SECRET_ID }}
+                  method: jwt
+                  path: ${{ secrets.VAULT_JWT_PATH }}
+                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common SLACK_BOT_TOKEN;
@@ -251,6 +259,10 @@ jobs:
                       }
 
     report-warnings:
+        permissions:
+            contents: read
+            checks: read
+            id-token: write
         name: Report non-blocking warnings
         if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_repository.full_name == github.repository }}
         runs-on: ubuntu-latest
@@ -300,8 +312,9 @@ jobs:
               uses: ./.github/actions/internal-report-event-to-sheet
               with:
                   vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   spreadsheet-id: ${{ env.SHEET_ID }}
                   event-type: warning
                   category: helm-config-drift
