@@ -713,6 +713,11 @@ jobs:
               with:
                   release-name: ${{ env.CAMUNDA_RELEASE_NAME }}
                   namespace: ${{ env.CAMUNDA_NAMESPACE }}
+                  # Plaintext in-cluster Elasticsearch is intentional in the domain variant;
+                  # TLS-to-database is validated in camunda-platform-helm. Refs #4257.
+                  exclude-patterns: |-
+                      the secondary-storage URL 'http://elasticsearch-es-http:9200' is plaintext
+                      optimize.database.elasticsearch.url.protocol is plaintext 'http'
                   vault-addr: ${{ secrets.VAULT_ADDR }}
                   vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
                   vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
