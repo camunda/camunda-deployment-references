@@ -36,6 +36,15 @@
       matchDatasources: ['custom.openshift-acm'],
       allowedVersions: '<3',
     },
+    {
+      matchDatasources: ['custom.azure-postgresql-flexible-server'],
+      matchUpdateTypes: ['major'],
+      draftPR: true,
+      prBodyNotes: [
+        '⚠️ **Breaking Changes Possible** ⚠️',
+        'This is a major PostgreSQL upgrade. PostgreSQL major upgrades are not in-place and must be reviewed; apply only at the beginning of a Camunda 8 release cycle unless explicitly approved.',
+      ],
+    },
   ],
   customManagers: [
     {
