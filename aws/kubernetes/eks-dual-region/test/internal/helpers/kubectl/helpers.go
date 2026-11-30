@@ -1461,6 +1461,9 @@ func GetClusterTopology(t *testing.T, kubectlOptions *k8s.KubectlOptions) Cluste
 // WaitForZeebeStatefulSetReadyWithSelfHeal waits for every replica of the given
 // StatefulSet to become Ready, deleting any broker pod that this wait has seen
 // Running-but-not-Ready for at least stuckTimeout so the StatefulSet recreates it.
+// It deletes at most one broker per poll and spaces consecutive deletes by a full
+// stuckTimeout (through SelfHealStuckBrokers), because restarting many brokers at
+// once storms the cross-region clusterset DNS.
 // The threshold is measured from when this wait first observed the pod
 // Running-but-not-Ready, not from the pod/container start time.
 //
@@ -1491,30 +1494,11 @@ func WaitForZeebeStatefulSetReadyWithSelfHeal(t *testing.T, kubectlOptions *k8s.
 		}
 		t.Logf("[SELF-HEAL WAIT] StatefulSet %s not ready yet (ready=%q desired=%q)", statefulSetName, ready, desired)
 
-		now := time.Now()
-		seen := map[string]bool{}
-		for _, pod := range runningNotReadyPods(t, kubectlOptions, statefulSetName) {
-			seen[pod] = true
-			if _, tracked := notReadySince[pod]; !tracked {
-				notReadySince[pod] = now
-				continue
-			}
-			if now.Sub(notReadySince[pod]) >= stuckTimeout && restarts < maxSelfHealRestarts {
-				t.Logf("[SELF-HEAL WAIT] Broker %s has been Running-but-not-Ready for at least %s since first observed; deleting it so the StatefulSet recreates it (camunda/camunda#55038)", pod, stuckTimeout)
-				if err := k8s.RunKubectlContextE(t, context.Background(), kubectlOptions, "delete", "pod", pod, "--wait=false"); err != nil {
-					t.Logf("[SELF-HEAL WAIT] failed to delete pod %s: %v", pod, err)
-				} else {
-					restarts++
-					delete(notReadySince, pod)
-				}
-			}
-		}
-		// Stop tracking pods that recovered or were already recreated.
-		for pod := range notReadySince {
-			if !seen[pod] {
-				delete(notReadySince, pod)
-			}
-		}
+		// Heal at most one stuck broker per poll and space consecutive deletes by a
+		// full stuckTimeout, exactly like the polling callers of SelfHealStuckBrokers:
+		// restarting many brokers at once storms the cross-region clusterset DNS
+		// (see the comment inside SelfHealStuckBrokers for the incident background).
+		SelfHealStuckBrokers(t, kubectlOptions, statefulSetName, notReadySince, &restarts, stuckTimeout, maxSelfHealRestarts)
 
 		if time.Now().After(deadline) {
 			t.Fatalf("[SELF-HEAL WAIT] StatefulSet %s did not become ready within %s (self-heal restarts performed: %d)", statefulSetName, overallTimeout, restarts)
@@ -1616,8 +1600,11 @@ func SelfHealStuckBrokers(t *testing.T, kubectlOptions *k8s.KubectlOptions, stat
 			// Give the replacement and every other tracked pod a full stuckTimeout
 			// before the next delete; otherwise brokers that became eligible together
 			// are all deleted one poll interval apart, which is the storm avoided above.
+			// Stamp the cooldown from the completed delete, not from the scan start,
+			// so every spacing window measures a full stuckTimeout after the deletion.
+			cooldownFrom := time.Now()
 			for key := range notReadySince {
-				notReadySince[key] = now
+				notReadySince[key] = cooldownFrom
 			}
 		}
 	}
