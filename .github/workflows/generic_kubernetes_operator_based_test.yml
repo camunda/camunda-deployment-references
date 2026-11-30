@@ -178,9 +178,10 @@ jobs:
               uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: approle
-                  roleId: ${{ secrets.VAULT_ROLE_ID }}
-                  secretId: ${{ secrets.VAULT_SECRET_ID }}
+                  method: jwt
+                  path: ${{ secrets.VAULT_JWT_PATH }}
+                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common RH_OPENSHIFT_TOKEN;
@@ -192,8 +193,9 @@ jobs:
               uses: ./.github/actions/aws-configure-cli
               with:
                   vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
@@ -388,9 +390,10 @@ jobs:
               uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: approle
-                  roleId: ${{ secrets.VAULT_ROLE_ID }}
-                  secretId: ${{ secrets.VAULT_SECRET_ID }}
+                  method: jwt
+                  path: ${{ secrets.VAULT_JWT_PATH }}
+                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common DOCKERHUB_USER;
@@ -404,8 +407,9 @@ jobs:
               if: matrix.distro.type == 'eks'
               with:
                   vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
@@ -678,8 +682,9 @@ jobs:
                   wildcard-cert-namespace: ${{ env.CAMUNDA_NAMESPACE }}
                   wildcard-cert-secret-name: ${{ env.WILDCARD_TLS_SECRET_NAME }}
                   vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
             - name: Prepare Keycloak configuration
               timeout-minutes: 5
@@ -928,8 +933,9 @@ jobs:
                   # Required inputs
                   camunda-version: ${{ steps.camunda-version.outputs.CAMUNDA_VERSION }}
                   vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
                   # Test repository configuration
                   tests-camunda-helm-chart-repo-ref: ${{ env.TESTS_CAMUNDA_HELM_CHART_REPO_REF }}
@@ -1016,9 +1022,10 @@ jobs:
               if: env.CLEANUP_CLUSTERS == 'true'
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: approle
-                  roleId: ${{ secrets.VAULT_ROLE_ID }}
-                  secretId: ${{ secrets.VAULT_SECRET_ID }}
+                  method: jwt
+                  path: ${{ secrets.VAULT_JWT_PATH }}
+                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
@@ -1029,8 +1036,9 @@ jobs:
               if: env.CLEANUP_CLUSTERS == 'true'
               with:
                   vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
