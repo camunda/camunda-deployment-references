@@ -113,6 +113,10 @@
     {
       "version": "6.5.1-debian-12-r13",
       "newDigest": "sha256:ad83001b10f3ccd02443239784503136334a21656803c852e5c8fb5b78004472"
+    },
+    {
+      "version": "6.5.1-debian-12-r14",
+      "newDigest": "sha256:e31574508023d0ff2d7626291cd13c03514568bc0329cb1b73d6da1c4975845e"
     }
   ]
 }

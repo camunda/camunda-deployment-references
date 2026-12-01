@@ -129,6 +129,10 @@
     {
       "version": "12-debian-12-r85",
       "newDigest": "sha256:a39be548c00cd3c815c4b8d7f863af142ab12957e21dabe5c65b8615c4aafc0b"
+    },
+    {
+      "version": "12-debian-12-r86",
+      "newDigest": "sha256:4302d944136515129bc90817ccbd6cb2b26bb613636fd0bbb2cda931aaf20ffc"
     }
   ]
 }

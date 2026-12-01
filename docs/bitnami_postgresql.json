@@ -363,6 +363,10 @@
       "newDigest": "sha256:47a489db4457fa34f7ff96e8945fa31273a4a91b11fda0990c4befe858d4d91d"
     },
     {
+      "version": "14.25.0-debian-12-r11",
+      "newDigest": "sha256:49a677327cfe26a05526b6e4bc2d5f2ad6a45aecbf0488fc7c72abaf97373942"
+    },
+    {
       "version": "15.15.0-debian-12-r0",
       "newDigest": "sha256:fc2e864ca5117330c010054894e62ab8855bb425d8139c9ab969975cf726dfa0"
     },
@@ -719,6 +723,10 @@
       "newDigest": "sha256:4c407fb669d4089510508a5309ba4b3a1ff0267b068cb153af4d1524288750fe"
     },
     {
+      "version": "15.20.0-debian-12-r11",
+      "newDigest": "sha256:510755188f04a64021b7697353ff6d897c7d24b96f86953f94b403326d3f5e8d"
+    },
+    {
       "version": "16.11.0-debian-12-r0",
       "newDigest": "sha256:760d6a0a2a490cae41b6fd1b74c8cb3207bbffc5ea7e6725f92a75542a44a1b6"
     },
@@ -1057,6 +1065,10 @@
     {
       "version": "16.16.0-debian-12-r9",
       "newDigest": "sha256:b028d4d401688d1b57af2367871256601800473d31c0f78b76c46cc4c4b6556c"
+    },
+    {
+      "version": "16.16.0-debian-12-r10",
+      "newDigest": "sha256:f45a4c727c810f396170d24c4402b8be972e9efb5edf59bb1ee443b80417f9b9"
     },
     {
       "version": "17.6.0-debian-12-r28",
@@ -1427,6 +1439,14 @@
       "newDigest": "sha256:99abb0891c53b1f652728819c91b8542718dbea194a79a6798f1cd23fe9751cd"
     },
     {
+      "version": "17.12.0-debian-12-r12",
+      "newDigest": "sha256:ecfddbebb53f7823385a496d0889352a80d8fc60037cf0a781689b38d35e95d4"
+    },
+    {
+      "version": "17.12.0-debian-12-r13",
+      "newDigest": "sha256:10f25c3bc5ee73a324db69d2dd6f3c82b90d034906aa8c727dbf7248acbee1b6"
+    },
+    {
       "version": "18.0.0-debian-12-r16",
       "newDigest": "sha256:1c4144964df608d7ef3d9101ccaf92f762a4e704415944b94cae0215d8a2b698"
     },
@@ -1765,6 +1785,10 @@
     {
       "version": "18.7.0-debian-12-r10",
       "newDigest": "sha256:3e57a104d6b63a9ebdc6274cbf5fec2ce7b2d870b4ac4b8ba57f13c0d66afe91"
+    },
+    {
+      "version": "18.7.0-debian-12-r11",
+      "newDigest": "sha256:eeb7a9f95710859e486916b460825297ac0a39f4a03f3cbe9dd8f661943f9e9e"
     }
   ]
 }
