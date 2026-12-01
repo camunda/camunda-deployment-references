@@ -7,8 +7,30 @@ curl -Ls https://get.submariner.io -o submariner-install.sh
 # Review the downloaded script
 cat submariner-install.sh
 
-# renovate: datasource=github-releases depName=submariner-io/subctl
-SUBCTL_VERSION=0.25.0
+# Read the installed Submariner CSV on one cluster. Polling with "oc get" works with any oc version.
+get_subctl_version() {
+    local cluster="$1" csv="" version
+    local deadline=$((SECONDS + 300))
+    while [ "$SECONDS" -lt "$deadline" ]; do
+        csv=$(oc --request-timeout=10s --context "$cluster" -n submariner-operator get subscriptions.operators.coreos.com/submariner \
+            -o jsonpath='{.status.installedCSV}' 2>/dev/null || true)
+        [ -n "$csv" ] && break
+        sleep 5
+    done
+    version=$(sed -nE 's/^[^0-9]*([0-9]+\.[0-9]+\.[0-9]+).*$/v\1/p' <<< "$csv")
+    if [ -z "$version" ]; then
+        echo "No Submariner version found in the installed CSV '$csv' of the submariner Subscription in $cluster." >&2
+        return 1
+    fi
+    echo "$version"
+}
+
+SUBCTL_VERSION=$(get_subctl_version "$CLUSTER_0")
+SUBCTL_VERSION_1=$(get_subctl_version "$CLUSTER_1")
+if [ "$SUBCTL_VERSION" != "$SUBCTL_VERSION_1" ]; then
+    echo "Submariner versions differ: $SUBCTL_VERSION in $CLUSTER_0, $SUBCTL_VERSION_1 in $CLUSTER_1. Wait for the ACM upgrade to finish and retry." >&2
+    exit 1
+fi
 
 VERSION="$SUBCTL_VERSION" bash submariner-install.sh
 export PATH=$PATH:~/.local/bin
