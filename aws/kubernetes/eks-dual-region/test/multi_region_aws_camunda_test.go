@@ -709,14 +709,14 @@ func removeSecondaryBrokers(t *testing.T) {
 	completed := false
 	notReadySince := map[string]time.Time{}
 	brokerRestarts := 0
-	for i := 0; i < 60; i++ {
+	for i := 0; i < 40; i++ {
 		status, lastBody, err = kubectlHelpers.GatewayManagementRequest(t, &primary.KubectlNamespace, "GET", "/actuator/cluster", nil)
 		if err == nil && status == 200 && !strings.Contains(lastBody, "pendingChange") {
 			completed = true
 			break
 		}
 		if err != nil {
-			t.Logf("[FAILOVER] cluster status request failed (attempt %d/60), retrying: %v", i+1, err)
+			t.Logf("[FAILOVER] cluster status request failed (attempt %d/40), retrying: %v", i+1, err)
 		} else {
 			t.Log("[FAILOVER] Broker removal not yet completed, retrying...")
 		}
@@ -779,14 +779,14 @@ func disableElasticExportersToSecondary(t *testing.T) {
 	disabled := false
 	notReadySince := map[string]time.Time{}
 	brokerRestarts := 0
-	for i := 0; i < 60; i++ {
+	for i := 0; i < 40; i++ {
 		status, lastBody, err = kubectlHelpers.GatewayManagementRequest(t, &primary.KubectlNamespace, "GET", "/actuator/exporters", nil)
 		if err == nil && status == 200 && exporterStatusIs(lastBody, "camundaregion1", "DISABLED") {
 			disabled = true
 			break
 		}
 		if err != nil {
-			t.Logf("[FAILOVER] exporters status request failed (attempt %d/60), retrying: %v", i+1, err)
+			t.Logf("[FAILOVER] exporters status request failed (attempt %d/40), retrying: %v", i+1, err)
 		} else {
 			t.Log("[FAILOVER] Exporter not yet disabled, retrying...")
 		}
