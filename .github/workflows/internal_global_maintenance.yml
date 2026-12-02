@@ -34,9 +34,9 @@ name: Internal - Global - Maintenance
 # That is the shape of INC-7027, where a malicious payload reached a Renovate pull
 # request.
 #
-# What the split does not remove: `regenerate` still holds the Vault AppRole used to
-# fetch the cloud credentials, and that AppRole can read the same Vault path the app
-# private key lives at. Branch code that exfiltrates it can therefore still mint an
+# What the split does not remove: `regenerate` still logs in to Vault with the
+# repository's JWT role to fetch the cloud credentials, and that role can read the same
+# Vault path the app private key lives at. Branch code that exfiltrates it can therefore still mint an
 # app token for itself. The split removes the token sitting in the job; it does not
 # remove the escalation. Closing that means either a Vault role scoped away from the
 # app key, or dropping golden regeneration from pull requests -- both out of scope
@@ -110,9 +110,10 @@ jobs:
               uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: approle
-                  roleId: ${{ secrets.VAULT_ROLE_ID }}
-                  secretId: ${{ secrets.VAULT_SECRET_ID }}
+                  method: jwt
+                  path: ${{ secrets.VAULT_JWT_PATH }}
+                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common AZURE_CLIENT_ID;
@@ -123,8 +124,9 @@ jobs:
               uses: ./.github/actions/aws-configure-cli
               with:
                   vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
