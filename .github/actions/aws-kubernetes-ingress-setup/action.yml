@@ -49,11 +49,14 @@ inputs:
     vault-addr:
         description: Vault server address (required when use-wildcard-cert is true)
         required: false
-    vault-role-id:
-        description: Vault AppRole role ID (required when use-wildcard-cert is true)
+    vault-jwt-path:
+        description: Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH` (required when use-wildcard-cert is true).
         required: false
-    vault-secret-id:
-        description: Vault AppRole secret ID (required when use-wildcard-cert is true)
+    vault-jwt-role:
+        description: 'Vault JWT role, typically `secrets.VAULT_JWT_ROLE` (required when use-wildcard-cert is true). The job needs `id-token: write`.'
+        required: false
+    vault-jwt-audience:
+        description: GitHub OIDC audience of the Vault JWT role, typically `secrets.VAULT_JWT_AUDIENCE` (required when use-wildcard-cert is true).
         required: false
 
 runs:
@@ -226,5 +229,6 @@ runs:
               namespace: ${{ inputs.wildcard-cert-namespace }}
               secret-name: ${{ inputs.wildcard-cert-secret-name }}
               vault-addr: ${{ inputs.vault-addr }}
-              vault-role-id: ${{ inputs.vault-role-id }}
-              vault-secret-id: ${{ inputs.vault-secret-id }}
+              vault-jwt-path: ${{ inputs.vault-jwt-path }}
+              vault-jwt-role: ${{ inputs.vault-jwt-role }}
+              vault-jwt-audience: ${{ inputs.vault-jwt-audience }}
