@@ -226,7 +226,6 @@ jobs:
     integration-tests:
         permissions:
             contents: read
-            pull-requests: write
             id-token: write
         name: Run integration tests - ${{ matrix.distro.name }}
         runs-on: ubuntu-latest
