@@ -50,6 +50,9 @@ webModeler:
         env:
             - name: JAVA_TOOL_OPTIONS
               value: -Djavax.net.ssl.trustStore=/opt/java-truststore/cacerts -Djavax.net.ssl.trustStorePassword=changeit
+            # Interim OpenJDK Base64 mitigation (CVE-2026-114938), remove once the JDK is patched.
+            - name: JDK_JAVA_OPTIONS
+              value: -XX:-UseBASE64Intrinsics
     # webapp is Node.js-based
     webapp:
         extraVolumes:
@@ -128,6 +131,9 @@ connectors:
     env:
         - name: JAVA_TOOL_OPTIONS
           value: -Djavax.net.ssl.trustStore=/opt/java-truststore/cacerts -Djavax.net.ssl.trustStorePassword=changeit
+        # Interim OpenJDK Base64 mitigation (CVE-2026-114938), remove once the JDK is patched.
+        - name: JDK_JAVA_OPTIONS
+          value: -XX:-UseBASE64Intrinsics
 
 # Identity is Java-based
 identity:
@@ -166,6 +172,9 @@ identity:
     env:
         - name: JAVA_TOOL_OPTIONS
           value: -Djavax.net.ssl.trustStore=/opt/java-truststore/cacerts -Djavax.net.ssl.trustStorePassword=changeit
+        # Interim OpenJDK Base64 mitigation (CVE-2026-114938), remove once the JDK is patched.
+        - name: JDK_JAVA_OPTIONS
+          value: -XX:-UseBASE64Intrinsics
 
 # Optimize is Java-based
 optimize:
@@ -204,6 +213,9 @@ optimize:
     env:
         - name: JAVA_TOOL_OPTIONS
           value: -Djavax.net.ssl.trustStore=/opt/java-truststore/cacerts -Djavax.net.ssl.trustStorePassword=changeit
+        # Interim OpenJDK Base64 mitigation (CVE-2026-114938), remove once the JDK is patched.
+        - name: JDK_JAVA_OPTIONS
+          value: -XX:-UseBASE64Intrinsics
 
 # Orchestration (Zeebe) is Java-based
 # NOTE: orchestration uses javaOpts instead of env.JAVA_TOOL_OPTIONS
