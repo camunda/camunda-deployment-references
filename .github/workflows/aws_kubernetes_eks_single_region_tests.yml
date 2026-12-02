@@ -353,7 +353,7 @@ jobs:
         outputs:
             config: ${{ steps.read-workflow.outputs.result }}
         steps:
-            - uses: camunda/infra-global-github-actions/matrix-outputs-read@6b2e3ba713c0402dd8c866ef34713ba7c6c2794e # main
+            - uses: camunda/infra-global-github-actions/matrix-outputs-read@4923bc44198b489dfb2fd47fbef6cec3ff110e8a # main
               id: read-workflow
               with:
                   matrix-step-name: prepare-clusters
