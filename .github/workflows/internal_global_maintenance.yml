@@ -36,8 +36,8 @@ name: Internal - Global - Maintenance
 #
 # What the split does not remove: `regenerate` still logs in to Vault with the
 # repository's JWT role to fetch the cloud credentials, and that role can read the same
-# Vault path the app private key lives at. Branch code that exfiltrates it can therefore still mint an
-# app token for itself. The split removes the token sitting in the job; it does not
+# Vault path the app private key lives at. Branch code can request its own OIDC token and
+# mint an app token for itself. The split removes the token sitting in the job; it does not
 # remove the escalation. Closing that means either a Vault role scoped away from the
 # app key, or dropping golden regeneration from pull requests -- both out of scope
 # here, both tracked in camunda/team-infrastructure#1126.
