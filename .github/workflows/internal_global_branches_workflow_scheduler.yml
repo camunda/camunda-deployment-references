@@ -48,6 +48,9 @@ concurrency:
 
 jobs:
     close-scheduled-prs:
+        permissions:
+            contents: read
+            id-token: write
         runs-on: ubuntu-latest
         # Never from a pull request: this job closes live schedule pull requests and
         # deletes their branches.
@@ -70,9 +73,10 @@ jobs:
                   github-app-id-vault-path: secret/data/products/infrastructure-experience/ci/common
                   github-app-private-key-vault-key: GITHUB_APP_PRIVATE_KEY
                   github-app-private-key-vault-path: secret/data/products/infrastructure-experience/ci/common
-                  vault-auth-method: approle
-                  vault-auth-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-auth-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-auth-method: jwt
+                  vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   vault-url: ${{ secrets.VAULT_ADDR }}
 
             - name: Close all scheduled PRs after 24h and delete associated branches
@@ -182,6 +186,9 @@ jobs:
                   echo "schedules=${filtered_schedules}" | tee -a "$GITHUB_OUTPUT"
 
     schedule-workflows:
+        permissions:
+            contents: read
+            id-token: write
         runs-on: ubuntu-latest
         # Never from a pull request: this job opens live pull requests with the App token,
         # onto a branch named by a config file that a pull request run would supply.
@@ -270,9 +277,10 @@ jobs:
                   # composite action's default, which derives the same value from
                   # `github.repository`.
                   repositories: ${{ github.event.repository.name }}
-                  vault-auth-method: approle
-                  vault-auth-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-auth-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-auth-method: jwt
+                  vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   vault-url: ${{ secrets.VAULT_ADDR }}
 
             - name: Create the schedule PR
