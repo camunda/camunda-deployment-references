@@ -109,8 +109,8 @@ jobs:
                   jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common BROADCOM_BITNAMI_PREMIUM_REGISTRY_AUTH_USERNAME | REGISTRY_USERNAME;
-                      secret/data/products/infrastructure-experience/ci/common BROADCOM_BITNAMI_PREMIUM_REGISTRY_AUTH_PASSWORD | REGISTRY_PASSWORD;
+                      secret/data/products/infrastructure-experience/ci/broadcom-harbor-registry BROADCOM_BITNAMI_PREMIUM_REGISTRY_AUTH_USERNAME | REGISTRY_USERNAME;
+                      secret/data/products/infrastructure-experience/ci/broadcom-harbor-registry BROADCOM_BITNAMI_PREMIUM_REGISTRY_AUTH_PASSWORD | REGISTRY_PASSWORD;
 
             - name: Switch to gh-pages branch
               run: |
