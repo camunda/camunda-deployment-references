@@ -915,7 +915,9 @@ def check_graph_version(catalog: Catalog, graph_version: Any) -> None:
     expected = catalog.data["graph"]["version"]
     if graph_version is None:
         raise BundleError(f"the choices carry no graphVersion; this catalog maps graph version {expected}")
-    if isinstance(graph_version, bool) or graph_version != expected:
+    if type(graph_version) is not int:
+        raise BundleError(f"graphVersion must be an integer, not {type(graph_version).__name__} ({graph_version!r})")
+    if graph_version != expected:
         raise BundleError(
             f"the choices are for graph version {graph_version}, this catalog maps graph version {expected}: "
             "the catalog has not been mapped to that graph yet"
