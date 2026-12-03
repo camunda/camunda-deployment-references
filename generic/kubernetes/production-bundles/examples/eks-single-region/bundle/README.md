@@ -7,8 +7,12 @@ Every file is listed with its sha256 in `camunda-bundle.lock.json`.
 > camunda-platform-helm commit and the images are pinned by digest to pre-release builds.
 > The reference architectures are blueprints to adapt, not production-ready as is.
 
-Support status: **product** (`validated` = deployed by the reference CI, `reference` = in the
-reference but not deployed by CI, `product` = from the product documentation, rendered only).
+> **Render-validated, not deployment-validated.** These values pass `helm lint` and `helm template`
+> with the chart's schema and strict values, but have not been installed as generated.
+
+Support status: **product** (`validated` = deployed by the reference CI with the reference's own
+values, `reference` = in the reference but not deployed by CI, `product` = from the product
+documentation, rendered only).
 
 | Choice | Option | Status |
 |---|---|---|
