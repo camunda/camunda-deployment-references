@@ -259,7 +259,7 @@ appConfig:
     - id: hub/oidc-username-claim
       component: hub
       valuesPath: camundaHub.restapi.extraConfiguration
-      file: webmodeler-identity.yaml
+      file: hub-user-id-claim.yaml
       source: app-config/hub-oidc-username-claim.yml
       derivedFrom: [generic/kubernetes/single-region/helm-values/values-oidc.yml]
     - id: orchestration/no-camunda-exporter
@@ -332,7 +332,9 @@ placeholders:
         description: >-
             Token claim that identifies a user to the Orchestration Cluster and Camunda Hub. Use a claim your
             provider guarantees unique and immutable (Microsoft Entra ID `oid`, `sub`, or `email` only if verified);
-            `preferred_username` can be changed or reused by users of some providers
+            `preferred_username` can be changed or reused by users of some providers. Camunda Hub keys accounts by
+            it: a user whose claim value changes gets a new, empty Hub account, and on an existing installation Hub
+            moves accounts from `sub` to the new claim once, without moving them back if you change it again
         example: email
     OIDC_ADMIN_USERNAME: {description: Value of OIDC_USERNAME_CLAIM for the first Orchestration Cluster administrator, example: admin@example.com}
     CAMUNDA_CLUSTER_INITIALCONTACTPOINTS:
