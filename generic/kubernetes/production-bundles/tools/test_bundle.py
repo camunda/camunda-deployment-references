@@ -271,7 +271,9 @@ class ResolveTest(unittest.TestCase):
         claims = {i["file"]: yaml.safe_load(i["content"]) for i in values["orchestration"]["extraConfiguration"]}
         self.assertEqual(claims["orchestration-oidc-claims.yaml"]["camunda"]["security"]["authentication"]["oidc"]["username-claim"], "${OIDC_USERNAME_CLAIM}")
         hub = {i["file"]: yaml.safe_load(i["content"]) for i in values["camundaHub"]["restapi"]["extraConfiguration"]}
-        self.assertEqual(hub["webmodeler-identity.yaml"]["camunda"]["identity"]["username-claim"], "${OIDC_USERNAME_CLAIM}")
+        self.assertEqual(hub["hub-user-id-claim.yaml"]["camunda"]["security"]["authentication"]["oidc"]["username-claim"], "${OIDC_USERNAME_CLAIM}")
+        # camunda.identity.username-claim is Hub's display name, not the claim it identifies users by.
+        self.assertFalse(any("identity" in yaml.safe_load(i["content"]).get("camunda", {}) for i in values["camundaHub"]["restapi"]["extraConfiguration"]))
         self.assertNotIn("usernameClaim", values["orchestration"]["security"]["authentication"]["oidc"])
         self.assertEqual(values["orchestration"]["security"]["initialization"]["defaultRoles"]["admin"]["users"], ["${OIDC_ADMIN_USERNAME}"])
 
