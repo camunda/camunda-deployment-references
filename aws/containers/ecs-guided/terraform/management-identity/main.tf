@@ -42,6 +42,8 @@ resource "terraform_data" "database_ready" {
 module "management_identity" {
   source = "../../../../modules/ecs/fargate/management-identity"
 
+  image = var.image
+
   depends_on = [terraform_data.database_ready, aws_iam_role_policy_attachment.client_secret_read]
 
   prefix                      = "${var.prefix}-mi"

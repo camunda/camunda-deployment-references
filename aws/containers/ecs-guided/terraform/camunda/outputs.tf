@@ -30,9 +30,17 @@ output "connectors_user_password" {
   description = "Password of the connectors user in basic authentication mode, empty with OIDC. A second region takes it as connectors_user_password."
 }
 
+output "images" {
+  value = {
+    orchestration_cluster = var.orchestration_cluster_image
+    connectors            = var.connectors_image
+  }
+  description = "Images this stage runs, as recorded by a generated bundle"
+}
+
 output "cluster_registration" {
   value = {
-    version       = var.camunda_version
+    version       = local.camunda_version
     rest_url      = "http://${module.orchestration_cluster.dns_a_record}:8080"
     grpc_url      = "grpc://${module.orchestration_cluster.dns_a_record}:26500"
     readiness_url = "http://${module.orchestration_cluster.dns_a_record}:9600/actuator/health/readiness"
