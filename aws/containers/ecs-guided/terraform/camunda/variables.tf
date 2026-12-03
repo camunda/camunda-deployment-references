@@ -199,10 +199,33 @@ variable "zones" {
   description = "Every zone of the cluster. List only zones whose brokers run. The replication factor is the sum of number_of_replicas."
 }
 
+variable "orchestration_cluster_image" {
+  type = string
+  # TODO: [release-duty] before the release, update the below versions to the stable release!
+  # TODO: [release-duty] remove the alpha suffix from the regex for stable versions
+  # renovate: datasource=docker depName=camunda/camunda versioning=regex:^8\.11\.(?<patch>\d+)(-alpha(?<prerelease>\d+))?$
+  default     = "camunda/camunda:8.11.0-alpha2"
+  description = "Image of the Orchestration Cluster (brokers, gateway, web apps). The default is a pre-release of the next minor: pin a released version for anything but a trial. Its version also selects the cluster API that Camunda Hub uses, see camunda_version."
+}
+
+variable "connectors_image" {
+  type = string
+  # TODO: [release-duty] before the release, update the below versions to the stable release!
+  # TODO: [release-duty] remove the alpha suffix from the regex for stable versions
+  # renovate: datasource=docker depName=camunda/connectors-bundle versioning=regex:^8\.11\.(?<patch>\d+)(-alpha(?<prerelease>\d+))?$
+  default     = "camunda/connectors-bundle:8.11.0-alpha2"
+  description = "Image of the Connectors. Keep it on the minor of the Orchestration Cluster."
+}
+
 variable "camunda_version" {
   type        = string
-  default     = "8.10.0"
-  description = "Version that Camunda Hub is told this cluster runs. From 8.8 on it selects the REST and gRPC cluster API. Keep it in sync with the image of the Orchestration Cluster."
+  default     = null
+  description = "Version that Camunda Hub is told this cluster runs (x.y.z). From 8.8 on it selects the REST and gRPC cluster API. null derives it from the tag of orchestration_cluster_image; set it when the image is pinned by digest only."
+
+  validation {
+    condition     = var.camunda_version == null || can(regex("^[0-9]+\\.[0-9]+\\.[0-9]+$", var.camunda_version))
+    error_message = "camunda_version must be x.y.z, for example 8.11.0."
+  }
 }
 
 variable "partition_count" {

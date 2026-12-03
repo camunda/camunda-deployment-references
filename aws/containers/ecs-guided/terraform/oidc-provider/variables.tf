@@ -147,6 +147,13 @@ variable "service_connect_name" {
   description = "Name under which the other components of the management plane reach the provider inside the ECS cluster"
 }
 
+variable "image" {
+  type = string
+  # renovate: datasource=docker depName=camunda/keycloak versioning=regex:^quay-(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$
+  default     = "camunda/keycloak:quay-26.8.2"
+  description = "Image of the OIDC provider (Keycloak)"
+}
+
 variable "admin_username" {
   type        = string
   default     = "admin"
