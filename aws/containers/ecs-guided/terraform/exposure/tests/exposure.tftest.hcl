@@ -5,6 +5,7 @@ variables {
   vpc_id                          = "vpc-0abc123"
   public_subnet_ids               = ["subnet-a1", "subnet-b2", "subnet-c3"]
   camunda_ports_security_group_id = "sg-ports"
+  limit_access_to_cidrs           = ["203.0.113.0/24"]
 }
 
 run "plain_http_by_default" {
@@ -71,4 +72,33 @@ run "raft_nlb_created_when_enabled" {
     condition     = length(aws_lb.raft) == 1
     error_message = "enable_raft_nlb must create the internal NLB"
   }
+}
+
+run "invalid_headers_are_dropped" {
+  command = plan
+
+  assert {
+    condition     = aws_lb.main.drop_invalid_header_fields
+    error_message = "the load balancer drops malformed headers"
+  }
+}
+
+run "access_cidrs_have_no_default" {
+  command = plan
+
+  variables {
+    limit_access_to_cidrs = []
+  }
+
+  expect_failures = [var.limit_access_to_cidrs]
+}
+
+run "malformed_access_cidr_rejected" {
+  command = plan
+
+  variables {
+    limit_access_to_cidrs = ["office"]
+  }
+
+  expect_failures = [var.limit_access_to_cidrs]
 }

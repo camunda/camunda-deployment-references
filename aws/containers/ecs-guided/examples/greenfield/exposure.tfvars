@@ -6,5 +6,6 @@ prefix = "camunda-demo"
 # region's brokers get to this one. Set it to false if you will never add a region.
 enable_raft_nlb = true
 
-# Restrict who can reach the load balancers. The default is open to the internet.
-# limit_access_to_cidrs = ["203.0.113.0/24"]
+# Who can reach the load balancers. Required: replace the documentation range below with
+# yours. ["0.0.0.0/0"] opens them to the internet.
+limit_access_to_cidrs = ["203.0.113.0/24"]
