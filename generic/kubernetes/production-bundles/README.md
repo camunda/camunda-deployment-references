@@ -110,6 +110,12 @@ cannot express.
   `generic/kubernetes/single-region/procedure/build-camunda-chart.sh` in the working tree. `bundle`
   refuses a `--reference-ref` whose copy of that script builds another chart commit, and always ships
   the script: the chart the user builds is the chart the values were validated against.
+- The generated `deploy-helm.sh` checks the chart it installs: its `Chart.yaml` version, and, when the
+  chart directory is in a git checkout (as `build-camunda-chart.sh` leaves it), that the git tree of
+  the directory is `chart.source.tree` and its tracked files have no local changes. A chart from
+  another commit or a `CAMUNDA_HELM_CHART_GIT_REF` override is refused unless
+  `CAMUNDA_BUNDLE_ALLOW_OTHER_CHART=true` is set. A chart directory outside git (an archive, a
+  published chart) is checked by version only, with a warning.
 
 ### Support status
 
@@ -190,7 +196,7 @@ A choices file may set `topology:`; it must equal the target's, otherwise the ge
 camunda-<minor>-<target>-<choices digest>/
 ├── README.md                    # status, choices, components, placeholders, Secrets, deploy/update/destroy
 ├── camunda-bundle.lock.json     # every input pin and every file's sha256
-├── deploy-helm.sh               # checks placeholders, envsubst, chart version check, helm upgrade --install
+├── deploy-helm.sh               # checks placeholders, envsubst, chart version and tree check, helm upgrade --install
 ├── helm/<release>.values.yml    # final merged values, one per release
 └── reference/...                # Terraform roots + local modules + procedures, at reference.commit
 ```
