@@ -143,7 +143,9 @@ repos:
             name: Production bundles catalog check and unit tests
             # yamllint disable-line rule:line-length
             entry: bash -c 'cd generic/kubernetes/production-bundles && python3 tools/bundle.py check && python3 -m unittest discover -s tools -p "test_*.py"'
-            language: system
+            # A virtualenv with PyYAML: the CI lint job installs no pip package for `system` hooks.
+            language: python
+            additional_dependencies: [pyyaml==6.0.4]
             # The catalog reads the reference files its layers derive from and the chart pin.
             # yamllint disable-line rule:line-length
             files: ^(generic/kubernetes/production-bundles/|generic/kubernetes/single-region/procedure/build-camunda-chart\.sh$|(aws|azure|generic)/.*/helm-values/)
