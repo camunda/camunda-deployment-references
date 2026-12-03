@@ -21,6 +21,16 @@
         "orchestration_client_id": "orchestration-emea",
         "orchestration_client_secret_arn": "arn:aws:secretsmanager:eu-west-1:000000000000:secret:fixture-oidc-orchestration-emea-AbCdEf",
         "token_uri": "https://camunda.example.com/auth/realms/camunda-platform/protocol/openid-connect/token"
+      },
+      "main": {
+        "client_secrets_kms_key_arn": "arn:aws:kms:eu-west-1:000000000000:key/00000000-0000-0000-0000-000000000000",
+        "connectors_client_id": "connectors-main",
+        "connectors_client_secret_arn": "arn:aws:secretsmanager:eu-west-1:000000000000:secret:fixture-oidc-connectors-main-AbCdEf",
+        "issuer_uri": "https://camunda.example.com/auth/realms/camunda-platform",
+        "orchestration_audience": "orchestration-api",
+        "orchestration_client_id": "orchestration-main",
+        "orchestration_client_secret_arn": "arn:aws:secretsmanager:eu-west-1:000000000000:secret:fixture-oidc-orchestration-main-AbCdEf",
+        "token_uri": "https://camunda.example.com/auth/realms/camunda-platform/protocol/openid-connect/token"
       }
     }
   },
