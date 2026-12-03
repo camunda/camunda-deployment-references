@@ -1,0 +1,25 @@
+---
+# Secondary storage on Amazon OpenSearch Service (Terraform: opensearch.tf).
+# Managed OpenSearch accepts anonymous access from the VPC, not basic auth; it listens on 443.
+
+orchestration:
+    data:
+        secondaryStorage:
+            type: opensearch
+            opensearch:
+                url: https://${OPENSEARCH_HOST}:443
+
+optimize:
+    # OpenSearch prevents the Optimize migration job.
+    migration:
+        enabled: false
+
+    database:
+        opensearch:
+            enabled: true
+            aws:
+                enabled: false
+            url:
+                protocol: https
+                host: ${OPENSEARCH_HOST}
+                port: 443
