@@ -52,7 +52,8 @@ class CatalogTest(unittest.TestCase):
         cls.catalog = bundle.load_catalog()
 
     def test_catalog_passes_its_checks(self):
-        self.assertEqual(bundle.check(), [])
+        errors, _ = bundle.check()
+        self.assertEqual(errors, [])
 
     def test_schema_rejects_unknown_keys_and_bad_digests(self):
         schema = json.loads(bundle.SCHEMA_PATH.read_text())
@@ -78,10 +79,32 @@ class CatalogTest(unittest.TestCase):
         self.assertIn("credential in clear", errors)
         self.assertIn("split topologies are not generated", errors)
 
-    def test_chart_pin_follows_build_script(self):
+    def test_chart_pin_drift_in_the_working_tree_is_a_warning(self):
+        # Renovate bumps build-camunda-chart.sh on its own: that must not fail every pull request.
         catalog = copy.deepcopy(self.catalog)
         catalog.data["chart"]["source"]["commit"] = "0" * 40
-        self.assertTrue(any("pin-chart" in e for e in bundle.check_catalog(catalog)))
+        self.assertFalse(any("pin-chart" in e for e in bundle.check_catalog(catalog)))
+        self.assertTrue(any("pin-chart" in w for w in bundle.chart_pin_warnings(catalog)))
+
+    def test_bundle_refuses_a_reference_commit_with_another_chart_pin(self):
+        other = "1" * 40
+        real_git, real_read = bundle.git, bundle.read_reference_file
+        try:
+            bundle.git = lambda *args: b"f" * 40 + b"\n" if args[0] == "rev-parse" else real_git(*args)
+            bundle.read_reference_file = lambda ref, path, depth=0: (
+                (f'_chart_default_git_ref="{other}"\n'.encode(), True, None)
+                if path == bundle.CHART_BUILD_SCRIPT else real_read(ref, path, depth))
+            with self.assertRaisesRegex(bundle.BundleError, f"builds chart commit {other}"):
+                bundle.build_bundle(self.catalog, BASE, "some-ref")
+        finally:
+            bundle.git, bundle.read_reference_file = real_git, real_read
+
+    def test_retention_is_not_left_to_a_disabled_exporter(self):
+        catalog = copy.deepcopy(self.catalog)
+        dual = catalog.target("eks-dual-region")
+        for release in dual["releases"]:
+            release["appConfig"] = [{"fragment": "orchestration/no-camunda-exporter"}, {"fragment": "orchestration/retention-search"}]
+        self.assertTrue(any("retention is ignored" in e for e in bundle.check_catalog(catalog)))
 
 
 class MergeTest(unittest.TestCase):
@@ -188,6 +211,18 @@ class ResolveTest(unittest.TestCase):
                          [("region-0", "camunda-london", "cluster-london"), ("region-1", "camunda-paris", "cluster-paris")])
         zones = [r["values"]["orchestration"]["partitioning"] for r in dual.releases]
         self.assertEqual(zones, [{"numberOfZones": 2, "zoneIndex": 0}, {"numberOfZones": 2, "zoneIndex": 1}])
+        # Retention goes to both regions' exporters: the built-in exporter is off.
+        for release in dual.releases:
+            item = next(i for i in release["values"]["orchestration"]["extraConfiguration"] if i["file"] == "orchestration-retention.yaml")
+            config = yaml.safe_load(item["content"])["camunda"]["data"]
+            self.assertNotIn("secondary-storage", config)
+            exporters = config["exporters"]
+            self.assertEqual(sorted(exporters), ["camundaregion0", "camundaregion1"])
+            for exporter in exporters.values():
+                self.assertEqual(exporter["args"]["history"]["retention"],
+                                 {"enabled": True, "minimumAge": "${HISTORY_RETENTION_MINIMUM_AGE}"})
+            env = {e["name"] for e in release["values"]["orchestration"]["env"]}
+            self.assertTrue({"CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION0_CLASSNAME", "CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION1_CLASSNAME"} <= env)
 
     def test_external_oidc_with_hub(self):
         plan = bundle.resolve(self.catalog, {**BASE, "signIn": "oidc"})
@@ -261,6 +296,15 @@ class DeployScriptTest(unittest.TestCase):
 
 class ExampleTest(unittest.TestCase):
     """The committed EKS example is exactly what the generator writes, `reference/` aside."""
+
+    def test_every_bundle_carries_the_chart_build_script(self):
+        lock = json.loads((EXAMPLE / "bundle" / "camunda-bundle.lock.json").read_text())
+        commit = lock["reference"]["commit"]
+        if subprocess.run(["git", "-C", str(bundle.REPO_ROOT), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True, check=False).returncode:
+            self.skipTest(f"reference commit {commit} not in this clone (shallow checkout)")
+        _, files = bundle.build_bundle(bundle.load_catalog(), DUAL, commit)
+        self.assertIn(f"reference/{bundle.CHART_BUILD_SCRIPT}", files)
+        self.assertIn("fixed namespace and kube context", files["README.md"][0].decode())
 
     def test_example_is_up_to_date(self):
         lock = json.loads((EXAMPLE / "bundle" / "camunda-bundle.lock.json").read_text())
