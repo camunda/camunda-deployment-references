@@ -1,0 +1,127 @@
+---
+# Sign-in through your own OIDC provider (Microsoft Entra ID, Okta, ...).
+# Create the client Secret with generic/kubernetes/single-region/procedure/create-oidc-secrets.sh.
+#
+# Amazon Cognito: its machine-to-machine tokens carry no `aud` claim and the Orchestration
+# Cluster rejects them (https://github.com/camunda/camunda/issues/44650).
+
+global:
+    security:
+        authentication:
+            method: oidc
+
+    identity:
+        auth:
+            enabled: true
+            type: GENERIC
+            issuer: ${OIDC_ISSUER_URL}
+            issuerBackendUrl: ${OIDC_ISSUER_URL}
+            tokenUrl: ${OIDC_TOKEN_URL}
+            jwksUrl: ${OIDC_JWKS_URL}
+            authorizationUrl: ${OIDC_AUTHORIZATION_URL}
+
+            identity:
+                clientId: ${IDENTITY_CLIENT_ID}
+                audience: ${IDENTITY_CLIENT_ID}
+                secret:
+                    existingSecret: identity-secret-for-components
+                    existingSecretKey: identity-client-secret
+
+            optimize:
+                clientId: ${OPTIMIZE_CLIENT_ID}
+                audience: ${OPTIMIZE_CLIENT_ID}
+                secret:
+                    existingSecret: identity-secret-for-components
+                    existingSecretKey: optimize-client-secret
+                redirectUrl: https://${CAMUNDA_DOMAIN}/optimize/api/authentication/callback
+
+            webModeler:
+                clientId: ${WEBMODELER_UI_CLIENT_ID}
+                redirectUrl: https://${CAMUNDA_DOMAIN}/modeler/login-callback
+                clientApiAudience: ${WEBMODELER_API_CLIENT_ID}
+                publicApiAudience: ${WEBMODELER_API_CLIENT_ID}
+
+            # No Keycloak administration with an external provider.
+            admin:
+
+identity:
+    firstUser:
+        enabled: false
+
+    contextPath: /auth
+    fullURL: https://${CAMUNDA_DOMAIN}/auth
+
+    env:
+        - name: IDENTITY_AUTH_PROVIDER_BACKEND_URL
+          value: ${OIDC_ISSUER_URL}
+        - name: IDENTITY_AUTH_PROVIDER_ISSUER_URL
+          value: ${OIDC_ISSUER_URL}
+        - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI
+          value: ${OIDC_ISSUER_URL}
+        - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI
+          value: ${OIDC_JWKS_URL}
+        - name: IDENTITY_INITIAL_CLAIM_NAME
+          value: email
+        - name: IDENTITY_INITIAL_CLAIM_VALUE
+          value: ${IDENTITY_INITIAL_USER_EMAIL}
+
+connectors:
+    env:
+        - name: CAMUNDA_IDENTITY_ISSUER_BACKEND_URL
+          value: ${OIDC_ISSUER_URL}
+        - name: CAMUNDA_CLIENT_AUTH_TOKEN_URL
+          value: ${OIDC_TOKEN_URL}
+
+    security:
+        authentication:
+            oidc:
+                clientId: ${CONNECTORS_CLIENT_ID}
+                tokenScope: ${CONNECTORS_TOKEN_SCOPE}
+                audience: ${RESOURCE_SERVER_IDENTIFIER}
+                secret:
+                    existingSecret: identity-secret-for-components
+                    existingSecretKey: connectors-client-secret
+
+optimize:
+    env:
+        - name: CAMUNDA_OPTIMIZE_SECURITY_AUTH_CCSM_ISSUER_URL
+          value: ${OIDC_ISSUER_URL}
+        - name: CAMUNDA_OPTIMIZE_SECURITY_AUTH_CCSM_JWKS_URL
+          value: ${OIDC_JWKS_URL}
+
+orchestration:
+    env:
+        - name: CAMUNDA_IDENTITY_ISSUER_BACKEND_URL
+          value: ${OIDC_ISSUER_URL}
+        - name: CAMUNDA_CLIENT_AUTH_TOKEN_URL
+          value: ${OIDC_TOKEN_URL}
+
+    security:
+        authentication:
+            oidc:
+                clientId: ${ORCHESTRATION_CLIENT_ID}
+                audience: ${RESOURCE_SERVER_IDENTIFIER}
+                # The accepted audiences, Connectors' included, are in the
+                # orchestration/oidc-audiences application fragment.
+                secret:
+                    existingSecret: identity-secret-for-components
+                    existingSecretKey: orchestration-client-secret
+
+        initialization:
+            defaultRoles:
+                admin:
+                    users:
+                        - ${IDENTITY_INITIAL_USER_EMAIL}
+                connectors:
+                    clients:
+                        - ${CONNECTORS_CLIENT_ID}
+
+camundaHub:
+    restapi:
+        env:
+            - name: CAMUNDA_IDENTITY_BASE_URL
+              value: https://${CAMUNDA_DOMAIN}/auth
+            - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUERURI
+              value: ${OIDC_ISSUER_URL}
+            - name: SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWKSETURI
+              value: ${OIDC_JWKS_URL}

@@ -1,0 +1,69 @@
+---
+# Dual-region Orchestration Cluster: 8 brokers across two regions, one release per region,
+# each exporting to the Elasticsearch of both regions. Apply with the region overlay
+# (eks-dual-region-0.yml or -1.yml) and storage/eck-elasticsearch.
+#
+# WARNING: get a dual-region configuration and its runbooks reviewed by Camunda before
+# production. The placeholders below come from
+# aws/kubernetes/eks-dual-region/procedure/generate_zeebe_helm_values.sh.
+
+orchestration:
+    clusterSize: '8'
+    exporters:
+        zeebe:
+            enabled: false
+    env:
+        - name: CAMUNDA_CLUSTER_PARTITIONCOUNT
+          value: '8'
+        - name: CAMUNDA_CLUSTER_REPLICATIONFACTOR
+          value: '4'
+        - name: ZEEBE_LOG_LEVEL
+          value: ERROR
+        - name: CAMUNDA_DATA_BACKUP_REPOSITORYNAME
+          value: camunda_backup
+        - name: CAMUNDA_PERSISTENT_SESSIONS_ENABLED
+          value: 'true'
+        - name: CAMUNDA_CLUSTER_INITIALCONTACTPOINTS
+          value: ${CAMUNDA_CLUSTER_INITIALCONTACTPOINTS}
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION0_CLASSNAME
+          value: io.camunda.exporter.CamundaExporter
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION0_ARGS_CONNECT_URL
+          value: ${ELASTICSEARCH_URL_REGION_0}
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION0_ARGS_CONNECT_USERNAME
+          value: elastic
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION0_ARGS_CONNECT_PASSWORD
+          valueFrom:
+              secretKeyRef:
+                  name: elasticsearch-es-password-region-0
+                  key: elastic
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION1_CLASSNAME
+          value: io.camunda.exporter.CamundaExporter
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION1_ARGS_CONNECT_URL
+          value: ${ELASTICSEARCH_URL_REGION_1}
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION1_ARGS_CONNECT_USERNAME
+          value: elastic
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION1_ARGS_CONNECT_PASSWORD
+          valueFrom:
+              secretKeyRef:
+                  name: elasticsearch-es-password-region-1
+                  key: elastic
+        - name: CAMUNDA_DATA_SNAPSHOTPERIOD
+          value: 5m
+        - name: CAMUNDA_CLUSTER_MEMBERSHIP_PROBETIMEOUT
+          value: 1000ms
+        - name: CAMUNDA_CLUSTER_MEMBERSHIP_PROBEINTERVAL
+          value: 2s
+        - name: CAMUNDA_CLUSTER_MEMBERSHIP_FAILURETIMEOUT
+          value: 10000ms
+        - name: CAMUNDA_CLUSTER_RAFT_SNAPSHOTREQUESTTIMEOUT
+          value: 10s
+        - name: CAMUNDA_CLUSTER_COMPRESSIONALGORITHM
+          value: GZIP
+    pvcSize: 32Gi
+    resources:
+        requests:
+            cpu: 200m
+            memory: 2Gi
+        limits:
+            cpu: 1512m
+            memory: 5Gi
