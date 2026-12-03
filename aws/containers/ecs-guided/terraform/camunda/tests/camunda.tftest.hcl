@@ -133,3 +133,46 @@ run "cluster_registration_for_camunda_hub" {
     error_message = "Camunda Hub needs the version and the readiness URL of the management port"
   }
 }
+
+run "backups_go_to_the_backup_bucket" {
+  command = plan
+
+  assert {
+    condition     = contains([for e in local.backup_environment : e.value if e.name == "CAMUNDA_DATA_BACKUP_S3_BUCKETNAME"], "backup")
+    error_message = "with a backup bucket, the cluster writes its backups to it"
+  }
+
+  assert {
+    condition     = contains(local.task_role_attachments, "arn:aws:iam::000000000000:policy/backup")
+    error_message = "with a backup bucket, the task role gets its access policy"
+  }
+}
+
+run "no_backup_bucket_runs_without_backup_store" {
+  command = plan
+
+  variables {
+    backup_bucket_name       = null
+    backup_access_policy_arn = null
+  }
+
+  assert {
+    condition     = length(local.backup_environment) == 0
+    error_message = "without a backup bucket, no backup store is configured"
+  }
+
+  assert {
+    condition     = local.task_role_attachments == ["arn:aws:iam::000000000000:policy/rds"]
+    error_message = "without a backup bucket, only the database connect policy is attached"
+  }
+}
+
+run "backup_bucket_without_policy_rejected" {
+  command = plan
+
+  variables {
+    backup_access_policy_arn = null
+  }
+
+  expect_failures = [var.backup_access_policy_arn]
+}

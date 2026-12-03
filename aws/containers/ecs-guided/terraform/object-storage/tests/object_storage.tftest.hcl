@@ -33,3 +33,35 @@ run "invalid_zone_name_rejected" {
 
   expect_failures = [var.zones]
 }
+
+run "backup_bucket_by_default" {
+  command = plan
+
+  variables {
+    zones = ["zone-a"]
+  }
+
+  assert {
+    condition     = length(module.backup) == 1
+    error_message = "the backup bucket is created by default"
+  }
+}
+
+run "no_backup_bucket" {
+  command = plan
+
+  variables {
+    zones                = ["zone-a"]
+    create_backup_bucket = false
+  }
+
+  assert {
+    condition     = length(module.backup) == 0 && output.backup_bucket_name == null && output.backup_access_policy_arn == null
+    error_message = "create_backup_bucket = false creates no backup bucket and outputs null"
+  }
+
+  assert {
+    condition     = length(module.lease) == 1
+    error_message = "the lease buckets do not depend on the backup bucket"
+  }
+}
