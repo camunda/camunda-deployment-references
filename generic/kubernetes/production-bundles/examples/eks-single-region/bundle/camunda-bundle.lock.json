@@ -1,0 +1,420 @@
+{
+  "apiVersion": "production-bundles.camunda.io/v1alpha1",
+  "kind": "BundleLock",
+  "name": "camunda-8.11-eks-single-region-2712c77e",
+  "generator": {
+    "name": "generic/kubernetes/production-bundles/tools/bundle.py",
+    "catalogVersion": "0.1.0",
+    "catalogSha256": "3160f0393b9d22e68479328ce97df2870271ce9caba43d206e1177a124040a5f"
+  },
+  "camunda": {
+    "minor": "8.11",
+    "channel": "next"
+  },
+  "chart": {
+    "name": "camunda-platform",
+    "version": "16.0.0-alpha2",
+    "appVersion": "8.11.x",
+    "source": {
+      "repository": "https://github.com/camunda/camunda-platform-helm",
+      "commit": "34fc62928022f29100689b86f252c2e082864420",
+      "path": "charts/camunda-platform-8.11",
+      "tree": "30504a218fa0a9d46b6d9be32433d4b6c33f043b"
+    }
+  },
+  "images": [
+    {
+      "component": "orchestration-cluster",
+      "valuesPath": "orchestration.image",
+      "repository": "camunda/camunda",
+      "tag": "8.11-SNAPSHOT",
+      "digest": "sha256:fbd09a4927efa06cea2c9f6e5d54effa499569453392a38655aeeb5e42597fe5"
+    },
+    {
+      "component": "connectors",
+      "valuesPath": "connectors.image",
+      "repository": "camunda/connectors-bundle",
+      "tag": "8.11-SNAPSHOT",
+      "digest": "sha256:ada024641279896cd064db18d1dc1bf71f86fefaa5deace243e6810446392eb0"
+    },
+    {
+      "component": "optimize",
+      "valuesPath": "optimize.image",
+      "repository": "camunda/optimize",
+      "tag": "8.11-SNAPSHOT",
+      "digest": "sha256:d3fcfffae46aa3cdf3e02f34316148bdc121922969966577d0d421eccc282aa4"
+    },
+    {
+      "component": "management-identity",
+      "valuesPath": "identity.image",
+      "repository": "camunda/identity",
+      "tag": "SNAPSHOT",
+      "digest": "sha256:d1cccc2bc5748066f07416ccb7f6fe3918c02c34aee1111ac3907c447e0bfc55"
+    },
+    {
+      "component": "hub",
+      "valuesPath": "camundaHub.restapi.image",
+      "repository": "camunda/hub",
+      "tag": "SNAPSHOT",
+      "digest": "sha256:29e2de0b9b7fbc6186e1b9a381512b3400076b9917e615370e4aac7e4921f953"
+    },
+    {
+      "component": "hub",
+      "valuesPath": "camundaHub.websockets.image",
+      "repository": "camunda/hub-websockets",
+      "tag": "SNAPSHOT",
+      "digest": "sha256:a60698497f4ef2e660ddfb240d97b682b974dbba8556434823bba8225bdcb6cc"
+    }
+  ],
+  "target": {
+    "id": "eks-single-region",
+    "title": "Amazon EKS, single region, with Amazon OpenSearch Service",
+    "graphReference": "aws-eks-single-region",
+    "reference": "aws/kubernetes/eks-single-region",
+    "provider": "aws",
+    "topology": "combined"
+  },
+  "support": {
+    "status": "product",
+    "targetStatus": "reference",
+    "options": {
+      "signIn": {
+        "option": "keycloak",
+        "status": "validated"
+      },
+      "tls": {
+        "option": "https",
+        "status": "validated"
+      },
+      "connect": {
+        "option": "yes",
+        "status": "validated"
+      },
+      "analyze": {
+        "option": "yes",
+        "status": "validated"
+      },
+      "design": {
+        "option": "yes",
+        "status": "validated"
+      },
+      "managementPlane": {
+        "option": "hub",
+        "status": "validated"
+      },
+      "retention": {
+        "option": "weeks",
+        "status": "product"
+      },
+      "backup": {
+        "option": "none",
+        "status": "validated"
+      }
+    },
+    "notes": [
+      "External OIDC (Amazon Cognito) is not deployed by CI: Cognito machine-to-machine tokens carry no `aud` claim (camunda/camunda#44650). Use another OIDC provider or Keycloak.",
+      "CI deploys Camunda Hub; the published values-*.yml keep it disabled."
+    ]
+  },
+  "choices": {
+    "platform": "eks",
+    "regions": "1",
+    "storage": "search",
+    "signIn": "keycloak",
+    "tls": "https",
+    "connect": "yes",
+    "analyze": "yes",
+    "design": "yes",
+    "managementPlane": "hub",
+    "retention": "weeks",
+    "backup": "none"
+  },
+  "components": {
+    "orchestration-cluster": true,
+    "connectors": true,
+    "optimize": true,
+    "management-identity": true,
+    "hub": true
+  },
+  "releases": [
+    {
+      "id": "camunda",
+      "release": "camunda",
+      "namespace": "camunda",
+      "valuesFile": "helm/camunda.values.yml",
+      "layers": [
+        "storage/aws-opensearch",
+        "database/aws-aurora-management",
+        "exposure/contour-https",
+        "identity/keycloak-operator",
+        "identity/keycloak-operator-https",
+        "components/hub"
+      ],
+      "appConfig": [
+        {
+          "fragment": "orchestration/oidc-redirects",
+          "valuesPath": "orchestration.extraConfiguration",
+          "file": "orchestration-oidc.yaml"
+        },
+        {
+          "fragment": "orchestration/retention-search",
+          "valuesPath": "orchestration.extraConfiguration",
+          "file": "orchestration-retention.yaml"
+        },
+        {
+          "fragment": "hub/mail-sender",
+          "valuesPath": "camundaHub.restapi.extraConfiguration",
+          "file": "webmodeler-mail.yaml"
+        }
+      ],
+      "overrides": []
+    }
+  ],
+  "placeholders": [
+    {
+      "name": "CAMUNDA_DOMAIN",
+      "description": "Public domain of the deployment",
+      "example": "camunda.example.com",
+      "source": {
+        "kind": "input"
+      }
+    },
+    {
+      "name": "DB_HOST",
+      "description": "PostgreSQL endpoint of the management databases",
+      "example": "camunda.cluster-abc.eu-west-2.rds.amazonaws.com",
+      "source": {
+        "kind": "terraform-output",
+        "output": "postgres_endpoint",
+        "script": "aws/kubernetes/eks-single-region/procedure/export-helm-values.sh"
+      }
+    },
+    {
+      "name": "DB_IDENTITY_NAME",
+      "description": "Management Identity database name",
+      "example": "camunda_identity",
+      "source": {
+        "kind": "terraform-output",
+        "script": "aws/kubernetes/eks-single-region/procedure/export-helm-values.sh"
+      }
+    },
+    {
+      "name": "DB_IDENTITY_USERNAME",
+      "description": "Management Identity database user",
+      "example": "identity_db",
+      "source": {
+        "kind": "terraform-output",
+        "script": "aws/kubernetes/eks-single-region/procedure/export-helm-values.sh"
+      }
+    },
+    {
+      "name": "DB_PORT",
+      "description": "PostgreSQL port",
+      "example": "5432",
+      "source": {
+        "kind": "terraform-output",
+        "script": "aws/kubernetes/eks-single-region/procedure/export-helm-values.sh"
+      }
+    },
+    {
+      "name": "DB_WEBMODELER_NAME",
+      "description": "Camunda Hub database name",
+      "example": "camunda_webmodeler",
+      "source": {
+        "kind": "terraform-output",
+        "script": "aws/kubernetes/eks-single-region/procedure/export-helm-values.sh"
+      }
+    },
+    {
+      "name": "DB_WEBMODELER_USERNAME",
+      "description": "Camunda Hub database user",
+      "example": "webmodeler_db",
+      "source": {
+        "kind": "terraform-output",
+        "script": "aws/kubernetes/eks-single-region/procedure/export-helm-values.sh"
+      }
+    },
+    {
+      "name": "HISTORY_RETENTION_MINIMUM_AGE",
+      "description": "Age after which finished data is deleted from Elasticsearch/OpenSearch (for example 30d)",
+      "example": "30d",
+      "source": {
+        "kind": "input"
+      }
+    },
+    {
+      "name": "HUB_MAIL_FROM_ADDRESS",
+      "description": "Sender address of Camunda Hub e-mails",
+      "example": "camunda@example.com",
+      "source": {
+        "kind": "input"
+      }
+    },
+    {
+      "name": "OPENSEARCH_HOST",
+      "description": "Amazon OpenSearch Service domain endpoint",
+      "example": "vpc-camunda.eu-west-2.es.amazonaws.com",
+      "source": {
+        "kind": "terraform-output",
+        "output": "opensearch_endpoint",
+        "script": "aws/kubernetes/eks-single-region/procedure/export-helm-values.sh"
+      }
+    }
+  ],
+  "secrets": [
+    {
+      "name": "identity-postgres-secret",
+      "keys": [
+        "password"
+      ],
+      "createdBy": "aws/kubernetes/eks-single-region/procedure/create-external-db-secrets.sh"
+    },
+    {
+      "name": "identity-secret-for-components",
+      "keys": [
+        "hub-pusher-app-key",
+        "hub-pusher-app-secret",
+        "identity-admin-client-token",
+        "identity-connectors-client-token",
+        "identity-first-user-password",
+        "identity-optimize-client-token",
+        "identity-orchestration-client-token"
+      ],
+      "createdBy": "you (identity-first-user-password, identity-admin-client-token, identity-optimize-client-token, identity-connectors-client-token, identity-orchestration-client-token); you (hub-pusher-app-key, hub-pusher-app-secret)",
+      "note": "With Keycloak, the reference creates this Secret only in CI (generic/kubernetes/single-region/tests/procedure/create-keycloak-identity-secret.sh). Create it from your secret manager. Random values (for example `openssl rand -hex 16`), kept across upgrades. Add them to the Secret the sign-in procedure creates."
+    },
+    {
+      "name": "keycloak-initial-admin",
+      "keys": [
+        "password"
+      ],
+      "createdBy": "generic/kubernetes/operator-based/keycloak/deploy.sh"
+    },
+    {
+      "name": "webmodeler-postgres-secret",
+      "keys": [
+        "password"
+      ],
+      "createdBy": "aws/kubernetes/eks-single-region/procedure/create-external-db-secrets.sh"
+    },
+    {
+      "name": "webmodeler-secret",
+      "keys": [
+        "smtp-password"
+      ],
+      "createdBy": "generic/kubernetes/single-region/procedure/create-webmodeler-secret.sh"
+    }
+  ],
+  "reference": {
+    "repository": "https://github.com/camunda/camunda-deployment-references",
+    "commit": "1a8009d3dddcd3e2b7c5dfb492ca7bb377d7329c",
+    "path": "aws/kubernetes/eks-single-region",
+    "terraform": [
+      "aws/kubernetes/eks-single-region/terraform/cluster"
+    ],
+    "dereferencedSymlinks": {
+      "aws/kubernetes/eks-single-region/procedure/chart-env.sh": "generic/kubernetes/single-region/procedure/chart-env.sh",
+      "aws/kubernetes/eks-single-region/procedure/create-webmodeler-secret.sh": "generic/kubernetes/single-region/procedure/create-webmodeler-secret.sh",
+      "aws/kubernetes/eks-single-region/procedure/install-chart.sh": "generic/kubernetes/single-region/procedure/install-chart.sh"
+    }
+  },
+  "thirdParty": [
+    {
+      "source": "terraform-aws-modules/eks/aws",
+      "version": "21.30.2",
+      "calledFrom": "aws/modules/eks-cluster/cluster.tf"
+    },
+    {
+      "source": "terraform-aws-modules/iam/aws//modules/iam-role-for-service-accounts",
+      "version": "6.12.0",
+      "calledFrom": "aws/modules/eks-cluster/iam.tf"
+    },
+    {
+      "source": "terraform-aws-modules/vpc/aws",
+      "version": "6.9.0",
+      "calledFrom": "aws/modules/eks-cluster/vpc.tf"
+    }
+  ],
+  "files": {
+    "README.md": "c671c7518b2e7db8f2f7eab87872ce6f4f472f5e6379dadbf2d54062489db2d8",
+    "deploy-helm.sh": "e53855f8bd388641d2924efce6cf122c0b7dbe155ceb72e301e39c70dae8d6ba",
+    "helm/camunda.values.yml": "9b94006701cd001a9f1f8be971ee44518f84b577de3be6864e87b6cef45f5ed1",
+    "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",
+    "reference/aws/kubernetes/eks-single-region/procedure/chart-env.sh": "f774c3648cfc47af39b6db1e524d00809713ead0f6c60a33f6bad3cff7c332f5",
+    "reference/aws/kubernetes/eks-single-region/procedure/check-env-variables.sh": "3eb71acb558b04477f08dbed2f24390d0b07c1cbfc84122aaf1e04ba954a59fa",
+    "reference/aws/kubernetes/eks-single-region/procedure/create-external-db-secrets.sh": "164968ff98f1b8d68dc6a01b2e1e00cb4aa72a1d2c53365ba8e0f9990da0f9c0",
+    "reference/aws/kubernetes/eks-single-region/procedure/create-setup-db-secret.sh": "bbdf16c23c4f4ff2b6772742b02afc904594f0cd2e4163fdbb8295ea2ea07105",
+    "reference/aws/kubernetes/eks-single-region/procedure/create-webmodeler-secret.sh": "835059e663b7741f18d950f6c8b3b44abe598ed6451a3931948fbfb371a8708b",
+    "reference/aws/kubernetes/eks-single-region/procedure/export-helm-values.sh": "bcd9ec7b066ce3583eb8f747a32f6cf6ede761e728f28d71e67c1b18253c5260",
+    "reference/aws/kubernetes/eks-single-region/procedure/get-your-copy.sh": "9df942cf88f605552d76a6d532ccc55312f1ce3fc6004a8ab2cee9ec1cca3899",
+    "reference/aws/kubernetes/eks-single-region/procedure/install-cert-manager-issuer.sh": "4ea0bed53ea4d41164325de00e1f0788ceceeaf0fb49f95a73663bc5ef334d4e",
+    "reference/aws/kubernetes/eks-single-region/procedure/install-cert-manager.sh": "7a6265812453177bc24045834e2cd45ecd6036c81930294ae179937cd4c80004",
+    "reference/aws/kubernetes/eks-single-region/procedure/install-chart.sh": "fd2744ea14ce71bcb5a817f95def81184082b6351f7428cefafbbea6783fdbf0",
+    "reference/aws/kubernetes/eks-single-region/procedure/install-contour.sh": "7d7276d1039361d5735e21c086e4bea56d80c327808f5571aa7f0051fdd03479",
+    "reference/aws/kubernetes/eks-single-region/procedure/install-external-dns.sh": "30384857ec8817afecacd16cd31411de548df251ee68513ca788edcfd8705d75",
+    "reference/aws/kubernetes/eks-single-region/procedure/manifests/storage-class.yml": "4c21d8aadfbda8bcfb95af83aef9a035f3d4b4b8b031b8a0304d9b435f5e3ae7",
+    "reference/aws/kubernetes/eks-single-region/procedure/setting-region.sh": "053efada664461fcfdac152645efa9fd0fe24ec66ecb69515b0515a69dba89ae",
+    "reference/aws/kubernetes/eks-single-region/procedure/storageclass-configure.sh": "b691f03e3fb7e2a20a857a8a53f38fc4d33ab4dcf5f9786cfb5269f6296102ad",
+    "reference/aws/kubernetes/eks-single-region/procedure/storageclass-verify.sh": "9d8255847d2dbce07992b5ad4035f662554d3c63c403f686381fa4e0b6d5a7cf",
+    "reference/aws/kubernetes/eks-single-region/procedure/vars-create-db.sh": "361e2b2dd70e9c525e417f0ec0fb1a605fd8b9479cde825800fe573bd50b89a8",
+    "reference/aws/kubernetes/eks-single-region/setup-postgres-create-db.yml": "6dd9ed7934ce3d844be959fb7eeeae37ea4572b58b161a3f01d2278f64f0ed55",
+    "reference/aws/kubernetes/eks-single-region/terraform/cluster/README.md": "1ce3d8324767d5a0af2d0f9d06cfea549af575fab778068e797ddf5115f06501",
+    "reference/aws/kubernetes/eks-single-region/terraform/cluster/cluster.tf": "377e45ed54a14a821594dd829090bcc57e961f885e7fd3eaa7ae1f0829ef6e39",
+    "reference/aws/kubernetes/eks-single-region/terraform/cluster/config.tf": "5eb1ba9b237b93a4d1f9ffaa38e4bd5e31b880eb6eb10d4942ad0253ef2c7fbc",
+    "reference/aws/kubernetes/eks-single-region/terraform/cluster/db.tf": "415347b9cc914f87fee15ce0faeb936ccb1b9ba9e106969ec9bd0d49f7da814a",
+    "reference/aws/kubernetes/eks-single-region/terraform/cluster/opensearch.tf": "9be9fd9b16410bb445d0c677e4b629167efff7d355326dbe07066acd0836313a",
+    "reference/aws/modules/aurora/README.md": "fb5a7fb0be655187313d83a9909e1d9810093f540b4adea9d568602aa1713845",
+    "reference/aws/modules/aurora/main.tf": "6869d97ab2fde3367db2f9b6a8144b2864cdeff113f1469e3e47996eebda3bd3",
+    "reference/aws/modules/aurora/networking.tf": "6c4e10145c4914a255624a50b6a3b3b781f82a5f206b6d3376b413ccf343377f",
+    "reference/aws/modules/aurora/outputs.tf": "2db854702c644c73e89a419c2b9bb602a81cf6a59164e3d2b8e9d8eccd09619d",
+    "reference/aws/modules/aurora/role.tf": "483f1712e1db53893f839ed93842f51f4ea00c5237b730414d3cc94fc633910e",
+    "reference/aws/modules/aurora/variables.tf": "dc185505cad00bc07afc6398390c9776ea5a1bf3c1fa50b5b0af73fc1fea22ea",
+    "reference/aws/modules/aurora/versions.tf": "e2f20c7731590c2c1166bcf086bb3e2577124a4074025bf0e8e0eec2a2a244a2",
+    "reference/aws/modules/eks-cluster/README.md": "b92cd316da3501e36a4293cf48f1362bf63491df1eb21554ae5588e5e4691780",
+    "reference/aws/modules/eks-cluster/cluster.tf": "65f17d12aeaccbdffbfb171830cc0741069535c42cf19e037161440aab49eb42",
+    "reference/aws/modules/eks-cluster/iam-policies.tf": "e2e8fcd8741a7963e47fdf564f9a77f80283b8b4858598268fdf249f24d94deb",
+    "reference/aws/modules/eks-cluster/iam.tf": "5152a1cc0d42e97fec6b2528d66581468da6dc70d9ee6a3346bf7737740c5396",
+    "reference/aws/modules/eks-cluster/main.tf": "d824995aa206af743e421924e9520f58f9f0d5e9ac53964e73ea0811a058d939",
+    "reference/aws/modules/eks-cluster/outputs.tf": "69a5fb89f82ea1e2081be5d6e98383a577105e0ffd7abaa6177b5d1c1e7e68a8",
+    "reference/aws/modules/eks-cluster/security.tf": "fb5d9bf0627c6810cc19b7aa4fc0a93f8a30096917c14fd3eb7480b9c1c103a3",
+    "reference/aws/modules/eks-cluster/variables.tf": "77a9426092fc9a5830f92fe6a79e6fc6be182d04e7e3a65f8ec8c3a2008257a9",
+    "reference/aws/modules/eks-cluster/versions.tf": "29e392528e18a5b3d98941d9a2bca592ecca551bf852ef0fbdd6053c9b88fe37",
+    "reference/aws/modules/eks-cluster/vpc.tf": "6e99062787fa96e4a49b843213de5d83173d739adbd3bafdc862b71149370521",
+    "reference/aws/modules/opensearch/README.md": "8713e3734e47ab6771b398bfc11145d5f9cc6a1559f294e3b22ce657199f36ee",
+    "reference/aws/modules/opensearch/main.tf": "cbad5f2853612bc6d67f7ea2997c9d7d6fd54f6da9631fe7f71c55fc65cf49bb",
+    "reference/aws/modules/opensearch/monitoring.tf": "afe4b542a4e411f8efe0d519318738c7ce218159b1b268881dd11d4f4cf0d483",
+    "reference/aws/modules/opensearch/networking.tf": "7459bf516d966296a3a08926710b2061e74ca28c4c87f64622cca452b18843fb",
+    "reference/aws/modules/opensearch/outputs.tf": "10ed6ef91c57a16606f6cccf6f34b4f7a92aefeb58f5730236ebc4f5dacfac65",
+    "reference/aws/modules/opensearch/role.tf": "483f1712e1db53893f839ed93842f51f4ea00c5237b730414d3cc94fc633910e",
+    "reference/aws/modules/opensearch/variables.tf": "1b1cb102322893450dd360d0df6bafa4ead1a89f64c4a5d551d0539e94d38016",
+    "reference/aws/modules/opensearch/versions.tf": "e2f20c7731590c2c1166bcf086bb3e2577124a4074025bf0e8e0eec2a2a244a2",
+    "reference/generic/kubernetes/operator-based/keycloak/camunda-keycloak-domain-values.yml": "8b6db148b46bc6ebf7a4307a68e18a161f7d9d14aa21b622f611ad1ad0034863",
+    "reference/generic/kubernetes/operator-based/keycloak/camunda-keycloak-no-domain-values.yml": "a41a7d313c4349de46e89669cba2b203dd10489ad8d784bc2128dbd5896f07f7",
+    "reference/generic/kubernetes/operator-based/keycloak/deploy.sh": "b1aa62959037978dea99733ceb9ba76d44a98748ca813be184154b7aea6c3f23",
+    "reference/generic/kubernetes/operator-based/keycloak/keycloak-grant-identity-admin-api.sh": "466d721e5142b96add77549b645b5f3a7dc147576198fc6595f461ee07de3b1c",
+    "reference/generic/kubernetes/operator-based/keycloak/keycloak-instance-domain-contour.yml": "e21006f0d27a5123950c264a154ee15a730204c3f3eb8b796607b4bbda80149a",
+    "reference/generic/kubernetes/operator-based/keycloak/keycloak-instance-domain-openshift.yml": "922f55ff1ba63ac4461f88576af841a8b6aefc2a298edf6ebba7187a42f1c43e",
+    "reference/generic/kubernetes/operator-based/keycloak/keycloak-instance-no-domain.yml": "8364a1c5a1a14567fb4263b4571040725e450ca4d5a3cf460b61cd8d54b4c315",
+    "reference/generic/kubernetes/operator-based/postgresql/camunda-hub-values.yml": "a00d01cfcf4ad63b9f58e6393b11484d95ae592c2804e136d8e04a0b89499b25",
+    "reference/generic/kubernetes/operator-based/postgresql/camunda-identity-values.yml": "53d5485310133764188233a810ba980804de491ef3048a4a8e7b5e4f8a183b58",
+    "reference/generic/kubernetes/operator-based/postgresql/camunda-rdbms-values.yml": "2820557faeb17059a1f89d2b214626b618c29b4185ede10005715eeb069d4333",
+    "reference/generic/kubernetes/operator-based/postgresql/deploy.sh": "1e5fb2e2abd88de7354dfeb0287f044af73a719dec697f794987b516f0cb16cf",
+    "reference/generic/kubernetes/operator-based/postgresql/postgresql-clusters.yml": "54cc8bf1c5cdd042ea96a398497ec5fc866333fa7385d53fa79100859a84b098",
+    "reference/generic/kubernetes/operator-based/postgresql/postgresql-orchestration-cluster.yml": "756b8486baca6cd8813da4d25da98d0fddec79073583f96f6b8867768b247e9b",
+    "reference/generic/kubernetes/operator-based/postgresql/set-secrets.sh": "4867ef36f709643ec4954708a2277c0ccd723a1ce25c719c8600d0d8200bb46b",
+    "reference/generic/kubernetes/single-region/procedure/assemble-envsubst-values.sh": "c673ba02fe92e9f44b0cf146db73b9f49a03b61f02f3f03de9a206f9eeaa0986",
+    "reference/generic/kubernetes/single-region/procedure/build-camunda-chart.sh": "0af64b3e3096418b94ca3d61837be4f3b7f31201251fa914b01c3a96c5aa0d78",
+    "reference/generic/kubernetes/single-region/procedure/chart-env.sh": "f774c3648cfc47af39b6db1e524d00809713ead0f6c60a33f6bad3cff7c332f5",
+    "reference/generic/kubernetes/single-region/procedure/check-deployment-ready.sh": "25731f924646ed01860614126a56a685e92378c7099afa271fb5a18b257a4434",
+    "reference/generic/kubernetes/single-region/procedure/check-zeebe-cluster-topology-output.json": "91a92805501bd6dd91caad60046feaa3ddcdf70fe336ccd6a7f6fa8ed5a84c24",
+    "reference/generic/kubernetes/single-region/procedure/check-zeebe-cluster-topology.sh": "f4852d7bab45640f5374e17d74aa8147032731ef97d4d08be3e266e1629907f2",
+    "reference/generic/kubernetes/single-region/procedure/create-oidc-secrets.sh": "24c2950e1bb3d0253adca1da23de1758254642f924954bade95f4bb6321ebf2c",
+    "reference/generic/kubernetes/single-region/procedure/create-webmodeler-secret.sh": "835059e663b7741f18d950f6c8b3b44abe598ed6451a3931948fbfb371a8708b",
+    "reference/generic/kubernetes/single-region/procedure/export-ingress-setup-vars.sh": "bde36d3959bbad727bb2dc5df7453e3a67688e6197c177f6ece374019d29919e",
+    "reference/generic/kubernetes/single-region/procedure/export-verify-zeebe-domain.sh": "9599aed13c60ec71f344eb8b639f703ec4fda252f07f92569addb12c6ffce3ba",
+    "reference/generic/kubernetes/single-region/procedure/export-verify-zeebe-local.sh": "5ed11bd89480664279147c8801a8444dea8d447866756ef187c7f7ec6dae2a31",
+    "reference/generic/kubernetes/single-region/procedure/install-cert-manager-crds.sh": "85e8efc23c1d58c35b5ee57c6775996173cfc40d5ddf87cd11dc62b55cfba8f3",
+    "reference/generic/kubernetes/single-region/procedure/install-chart.sh": "fd2744ea14ce71bcb5a817f95def81184082b6351f7428cefafbbea6783fdbf0",
+    "reference/generic/kubernetes/single-region/procedure/wait-for-keycloak.sh": "5789a083c2fa4cf41cffec3c9a259d2b0c5a73287b099faddff8708b4b973eda"
+  }
+}
