@@ -264,7 +264,13 @@ class ResolveTest(unittest.TestCase):
             self.assertIn("Security: change these before production", text)
             self.assertIn("accepts anonymous requests", text)
             self.assertIn("EKS API endpoint is public", text)
+            # The CIDR list is an argument of the upstream module call, not a variable of aws/modules/eks-cluster.
+            self.assertIn("add `endpoint_public_access_cidrs` to the `module \"eks\"` call in aws/modules/eks-cluster/cluster.tf", text)
         self.assertNotIn("anonymous", readme({**BASE, "storage": "rdbms", "analyze": "no"}))
+        # A private API endpoint untags the public subnets the ingress load balancer needs; without an ingress it does not matter.
+        self.assertIn("`expose_public_elb = true`", keycloak)
+        self.assertNotIn("expose_public_elb", readme({**BASE, "tls": "http"}))
+        self.assertNotIn("expose_public_elb", readme(DUAL))
 
     def test_external_oidc_pins_the_username_claim(self):
         values = bundle.resolve(self.catalog, {**BASE, "signIn": "oidc"}).releases[0]["values"]
