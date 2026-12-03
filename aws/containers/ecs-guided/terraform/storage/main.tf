@@ -19,6 +19,10 @@ locals {
   # Roles that authenticate with an IAM token: the seed users, and the databases with auth = iam.
   iam_usernames      = toset(concat(var.db_seed_iam_usernames, [for k, d in var.databases : d.username if d.auth == "iam"]))
   password_databases = { for k, d in var.databases : k => d if d.auth == "password" }
+
+  # Aurora Serverless v2: the instances are db.serverless and scale within this range.
+  # A provisioned class leaves the cluster without a scaling configuration.
+  serverlessv2_scaling = var.db_instance_class == "db.serverless" ? var.db_serverless_capacity : null
 }
 
 resource "random_password" "db_admin" {
@@ -52,6 +56,8 @@ module "aurora" {
 
   num_instances  = var.db_num_instances
   instance_class = var.db_instance_class
+
+  serverlessv2_scaling_configuration = local.serverlessv2_scaling
 }
 
 ################################################################
