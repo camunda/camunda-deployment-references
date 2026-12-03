@@ -7,7 +7,11 @@ instructions into one bundle.
 > **Status: `v1alpha1`, Camunda 8.11 (`next`, unreleased).** The chart is built from a pinned
 > camunda-platform-helm commit and the images are pinned by digest to pre-release builds. No CI
 > job deploys the generated values yet: every bundle carries the support status `reference` or
-> weaker. The reference architectures are blueprints to adapt, not production-ready as is.
+> weaker. The bundles are **render-validated, not deployment-validated**: for every accepted choice
+> set, `helm lint` and `helm template` pass with the chart's schema and `global.strictValues`, and
+> the render checks of `verify-render` pass, but no generated bundle has been installed on a cluster.
+> An option's `validated` status describes what the reference's own CI deploys, not the generated
+> values. The reference architectures are blueprints to adapt, not production-ready as is.
 
 | Path | What |
 |---|---|
