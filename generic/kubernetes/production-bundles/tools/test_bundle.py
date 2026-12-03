@@ -353,6 +353,82 @@ class DeployScriptTest(unittest.TestCase):
             self.assertIn("upgrade --install camunda", (root / "helm.calls").read_text())
 
 
+@unittest.skipUnless(shutil.which("envsubst") and shutil.which("bash") and shutil.which("git"), "needs bash, envsubst and git")
+class DeployChartCheckTest(unittest.TestCase):
+    """deploy-helm.sh installs the chart of the lock's git tree, and only the explicit override installs another."""
+
+    def run_deploy(self, root: Path, chart: Path, **extra: str) -> subprocess.CompletedProcess:
+        env = {"PATH": self.path, **{i["name"]: i["example"] for i in self.lock["placeholders"]}, **extra}
+        return subprocess.run(["bash", str(root / "bundle" / "deploy-helm.sh"), str(chart)], env=env, capture_output=True, text=True, check=False)
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name)
+        # A git checkout laid out like the one build-camunda-chart.sh leaves.
+        checkout, self.chart = self.root / "helm", self.root / "helm" / "charts" / "camunda-platform-8.11"
+        self.chart.mkdir(parents=True)
+        catalog = bundle.load_catalog()
+        (self.chart / "Chart.yaml").write_text(f"version: {catalog.data['chart']['version']}\n")
+        git = ["git", "-C", str(checkout), "-c", "user.name=test", "-c", "user.email=test@example.com", "-c", "commit.gpgsign=false"]
+        # A git hook or `rebase --exec` exports GIT_DIR and GIT_INDEX_FILE: drop them, or these commands would
+        # write to the repository under test instead of the scratch checkout.
+        env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        quiet = {"capture_output": True, "env": {**env, "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": os.devnull}}
+        subprocess.run(["git", "init", "-q", str(checkout)], check=True, **quiet)
+        subprocess.run([*git, "add", "."], check=True, **quiet)
+        subprocess.run([*git, "commit", "-q", "--no-verify", "-m", "chart"], check=True, **quiet)
+        tree = subprocess.run([*git, "rev-parse", "HEAD:charts/camunda-platform-8.11"], text=True, check=True, **quiet).stdout.strip()
+        self.catalog = copy.deepcopy(catalog)
+        self.catalog.data["chart"]["source"]["tree"] = tree
+        _, files = bundle.build_bundle(self.catalog, BASE, None, graph_version=2)
+        self.lock = json.loads(files["camunda-bundle.lock.json"][0])
+        bundle.write_dir(self.root / "bundle", files)
+        (self.root / "bin").mkdir()
+        (self.root / "bin" / "helm").write_text(f'#!/bin/bash\necho "$*" >>"{self.root}/helm.calls"\n')
+        (self.root / "bin" / "helm").chmod(0o755)
+        self.path = f"{self.root}/bin:{os.environ['PATH']}"
+
+    def test_the_pinned_tree_installs(self):
+        # Untracked files are what `helm dependency update` adds; they are not the chart's source.
+        (self.chart / "charts").mkdir()
+        (self.chart / "charts" / "common-1.0.0.tgz").write_bytes(b"dependency")
+        run = self.run_deploy(self.root, self.chart)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertNotIn("WARN", run.stderr)
+
+    def test_local_changes_are_refused(self):
+        (self.chart / "Chart.yaml").write_text((self.chart / "Chart.yaml").read_text() + "# edited\n")
+        run = self.run_deploy(self.root, self.chart)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("or has local changes", run.stderr)
+        self.assertFalse((self.root / "helm.calls").exists())
+
+    def test_another_tree_needs_the_override(self):
+        (self.root / "bundle" / "deploy-helm.sh").write_text(
+            (self.root / "bundle" / "deploy-helm.sh").read_text().replace(self.lock["chart"]["source"]["tree"], "0" * 40))
+        run = self.run_deploy(self.root, self.chart)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("CAMUNDA_BUNDLE_ALLOW_OTHER_CHART=true", run.stderr)
+        self.assertFalse((self.root / "helm.calls").exists())
+        run = self.run_deploy(self.root, self.chart, CAMUNDA_BUNDLE_ALLOW_OTHER_CHART="true")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("WARN: ", run.stderr)
+        self.assertIn("upgrade --install camunda", (self.root / "helm.calls").read_text())
+
+    def test_a_chart_outside_git_is_checked_by_version_only(self):
+        plain = self.root / "plain"
+        plain.mkdir()
+        shutil.copy(self.chart / "Chart.yaml", plain / "Chart.yaml")
+        run = self.run_deploy(self.root, plain, GIT_CEILING_DIRECTORIES=str(self.root))
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertIn("is not a git checkout: only its version was checked", run.stderr)
+
+    def test_the_lock_tree_is_the_one_checked(self):
+        script = (self.root / "bundle" / "deploy-helm.sh").read_text()
+        self.assertIn(f'chart_tree="{self.lock["chart"]["source"]["tree"]}"', script)
+
+
 class ExampleTest(unittest.TestCase):
     """The committed EKS example is exactly what the generator writes, `reference/` aside."""
 

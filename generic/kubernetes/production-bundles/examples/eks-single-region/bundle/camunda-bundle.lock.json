@@ -343,8 +343,8 @@
     }
   ],
   "files": {
-    "README.md": "0e3f569d398d3700a82e3058f3a4b815ac21bc74cb843ff8dd0f85c9196fa946",
-    "deploy-helm.sh": "e53855f8bd388641d2924efce6cf122c0b7dbe155ceb72e301e39c70dae8d6ba",
+    "README.md": "e2db1c7e81e8c89927e7a00939d3393552e50b790fff2946b586fe34831a36e3",
+    "deploy-helm.sh": "30b013114231a0459dbf6ed4c5e2ed1072713e5a99a35bae9bf1b25212922b5b",
     "helm/camunda.values.yml": "96d3d72b883ba7229f879c8fbca3ad73a3e06baaa3c17bbf6329f1ec2ac23538",
     "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",
     "reference/aws/kubernetes/eks-single-region/procedure/chart-env.sh": "f774c3648cfc47af39b6db1e524d00809713ead0f6c60a33f6bad3cff7c332f5",
