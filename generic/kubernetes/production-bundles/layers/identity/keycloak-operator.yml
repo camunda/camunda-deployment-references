@@ -1,0 +1,72 @@
+---
+# Sign-in through Keycloak, deployed by the Keycloak operator
+# (generic/kubernetes/operator-based/keycloak). Management Identity administers the realm.
+# The issuer URLs depend on the exposure: see keycloak-operator-https.yml / -http.yml.
+
+global:
+    security:
+        authentication:
+            method: oidc
+
+    identity:
+        auth:
+            enabled: true
+            type: KEYCLOAK
+            issuerBackendUrl: http://keycloak-service:18080/auth/realms/camunda-platform
+
+            admin:
+                secret:
+                    existingSecret: identity-secret-for-components
+                    existingSecretKey: identity-admin-client-token
+
+            optimize:
+                secret:
+                    existingSecret: identity-secret-for-components
+                    existingSecretKey: identity-optimize-client-token
+
+        keycloak:
+            url:
+                protocol: http
+                host: keycloak-service
+                port: '18080'
+            contextPath: /auth
+            realm: /realms/camunda-platform
+            auth:
+                # The operator generates this admin user and its Secret.
+                adminUser: temp-admin
+                secret:
+                    existingSecret: keycloak-initial-admin
+                    existingSecretKey: password
+
+identity:
+    firstUser:
+        enabled: true
+        username: admin
+        email: admin@camunda.local
+        firstName: Admin
+        lastName: User
+        secret:
+            existingSecret: identity-secret-for-components
+            existingSecretKey: identity-first-user-password
+
+connectors:
+    security:
+        authentication:
+            oidc:
+                secret:
+                    existingSecret: identity-secret-for-components
+                    existingSecretKey: identity-connectors-client-token
+
+orchestration:
+    security:
+        authentication:
+            oidc:
+                secret:
+                    existingSecret: identity-secret-for-components
+                    existingSecretKey: identity-orchestration-client-token
+
+        initialization:
+            defaultRoles:
+                admin:
+                    users:
+                        - admin

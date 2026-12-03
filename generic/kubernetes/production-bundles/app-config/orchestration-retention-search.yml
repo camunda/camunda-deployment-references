@@ -1,0 +1,8 @@
+---
+# Delete finished data from Elasticsearch/OpenSearch after a minimum age (ILM/ISM policy).
+camunda:
+    data:
+        secondary-storage:
+            retention:
+                enabled: true
+                minimum-age: ${HISTORY_RETENTION_MINIMUM_AGE}

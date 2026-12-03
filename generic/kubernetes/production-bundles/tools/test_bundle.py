@@ -1,0 +1,280 @@
+"""Unit and regression tests of bundle.py. No Helm, cluster or network needed:
+
+    python3 -m unittest discover -s generic/kubernetes/production-bundles/tools -p 'test_*.py'
+"""
+
+from __future__ import annotations
+
+import copy
+import json
+import os
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+import bundle
+import yaml
+
+EXAMPLE = bundle.CATALOG_DIR / "examples" / "eks-single-region"
+
+# The choices of the EKS example; tests change one answer at a time.
+BASE = {
+    "platform": "eks", "regions": "1", "storage": "search", "signIn": "keycloak", "tls": "https",
+    "connect": "yes", "analyze": "yes", "design": "yes", "managementPlane": "hub",
+    "retention": "weeks", "backup": "none",
+}
+DUAL = {
+    "platform": "eks", "regions": "2", "storage": "search", "signIn": "builtin", "tls": "http",
+    "connect": "yes", "analyze": "no", "design": "no", "managementPlane": "none",
+    "retention": "weeks", "backup": "create",
+}
+
+
+def files_of(values: dict, path: str) -> list[str]:
+    return [item["file"] for item in bundle.get_path(values, path) or []]
+
+
+def helm_merge(dst, src):
+    """What Helm does with two -f files: maps merge, everything else (lists included) is replaced."""
+    if isinstance(dst, dict) and isinstance(src, dict):
+        out = dict(dst)
+        for key, value in src.items():
+            out[key] = helm_merge(dst[key], value) if key in dst else value
+        return out
+    return src
+
+
+class CatalogTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog = bundle.load_catalog()
+
+    def test_catalog_passes_its_checks(self):
+        self.assertEqual(bundle.check(), [])
+
+    def test_schema_rejects_unknown_keys_and_bad_digests(self):
+        schema = json.loads(bundle.SCHEMA_PATH.read_text())
+        data = copy.deepcopy(self.catalog.data)
+        data["images"][0]["digest"] = "sha256:short"
+        data["targets"][0]["surprise"] = True
+        errors = bundle.schema_errors(data, schema, schema)
+        self.assertTrue(any("digest" in e for e in errors), errors)
+        self.assertTrue(any("unknown key surprise" in e for e in errors), errors)
+
+    def test_layer_boundaries_are_enforced(self):
+        catalog = copy.deepcopy(self.catalog)
+        layer = catalog.layers["components/hub"]["content"]
+        layer["orchestration"] = {
+            "enabled": True,
+            "extraConfiguration": [{"file": "x.yaml", "content": "a: 1"}],
+            "env": [{"name": "SOME_PASSWORD", "value": "hunter2"}],
+        }
+        layer["global"] = {"topology": {"mode": "split"}}
+        errors = "\n".join(bundle.check_catalog(catalog))
+        self.assertIn("application configuration belongs in an appConfig fragment", errors)
+        self.assertIn("component enablement comes from the `components` rules", errors)
+        self.assertIn("credential in clear", errors)
+        self.assertIn("split topologies are not generated", errors)
+
+    def test_chart_pin_follows_build_script(self):
+        catalog = copy.deepcopy(self.catalog)
+        catalog.data["chart"]["source"]["commit"] = "0" * 40
+        self.assertTrue(any("pin-chart" in e for e in bundle.check_catalog(catalog)))
+
+
+class MergeTest(unittest.TestCase):
+    def test_name_keyed_lists_merge_by_name(self):
+        overrides: list = []
+        out = bundle.merge(
+            {"env": [{"name": "A", "value": "1"}, {"name": "B", "value": "1"}]},
+            {"env": [{"name": "B", "value": "2"}, {"name": "C", "value": "3"}]},
+            "", "layer2", overrides,
+        )
+        self.assertEqual(out["env"], [{"name": "A", "value": "1"}, {"name": "B", "value": "2"}, {"name": "C", "value": "3"}])
+        self.assertEqual(overrides, [{"path": "env[name=B].value", "by": "layer2", "change": "replaced"}])
+
+    def test_other_lists_set_twice_are_refused(self):
+        with self.assertRaisesRegex(bundle.BundleError, "Helm would replace this one"):
+            bundle.merge({"a": {"users": ["admin"]}}, {"a": {"users": ["other"]}}, "", "layer2", [])
+        self.assertEqual(bundle.merge({"a": ["x"]}, {"a": ["x"]}, "", "layer2", []), {"a": ["x"]})
+
+    def test_type_changes_are_refused(self):
+        with self.assertRaisesRegex(bundle.BundleError, "changes the type"):
+            bundle.merge({"a": {"b": 1}}, {"a": "flat"}, "", "layer2", [])
+
+    def test_conflicting_fragments_are_refused(self):
+        bundle.merge_fragment({"a": {"b": 1}}, {"a": {"c": 2}}, "f.yaml", "f2")
+        with self.assertRaisesRegex(bundle.BundleError, "conflicts"):
+            bundle.merge_fragment({"a": {"b": 1}}, {"a": {"b": 2}}, "f.yaml", "f2")
+
+
+class ExtraConfigurationRegressionTest(unittest.TestCase):
+    """Helm replaces lists, so two overlays that each bring an extraConfiguration entry
+    keep only the last one. The generator must keep every entry."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog = bundle.load_catalog()
+
+    def test_helm_overlay_drops_entries(self):
+        # The failure mode the generator exists to avoid, shown with two of the catalog's fragments.
+        first = {"orchestration": {"extraConfiguration": [{"file": "orchestration-oidc.yaml", "content": "a: 1"}]}}
+        second = {"orchestration": {"extraConfiguration": [{"file": "orchestration-retention.yaml", "content": "b: 1"}]}}
+        merged = helm_merge(first, second)
+        self.assertEqual(files_of(merged, "orchestration.extraConfiguration"), ["orchestration-retention.yaml"])
+
+    def test_generated_values_keep_every_entry(self):
+        plan = bundle.resolve(self.catalog, {**BASE, "storage": "rdbms", "analyze": "no"})
+        values = plan.releases[0]["values"]
+        self.assertEqual(
+            files_of(values, "orchestration.extraConfiguration"),
+            ["orchestration-camunda-exporter.yaml", "orchestration-oidc.yaml", "orchestration-retention.yaml"],
+        )
+        self.assertEqual(files_of(values, "camundaHub.restapi.extraConfiguration"), ["webmodeler-mail.yaml"])
+        retention = yaml.safe_load(values["orchestration"]["extraConfiguration"][2]["content"])
+        self.assertEqual(retention["camunda"]["data"]["secondary-storage"]["rdbms"]["history"]["default-history-ttl"], "${HISTORY_RETENTION_TTL}")
+
+    def test_fragments_follow_the_choices(self):
+        values = bundle.resolve(self.catalog, {**BASE, "tls": "http"}).releases[0]["values"]
+        self.assertEqual(files_of(values, "orchestration.extraConfiguration"), ["orchestration-retention.yaml"])
+
+    def test_fragment_of_a_disabled_component_is_dropped(self):
+        values = bundle.resolve(self.catalog, {**BASE, "design": "no", "managementPlane": "identity", "analyze": "no"}).releases[0]["values"]
+        self.assertEqual(values["camundaHub"], {"enabled": False})
+
+
+class ResolveTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog = bundle.load_catalog()
+
+    def refused(self, choices, pattern, **kwargs):
+        with self.assertRaisesRegex(bundle.BundleError, pattern):
+            bundle.resolve(self.catalog, choices, **kwargs)
+
+    def test_components_follow_the_graph(self):
+        plan = bundle.resolve(self.catalog, {**BASE, "analyze": "no", "connect": "no"})
+        self.assertEqual(plan.components, {
+            "orchestration-cluster": True, "connectors": False, "optimize": False,
+            "management-identity": True, "hub": True,
+        })
+        values = plan.releases[0]["values"]
+        self.assertEqual(values["optimize"], {"enabled": False})
+        self.assertEqual(values["connectors"], {"enabled": False})
+        self.assertNotIn("optimize", [i["component"] for i in plan.images])
+
+    def test_graph_constraints(self):
+        self.refused({**BASE, "managementPlane": "identity"}, "design-needs-hub")
+        self.refused({**BASE, "storage": "rdbms"}, "optimize-needs-search")
+        self.refused({**BASE, "signIn": "oidc", "tls": "http"}, "external-oidc-needs-https")
+
+    def test_target_refusals(self):
+        self.refused({**BASE, "backup": "create"}, "creates no backup bucket")
+        self.refused({**DUAL, "tls": "https"}, "exposes no ingress")
+        self.refused({**BASE, "platform": "rosa"}, "OpenShift Routes")
+        self.refused({**BASE, "platform": "gke"}, "No reference architecture for Google Cloud")
+        self.refused({**BASE, "platform": "aks", "storage": "rdbms"}, "Not curated")
+        self.refused({k: v for k, v in BASE.items() if k != "retention"}, "missing choices: retention")
+
+    def test_topologies(self):
+        self.refused(BASE, "no reference architecture in this repository deploys", topology="split")
+        self.refused(BASE, "is combined", topology="multi-cluster")
+        self.assertEqual(bundle.resolve(self.catalog, BASE, topology="combined").topology, "combined")
+        dual = bundle.resolve(self.catalog, DUAL)
+        self.assertEqual(dual.topology, "multi-cluster")
+        self.assertEqual([(r["id"], r["namespace"], r["kubeContext"]) for r in dual.releases],
+                         [("region-0", "camunda-london", "cluster-london"), ("region-1", "camunda-paris", "cluster-paris")])
+        zones = [r["values"]["orchestration"]["partitioning"] for r in dual.releases]
+        self.assertEqual(zones, [{"numberOfZones": 2, "zoneIndex": 0}, {"numberOfZones": 2, "zoneIndex": 1}])
+
+    def test_external_oidc_with_hub(self):
+        plan = bundle.resolve(self.catalog, {**BASE, "signIn": "oidc"})
+        values = plan.releases[0]["values"]
+        # Pusher keys from a Secret, whatever the sign-in: generated ones change on every upgrade.
+        self.assertEqual(values["camundaHub"]["restapi"]["pusher"]["secret"]["existingSecretKey"], "hub-pusher-app-secret")
+        # Audiences are application configuration, complete because Spring replaces lists.
+        self.assertNotIn("backwardsCompatibleAudiences", values["orchestration"]["security"]["authentication"]["oidc"])
+        item = next(i for i in values["orchestration"]["extraConfiguration"] if i["file"] == "orchestration-oidc-audiences.yaml")
+        audiences = yaml.safe_load(item["content"])["camunda"]["security"]["authentication"]["oidc"]["audiences"]
+        self.assertEqual(audiences, ["${CONNECTORS_CLIENT_ID}", "${ORCHESTRATION_CLIENT_ID}", "${RESOURCE_SERVER_IDENTIFIER}", "${WEBMODELER_API_CLIENT_ID}"])
+        secret = next(s for s in plan.secrets if s["name"] == "identity-secret-for-components")
+        self.assertIn("create-oidc-secrets.sh", secret["createdBy"])
+        self.assertIn("hub-pusher-app-key", secret["keys"])
+        without_hub = bundle.resolve(self.catalog, {**BASE, "signIn": "oidc", "design": "no", "managementPlane": "identity"})
+        item = next(i for i in without_hub.releases[0]["values"]["orchestration"]["extraConfiguration"] if i["file"] == "orchestration-oidc-audiences.yaml")
+        self.assertNotIn("WEBMODELER", item["content"])
+
+    def test_target_status_caps_the_bundle(self):
+        plan = bundle.resolve(self.catalog, BASE)
+        self.assertEqual(plan.support["targetStatus"], "reference")
+        self.assertNotEqual(plan.support["status"], "validated")
+
+    def test_every_accepted_combination_resolves_cleanly(self):
+        result = bundle.matrix(self.catalog)
+        counts = {t["id"]: len(t["accepted"]) for t in result["targets"]}
+        self.assertEqual(counts, {"eks-single-region": 72, "eks-single-region-rdbms": 36, "eks-dual-region": 2, "aks-single-region": 72})
+        for target in result["targets"]:
+            for item in target["accepted"]:
+                plan = bundle.resolve(self.catalog, item["choices"])
+                for release in plan.releases:
+                    self.assertEqual(bundle.literal_secrets(release["values"]), [])
+                    # Each extraConfiguration file appears once per component.
+                    for path, key, child, _ in bundle.walk(release["values"]):
+                        if key == "extraConfiguration":
+                            names = [i["file"] for i in child]
+                            self.assertEqual(len(names), len(set(names)), (item["choices"], path))
+
+
+@unittest.skipUnless(shutil.which("envsubst") and shutil.which("bash"), "needs bash and envsubst")
+class DeployScriptTest(unittest.TestCase):
+    """Run the generated deploy-helm.sh against a stub `helm`: no cluster involved."""
+
+    def test_placeholders_are_substituted_before_install(self):
+        catalog = bundle.load_catalog()
+        _, files = bundle.build_bundle(catalog, BASE, None)
+        lock = json.loads(files["camunda-bundle.lock.json"][0])
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            bundle.write_dir(root / "bundle", files)
+            (root / "chart").mkdir()
+            (root / "chart" / "Chart.yaml").write_text(f"version: {catalog.data['chart']['version']}\n")
+            (root / "bin").mkdir()
+            (root / "bin" / "helm").write_text(f'#!/bin/bash\necho "$*" >>"{root}/helm.calls"\n')
+            (root / "bin" / "helm").chmod(0o755)
+            env = {"PATH": f"{root}/bin:{os.environ['PATH']}"}
+            run = subprocess.run(["bash", str(root / "bundle" / "deploy-helm.sh"), str(root / "chart")],
+                                 env=env, capture_output=True, text=True, check=False)
+            self.assertNotEqual(run.returncode, 0)
+            self.assertIn("export these placeholders first", run.stderr)
+
+            env.update({item["name"]: item["example"] for item in lock["placeholders"]})
+            run = subprocess.run(["bash", str(root / "bundle" / "deploy-helm.sh"), str(root / "chart")],
+                                 env=env, capture_output=True, text=True, check=False)
+            self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+            values = (root / "bundle" / "generated" / "camunda.values.yml").read_text()
+            self.assertNotIn("${", values)
+            self.assertEqual(yaml.safe_load(values)["global"]["host"], "camunda.example.com")
+            self.assertIn("upgrade --install camunda", (root / "helm.calls").read_text())
+
+
+class ExampleTest(unittest.TestCase):
+    """The committed EKS example is exactly what the generator writes, `reference/` aside."""
+
+    def test_example_is_up_to_date(self):
+        lock = json.loads((EXAMPLE / "bundle" / "camunda-bundle.lock.json").read_text())
+        commit = lock["reference"]["commit"]
+        if subprocess.run(["git", "-C", str(bundle.REPO_ROOT), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True, check=False).returncode:
+            self.skipTest(f"reference commit {commit} not in this clone (shallow checkout)")
+        choices, topology = bundle.read_choices(EXAMPLE / "choices.yml")
+        _, files = bundle.build_bundle(bundle.load_catalog(), choices, commit, topology)
+        committed = sorted(p.relative_to(EXAMPLE / "bundle").as_posix() for p in (EXAMPLE / "bundle").rglob("*") if p.is_file())
+        self.assertEqual(committed, sorted(p for p in files if not p.startswith("reference/")))
+        for path in committed:
+            self.assertEqual((EXAMPLE / "bundle" / path).read_bytes(), files[path][0],
+                             f"{path} is stale: run the command in examples/eks-single-region/README.md")
+
+
+if __name__ == "__main__":
+    unittest.main()
