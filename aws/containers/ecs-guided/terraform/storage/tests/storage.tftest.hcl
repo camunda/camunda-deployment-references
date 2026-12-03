@@ -96,3 +96,82 @@ run "unsafe_database_names_rejected" {
 
   expect_failures = [var.databases]
 }
+
+run "provisioned_by_default" {
+  command = plan
+
+  assert {
+    condition     = local.serverlessv2_scaling == null
+    error_message = "a provisioned instance class has no serverless scaling configuration"
+  }
+}
+
+run "serverless_v2_gets_its_capacity_range" {
+  command = plan
+
+  variables {
+    db_instance_class      = "db.serverless"
+    db_serverless_capacity = { min_capacity = 1, max_capacity = 16 }
+  }
+
+  assert {
+    condition     = local.serverlessv2_scaling == { min_capacity = 1, max_capacity = 16 }
+    error_message = "db.serverless passes the capacity range to the cluster"
+  }
+}
+
+run "serverless_v2_default_capacity" {
+  command = plan
+
+  variables {
+    db_instance_class = "db.serverless"
+  }
+
+  assert {
+    condition     = local.serverlessv2_scaling.min_capacity == 0.5 && local.serverlessv2_scaling.max_capacity == 8
+    error_message = "the default capacity range is 0.5 to 8 ACU"
+  }
+}
+
+run "serverless_v2_auto_pause_rejected" {
+  command = plan
+
+  variables {
+    db_instance_class      = "db.serverless"
+    db_serverless_capacity = { min_capacity = 0, max_capacity = 8 }
+  }
+
+  expect_failures = [var.db_serverless_capacity]
+}
+
+run "serverless_v2_inverted_range_rejected" {
+  command = plan
+
+  variables {
+    db_instance_class      = "db.serverless"
+    db_serverless_capacity = { min_capacity = 16, max_capacity = 8 }
+  }
+
+  expect_failures = [var.db_serverless_capacity]
+}
+
+run "serverless_v2_capacity_step_rejected" {
+  command = plan
+
+  variables {
+    db_instance_class      = "db.serverless"
+    db_serverless_capacity = { min_capacity = 0.75, max_capacity = 8 }
+  }
+
+  expect_failures = [var.db_serverless_capacity]
+}
+
+run "unknown_instance_class_rejected" {
+  command = plan
+
+  variables {
+    db_instance_class = "serverless"
+  }
+
+  expect_failures = [var.db_instance_class]
+}

@@ -104,6 +104,15 @@ resource "aws_rds_cluster" "this" {
 
   iam_database_authentication_enabled = var.iam_auth_enabled
 
+  # Only for db.serverless instances. Without it the cluster stays provisioned.
+  dynamic "serverlessv2_scaling_configuration" {
+    for_each = var.serverlessv2_scaling_configuration == null ? [] : [var.serverlessv2_scaling_configuration]
+    content {
+      min_capacity = serverlessv2_scaling_configuration.value.min_capacity
+      max_capacity = serverlessv2_scaling_configuration.value.max_capacity
+    }
+  }
+
   tags = var.tags
 
   lifecycle {
@@ -138,6 +147,10 @@ resource "aws_rds_cluster" "this" {
         var.availability_zones != null && length(var.availability_zones) > 0
       )
       error_message = "is_primary = true requires master_username, master_password, database_name and availability_zones; a secondary member inherits them from the global cluster and must leave them unset."
+    }
+    precondition {
+      condition     = var.instance_class != "db.serverless" || var.serverlessv2_scaling_configuration != null
+      error_message = "instance_class = db.serverless requires serverlessv2_scaling_configuration."
     }
   }
 }

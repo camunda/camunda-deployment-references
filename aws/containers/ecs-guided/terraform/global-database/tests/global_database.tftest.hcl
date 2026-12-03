@@ -84,3 +84,37 @@ run "burstable_secondary_rejected" {
 
   expect_failures = [var.secondary_instance_class]
 }
+
+run "serverless_secondary_gets_its_capacity_range" {
+  command = plan
+
+  variables {
+    secondary_instance_class      = "db.serverless"
+    secondary_serverless_capacity = { min_capacity = 2, max_capacity = 32 }
+  }
+
+  assert {
+    condition     = local.secondary_serverlessv2_scaling == { min_capacity = 2, max_capacity = 32 }
+    error_message = "a db.serverless secondary passes the capacity range to its cluster"
+  }
+}
+
+run "provisioned_secondary_has_no_scaling" {
+  command = plan
+
+  assert {
+    condition     = local.secondary_serverlessv2_scaling == null
+    error_message = "a provisioned secondary has no serverless scaling configuration"
+  }
+}
+
+run "paused_serverless_secondary_rejected" {
+  command = plan
+
+  variables {
+    secondary_instance_class      = "db.serverless"
+    secondary_serverless_capacity = { min_capacity = 0, max_capacity = 8 }
+  }
+
+  expect_failures = [var.secondary_serverless_capacity]
+}

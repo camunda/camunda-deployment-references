@@ -36,6 +36,8 @@ module "secondary" {
   instance_class = var.secondary_instance_class
   num_instances  = var.secondary_num_instances
 
+  serverlessv2_scaling_configuration = local.secondary_serverlessv2_scaling
+
   vpc_id                  = var.vpc_id_b
   subnet_ids              = var.private_subnet_ids_b
   allowed_cidr_blocks     = [var.vpc_cidr_a, var.vpc_cidr_b]
@@ -46,6 +48,8 @@ module "secondary" {
 }
 
 locals {
+  secondary_serverlessv2_scaling = var.secondary_instance_class == "db.serverless" ? var.secondary_serverless_capacity : null
+
   # The wrapper enumerates the instances of every region from these patterns.
   primary_host_pattern = "?.${replace(var.source_cluster_endpoint, "${var.source_cluster_identifier}.cluster-", "")}"
   host_patterns        = "${local.primary_host_pattern},${module.secondary.instance_host_pattern}"
