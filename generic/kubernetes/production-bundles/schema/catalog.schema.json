@@ -228,6 +228,21 @@
       }
     },
     "status": { "enum": ["validated", "reference", "product"] },
+    "notes": {
+      "description": "Shown in the bundle README; an object note only when its condition holds.",
+      "type": "array",
+      "items": {
+        "anyOf": [
+          { "type": "string" },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["when", "text"],
+            "properties": { "when": { "$ref": "#/$defs/condition" }, "text": { "type": "string" } }
+          }
+        ]
+      }
+    },
     "target": {
       "type": "object",
       "additionalProperties": false,
@@ -264,7 +279,8 @@
           }
         },
         "refusals": { "type": "object", "additionalProperties": { "type": "string" } },
-        "notes": { "type": "array", "items": { "type": "string" } },
+        "notes": { "$ref": "#/$defs/notes" },
+        "securityNotes": { "$ref": "#/$defs/notes" },
         "topology": { "$ref": "#/$defs/id" },
         "releases": {
           "type": "array",

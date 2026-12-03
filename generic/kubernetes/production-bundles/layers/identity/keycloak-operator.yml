@@ -14,11 +14,6 @@ global:
             type: KEYCLOAK
             issuerBackendUrl: http://keycloak-service:18080/auth/realms/camunda-platform
 
-            admin:
-                secret:
-                    existingSecret: identity-secret-for-components
-                    existingSecretKey: identity-admin-client-token
-
             optimize:
                 secret:
                     existingSecret: identity-secret-for-components
