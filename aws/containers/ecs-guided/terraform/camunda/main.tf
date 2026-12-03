@@ -5,7 +5,8 @@
 data "aws_region" "current" {}
 
 locals {
-  oidc_enabled = var.oidc != null
+  oidc_enabled    = var.oidc != null
+  backups_enabled = var.backup_bucket_name != null
 
   local_zone = one([for z in var.zones : z if z.name == var.zone])
 
@@ -14,6 +15,18 @@ locals {
 
   admin_user_password      = var.admin_user_password != "" ? var.admin_user_password : try(random_password.admin_user[0].result, "")
   connectors_user_password = var.connectors_user_password != "" ? var.connectors_user_password : try(random_password.connectors_user[0].result, "")
+
+  # Backups to S3, only with a backup bucket: without one the cluster has no backup store.
+  backup_environment = local.backups_enabled ? [
+    { name = "CAMUNDA_DATA_BACKUP_STORE", value = "S3" },
+    { name = "CAMUNDA_DATA_BACKUP_S3_BUCKETNAME", value = var.backup_bucket_name },
+    { name = "CAMUNDA_DATA_BACKUP_REPOSITORYNAME", value = var.backup_bucket_name },
+  ] : []
+
+  task_role_attachments = concat(
+    [var.rds_db_connect_policy_arn],
+    local.backups_enabled ? [var.backup_access_policy_arn] : [],
+  )
 
   service_security_group_ids = [
     var.camunda_ports_security_group_id,
@@ -169,11 +182,8 @@ module "orchestration_cluster" {
       { name = "CAMUNDA_DATA_SECONDARYSTORAGE_RDBMS_USERNAME", value = "camunda" },
       { name = "CAMUNDA_DATA_SECONDARYSTORAGE_RDBMS_AUTODDL", value = "true" },
       { name = "SPRING_DATASOURCE_DRIVER_CLASS_NAME", value = var.secondary_storage.jdbc_driver_class_name },
-      # Backups
-      { name = "CAMUNDA_DATA_BACKUP_STORE", value = "S3" },
-      { name = "CAMUNDA_DATA_BACKUP_S3_BUCKETNAME", value = var.backup_bucket_name },
-      { name = "CAMUNDA_DATA_BACKUP_REPOSITORYNAME", value = var.backup_bucket_name },
     ],
+    local.backup_environment,
     var.cross_region_membership ? [
       # The defaults (100 ms probe) are too tight for a link between regions.
       { name = "CAMUNDA_CLUSTER_MEMBERSHIP_PROBETIMEOUT", value = "1000ms" },
@@ -222,10 +232,7 @@ module "orchestration_cluster" {
   service_security_group_ids = concat(local.service_security_group_ids, [var.efs_security_group_id])
   efs_security_group_ids     = [var.efs_security_group_id]
 
-  extra_task_role_attachments = [
-    var.rds_db_connect_policy_arn,
-    var.backup_access_policy_arn,
-  ]
+  extra_task_role_attachments = local.task_role_attachments
 
   initial_contact_points            = var.initial_contact_points
   internal_nlb_arn                  = var.raft_nlb_arn

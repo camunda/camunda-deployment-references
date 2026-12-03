@@ -8,6 +8,12 @@ variable "aws_region" {
   description = "Region of the buckets"
 }
 
+variable "create_backup_bucket" {
+  type        = bool
+  default     = true
+  description = "Create the backup bucket. false leaves the Orchestration Cluster without a backup store: no backup can be taken and nothing can be restored. Turning it off on a running deployment deletes the bucket, and fails while it holds backups unless force_destroy = true."
+}
+
 variable "zones" {
   type        = set(string)
   description = "Names of the zones of the Orchestration Cluster. One node ID lease bucket is created per zone: a lease bucket is never shared between zones or clusters."

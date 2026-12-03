@@ -1,11 +1,11 @@
 output "backup_bucket_name" {
-  value       = module.backup.bucket_name
-  description = "Name of the backup bucket"
+  value       = var.create_backup_bucket ? module.backup[0].bucket_name : null
+  description = "Name of the backup bucket, null when create_backup_bucket = false"
 }
 
 output "backup_access_policy_arn" {
-  value       = module.backup.access_policy_arn
-  description = "IAM policy granting access to the backup bucket; attach it to the Orchestration Cluster task role"
+  value       = var.create_backup_bucket ? module.backup[0].access_policy_arn : null
+  description = "IAM policy granting access to the backup bucket; attach it to the Orchestration Cluster task role. null when create_backup_bucket = false"
 }
 
 output "lease_buckets" {
