@@ -42,6 +42,8 @@ resource "terraform_data" "database_ready" {
 module "oidc_provider" {
   source = "../../../../modules/ecs/fargate/keycloak"
 
+  image = var.image
+
   depends_on = [terraform_data.database_ready, aws_iam_role_policy_attachment.secrets_read]
 
   prefix                      = "${var.prefix}-oidc"

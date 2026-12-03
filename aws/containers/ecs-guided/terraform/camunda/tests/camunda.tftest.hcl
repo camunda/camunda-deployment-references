@@ -129,7 +129,7 @@ run "cluster_registration_for_camunda_hub" {
   command = plan
 
   assert {
-    condition     = output.cluster_registration.version == "8.10.0" && endswith(output.cluster_registration.readiness_url, ":9600/actuator/health/readiness")
+    condition     = output.cluster_registration.version == "8.11.0" && endswith(output.cluster_registration.readiness_url, ":9600/actuator/health/readiness")
     error_message = "Camunda Hub needs the version and the readiness URL of the management port"
   }
 }
@@ -175,4 +175,80 @@ run "backup_bucket_without_policy_rejected" {
   }
 
   expect_failures = [var.backup_access_policy_arn]
+}
+
+run "images_are_exposed" {
+  command = plan
+
+  variables {
+    orchestration_cluster_image = "registry.example.com/camunda/camunda:8.11.3"
+    connectors_image            = "registry.example.com/camunda/connectors-bundle:8.11.2"
+  }
+
+  assert {
+    condition     = output.images.orchestration_cluster == "registry.example.com/camunda/camunda:8.11.3" && output.images.connectors == "registry.example.com/camunda/connectors-bundle:8.11.2"
+    error_message = "the images can be set and are reported"
+  }
+
+  assert {
+    condition     = output.cluster_registration.version == "8.11.3"
+    error_message = "the version Camunda Hub is told comes from the image tag"
+  }
+}
+
+run "digest_pinned_image_needs_camunda_version" {
+  command = plan
+
+  variables {
+    orchestration_cluster_image = "camunda/camunda@sha256:3d2f9f26acdeddd9d2ccd72197a87bae269ad5853bb8e03eb51fda7b2d1c829a"
+  }
+
+  expect_failures = [terraform_data.validate]
+}
+
+run "digest_pinned_image_with_camunda_version" {
+  command = plan
+
+  variables {
+    orchestration_cluster_image = "camunda/camunda@sha256:3d2f9f26acdeddd9d2ccd72197a87bae269ad5853bb8e03eb51fda7b2d1c829a"
+    camunda_version             = "8.11.0"
+  }
+
+  assert {
+    condition     = output.cluster_registration.version == "8.11.0"
+    error_message = "an explicit camunda_version is used when the image has no tag"
+  }
+}
+
+run "tag_and_digest_keep_the_tag_version" {
+  command = plan
+
+  variables {
+    orchestration_cluster_image = "camunda/camunda:8.11.0-alpha2@sha256:3d2f9f26acdeddd9d2ccd72197a87bae269ad5853bb8e03eb51fda7b2d1c829a"
+  }
+
+  assert {
+    condition     = output.cluster_registration.version == "8.11.0"
+    error_message = "a tag pinned by digest still gives the version"
+  }
+}
+
+run "camunda_version_on_another_minor_rejected" {
+  command = plan
+
+  variables {
+    camunda_version = "8.10.0"
+  }
+
+  expect_failures = [terraform_data.validate]
+}
+
+run "malformed_camunda_version_rejected" {
+  command = plan
+
+  variables {
+    camunda_version = "8.11"
+  }
+
+  expect_failures = [var.camunda_version]
 }

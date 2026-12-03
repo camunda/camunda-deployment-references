@@ -5,7 +5,13 @@
 data "aws_region" "current" {}
 
 locals {
-  oidc_enabled    = var.oidc != null
+  oidc_enabled = var.oidc != null
+
+  # x.y.z of the image tag (camunda/camunda:8.11.0-alpha2 gives 8.11.0), null without a tag.
+  image_version   = try(regex(":([0-9]+\\.[0-9]+\\.[0-9]+)[^/]*$", split("@", var.orchestration_cluster_image)[0])[0], null)
+  camunda_version = var.camunda_version != null ? var.camunda_version : local.image_version
+  image_minor     = try(join(".", slice(split(".", local.image_version), 0, 2)), null)
+  camunda_minor   = try(join(".", slice(split(".", local.camunda_version), 0, 2)), null)
   backups_enabled = var.backup_bucket_name != null
 
   local_zone = one([for z in var.zones : z if z.name == var.zone])
@@ -39,6 +45,14 @@ resource "terraform_data" "validate" {
     precondition {
       condition     = local.local_zone != null
       error_message = "zone must be one of the names in zones."
+    }
+    precondition {
+      condition     = local.camunda_version != null
+      error_message = "camunda_version cannot be derived from orchestration_cluster_image, which has no x.y.z tag: set camunda_version."
+    }
+    precondition {
+      condition     = local.image_minor == null || local.image_minor == local.camunda_minor
+      error_message = "camunda_version and the tag of orchestration_cluster_image are on different minors: Camunda Hub would use the wrong cluster API."
     }
   }
 }
@@ -152,6 +166,9 @@ module "orchestration_cluster" {
   ecs_task_execution_role_arn = var.task_execution_role_arn
   registry_credentials_arn    = var.registry_credentials_arn
 
+  image                   = var.orchestration_cluster_image
+  restore_container_image = var.orchestration_cluster_image
+
   alb_listener_http_webapp_arn     = var.alb_listener_http_webapp_arn
   alb_listener_http_management_arn = var.alb_listener_http_management_arn
   nlb_arn                          = var.nlb_grpc_arn
@@ -258,6 +275,8 @@ module "connectors" {
 
   ecs_task_execution_role_arn = var.task_execution_role_arn
   registry_credentials_arn    = var.registry_credentials_arn
+
+  image = var.connectors_image
 
   service_security_group_ids = local.service_security_group_ids
 

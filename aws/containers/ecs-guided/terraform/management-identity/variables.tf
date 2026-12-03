@@ -140,6 +140,15 @@ variable "context_path" {
   description = "Context path Management Identity is served under on the load balancer"
 }
 
+variable "image" {
+  type = string
+  # No 8.11 image of Management Identity is published yet: this is the newest patched 8.10.
+  # TODO: [release-duty] move to the minor that the supported environments page pairs with Camunda Hub.
+  # renovate: datasource=docker depName=camunda/identity versioning=regex:^8\.10\.(?<patch>\d+)$
+  default     = "camunda/identity:8.10.7"
+  description = "Image of Management Identity"
+}
+
 variable "enable_hub_authorization" {
   type        = bool
   default     = false

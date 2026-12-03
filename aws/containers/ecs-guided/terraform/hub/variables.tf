@@ -184,15 +184,17 @@ variable "mail_from_address" {
 variable "restapi_image" {
   type = string
   # TODO: [release-duty] before the release, update the below versions to the stable release!
-  # renovate: datasource=docker depName=camunda/hub versioning=regex:^8\.10(?:\.(?<patch>\d+))?(?:-alpha(?<prerelease>\d+))?$
-  default     = "camunda/hub:8.10.4"
+  # TODO: [release-duty] remove the alpha suffix from the regex for stable versions
+  # renovate: datasource=docker depName=camunda/hub versioning=regex:^8\.11\.(?<patch>\d+)(-alpha(?<prerelease>\d+))?$
+  default     = "camunda/hub:8.11.0-alpha2"
   description = "Image of the Camunda Hub REST API and web UI. Registry credentials are attached only if it comes from registry.camunda.cloud."
 }
 
 variable "websockets_image" {
   type = string
   # TODO: [release-duty] before the release, update the below versions to the stable release!
-  # renovate: datasource=docker depName=camunda/hub-websockets versioning=regex:^8\.10(?:\.(?<patch>\d+))?(?:-alpha(?<prerelease>\d+))?$
-  default     = "camunda/hub-websockets:8.10.4"
+  # TODO: [release-duty] remove the alpha suffix from the regex for stable versions
+  # renovate: datasource=docker depName=camunda/hub-websockets versioning=regex:^8\.11\.(?<patch>\d+)(-alpha(?<prerelease>\d+))?$
+  default     = "camunda/hub-websockets:8.11.0-alpha2"
   description = "Image of the Camunda Hub websocket relay. Registry credentials are attached only if it comes from registry.camunda.cloud."
 }
