@@ -20,8 +20,12 @@ variable "camunda_ports_security_group_id" {
 
 variable "limit_access_to_cidrs" {
   type        = list(string)
-  default     = ["0.0.0.0/0"]
-  description = "CIDR blocks allowed to reach the load balancers. The default is open to the internet: restrict it."
+  description = "CIDR blocks allowed to reach the load balancers, for example your office range. There is no default: [\"0.0.0.0/0\"] opens them to the internet and has to be a choice."
+
+  validation {
+    condition     = length(var.limit_access_to_cidrs) > 0 && alltrue([for c in var.limit_access_to_cidrs : can(cidrhost(c, 0))])
+    error_message = "limit_access_to_cidrs needs at least one valid CIDR block."
+  }
 }
 
 variable "alb_certificate_arn" {

@@ -21,6 +21,9 @@ resource "aws_lb" "main" {
     aws_security_group.remote_9600.id,
   ]
   subnets = var.public_subnet_ids
+
+  # Malformed HTTP headers are dropped at the load balancer instead of reaching the components.
+  drop_invalid_header_fields = true
 }
 
 resource "aws_lb_listener" "http_webapp" {
