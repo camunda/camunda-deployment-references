@@ -40,6 +40,7 @@ done
 """
 
 
+@unittest.skipUnless(shutil.which("jq") and shutil.which("bash"), "compose.sh needs bash and jq")
 class ComposeCase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="compose-test-", dir=os.environ.get("TEST_TMPDIR")))
@@ -145,7 +146,7 @@ class ManagementPlaneHandoff(ComposeCase):
 
     def test_unknown_cluster_id_rejected_with_the_known_ones(self):
         r = self.compose("wiring", EXAMPLES / "management-plane" / "cluster", self.handoff_env(CLUSTER_ID="latam"))
-        self.assertFails(r, "CLUSTER_ID=latam is not one of the clusters", "apac, emea", "realm is imported once")
+        self.assertFails(r, "CLUSTER_ID=latam is not one of the clusters", "apac, emea, main", "realm is imported once")
 
     def test_malformed_cluster_id_rejected(self):
         r = self.compose("wiring", EXAMPLES / "management-plane" / "cluster", self.handoff_env(CLUSTER_ID="EMEA_1"))
