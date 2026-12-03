@@ -44,7 +44,8 @@ Notes:
 - `helm/<release>.values.yml`: the final Helm values of each release, merged from the catalog
   layers. Use them as they are: do not layer other values files under them, Helm replaces lists.
   Application settings are in each component's `extraConfiguration`.
-- `deploy-helm.sh`: checks the placeholders, substitutes them and installs each release.
+- `deploy-helm.sh`: checks the placeholders and the chart, substitutes the placeholders and installs
+  each release.
 - `reference/`: the Terraform and procedures of `aws/kubernetes/eks-single-region` and what they use,
   copied from camunda-deployment-references at `1a8009d3dddcd3e2b7c5dfb492ca7bb377d7329c`.
 
@@ -90,6 +91,10 @@ The values reference these Kubernetes Secrets and contain no credential:
    CHART_DIR="$(reference/generic/kubernetes/single-region/procedure/build-camunda-chart.sh)"
    ./deploy-helm.sh "$CHART_DIR"
    ```
+
+   `deploy-helm.sh` refuses a chart checkout whose git tree is not `chart.source.tree` of the lock, or
+   that has local changes, unless `CAMUNDA_BUNDLE_ALLOW_OTHER_CHART=true` is set. A chart directory
+   outside git is checked by version only.
 
 ## Update
 
