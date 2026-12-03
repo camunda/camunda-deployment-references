@@ -1,0 +1,5 @@
+---
+# Camunda Hub reads the same claim as the Orchestration Cluster.
+camunda:
+    identity:
+        username-claim: ${OIDC_USERNAME_CLAIM}

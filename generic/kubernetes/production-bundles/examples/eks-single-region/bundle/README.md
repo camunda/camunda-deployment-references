@@ -21,6 +21,11 @@ reference but not deployed by CI, `product` = from the product documentation, re
 | retention | weeks | product |
 | backup | none | validated |
 
+> **Security: change these before production.**
+>
+> - Amazon OpenSearch Service runs without fine-grained access control and accepts anonymous requests from the VPC (aws/kubernetes/eks-single-region/terraform/cluster/opensearch.tf): any pod or host in the VPC, a Connectors HTTP call included, can read or delete process data. Restrict the domain policy, or use the IRSA reference (aws/kubernetes/eks-single-region-irsa).
+> - The EKS API endpoint is public (aws/modules/eks-cluster `private_vpc = false`, no CIDR restriction). Set `private_vpc = true` and reach the API through a VPN or bastion, or pass `endpoint_public_access_cidrs` to the EKS module in aws/modules/eks-cluster/cluster.tf.
+
 Components:
 
 - orchestration-cluster: deployed
@@ -31,7 +36,6 @@ Components:
 
 Notes:
 
-- External OIDC (Amazon Cognito) is not deployed by CI: Cognito machine-to-machine tokens carry no `aud` claim (camunda/camunda#44650). Use another OIDC provider or Keycloak.
 - CI deploys Camunda Hub; the published values-*.yml keep it disabled.
 
 ## Contents
@@ -67,7 +71,7 @@ The values reference these Kubernetes Secrets and contain no credential:
 | Secret | Keys | Created by |
 |---|---|---|
 | `identity-postgres-secret` | `password` | aws/kubernetes/eks-single-region/procedure/create-external-db-secrets.sh. |
-| `identity-secret-for-components` | `hub-pusher-app-key`, `hub-pusher-app-secret`, `identity-admin-client-token`, `identity-connectors-client-token`, `identity-first-user-password`, `identity-optimize-client-token`, `identity-orchestration-client-token` | you (identity-first-user-password, identity-admin-client-token, identity-optimize-client-token, identity-connectors-client-token, identity-orchestration-client-token); you (hub-pusher-app-key, hub-pusher-app-secret). With Keycloak, the reference creates this Secret only in CI (generic/kubernetes/single-region/tests/procedure/create-keycloak-identity-secret.sh). Create it from your secret manager. Random values (for example `openssl rand -hex 16`), kept across upgrades. Add them to the Secret the sign-in procedure creates. |
+| `identity-secret-for-components` | `hub-pusher-app-key`, `hub-pusher-app-secret`, `identity-connectors-client-token`, `identity-first-user-password`, `identity-optimize-client-token`, `identity-orchestration-client-token` | you. The reference procedures do not create it (only a CI test script does). Create it from your secret manager: `identity-first-user-password` is the first user's password, the `*-client-token` keys the secrets of the Keycloak clients Management Identity registers. Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across upgrades. |
 | `keycloak-initial-admin` | `password` | generic/kubernetes/operator-based/keycloak/deploy.sh. |
 | `webmodeler-postgres-secret` | `password` | aws/kubernetes/eks-single-region/procedure/create-external-db-secrets.sh. |
 | `webmodeler-secret` | `smtp-password` | generic/kubernetes/single-region/procedure/create-webmodeler-secret.sh. |
@@ -93,5 +97,7 @@ compare the two locks, then run `deploy-helm.sh` again. Keep your Terraform stat
 
 ## Destroy
 
-Uninstall each release (`helm uninstall <release> --namespace <namespace>`), delete the
-Secrets, then `terraform destroy` in the Terraform directories, in reverse order.
+Uninstall each release (`helm uninstall <release> --namespace <namespace>`), then remove what
+step 2 installed, in reverse order: the instances the operators run (Keycloak, Elasticsearch,
+PostgreSQL), the operators, and the ingress controller, cert-manager and external-dns. Delete the Secrets, then
+run `terraform destroy` in the Terraform directories, in reverse order.
