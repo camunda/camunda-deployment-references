@@ -26,10 +26,6 @@ global:
       enabled: true
       type: KEYCLOAK
       issuerBackendUrl: http://keycloak-service:18080/auth/realms/camunda-platform
-      admin:
-        secret:
-          existingSecret: identity-secret-for-components
-          existingSecretKey: identity-admin-client-token
       issuer: https://${CAMUNDA_DOMAIN}/auth/realms/camunda-platform
       publicIssuerUrl: https://${CAMUNDA_DOMAIN}/auth/realms/camunda-platform
     keycloak:
