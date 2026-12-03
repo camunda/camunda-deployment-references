@@ -113,6 +113,24 @@ repos:
             files: \.(tf|tfvars|tftest\.hcl)$
             pass_filenames: false
 
+          - id: ecs-guided-bundle-contract
+            name: Guided ECS bundle contract matches the stages
+            # The contract names stage variables, image defaults and provider locks: a change to
+            # any of them can break it without touching the contract itself.
+            entry: python3 aws/containers/ecs-guided/bundle/bundle.py check
+            language: system
+            files: ^(aws/containers/ecs-guided/|aws/modules/|\.camunda-version$)
+            pass_filenames: false
+
+          - id: python-unittest-ecs-guided
+            name: Python unit tests (guided ECS bundle contract and compose.sh)
+            # yamllint disable-line rule:line-length
+            entry: bash -c 'python3 -m unittest discover -s aws/containers/ecs-guided/bundle -p "test_*.py" && python3 -m unittest discover -s aws/containers/ecs-guided/test
+                -p "test_*.py"'
+            language: system
+            files: ^aws/containers/ecs-guided/
+            pass_filenames: false
+
           - id: python-unittest-actions
             name: Python unit tests (composite actions)
             # yamllint disable-line rule:line-length
