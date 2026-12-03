@@ -330,13 +330,19 @@ placeholders:
     IDENTITY_INITIAL_USER_EMAIL: {description: E-mail of the first administrator in your OIDC provider, example: admin@example.com}
     OIDC_USERNAME_CLAIM:
         description: >-
-            Token claim that identifies a user to the Orchestration Cluster and Camunda Hub. Use a claim your
-            provider guarantees unique and immutable (Microsoft Entra ID `oid`, `sub`, or `email` only if verified);
-            `preferred_username` can be changed or reused by users of some providers. Camunda Hub keys accounts by
-            it: a user whose claim value changes gets a new, empty Hub account, and on an existing installation Hub
-            moves accounts from `sub` to the new claim once, without moving them back if you change it again
-        example: email
-    OIDC_ADMIN_USERNAME: {description: Value of OIDC_USERNAME_CLAIM for the first Orchestration Cluster administrator, example: admin@example.com}
+            Token claim that identifies a user to the Orchestration Cluster and Camunda Hub. Use a claim that never
+            changes for a user and is in every access token: `sub`, or `oid` in Microsoft Entra ID. Avoid `email` and
+            `preferred_username`, which users of some providers can change or reuse: Camunda Hub keys accounts by this
+            claim, so a user whose value changes gets a new, empty Hub account, and another user given that value gets
+            the old account. Hub identifies users by `sub` by default, so `sub` moves no account. With another claim on
+            an existing installation, Hub moves each account from `sub` to it at the user's next login, once: a later
+            change does not move accounts back
+        example: sub
+    OIDC_ADMIN_USERNAME:
+        description: >-
+            Value of OIDC_USERNAME_CLAIM for the first Orchestration Cluster administrator: with `sub` or `oid`, the
+            user's opaque ID in your OIDC provider, not an e-mail address
+        example: 00000000-0000-0000-0000-000000000001
     CAMUNDA_CLUSTER_INITIALCONTACTPOINTS:
         description: Zeebe brokers of both regions
         example: camunda-zeebe.camunda-london.svc.cluster.local.:26502,camunda-zeebe.camunda-paris.svc.cluster.local.:26502

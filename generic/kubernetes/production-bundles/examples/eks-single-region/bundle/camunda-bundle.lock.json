@@ -5,7 +5,7 @@
   "generator": {
     "name": "generic/kubernetes/production-bundles/tools/bundle.py",
     "catalogVersion": "0.1.0",
-    "catalogSha256": "c2cd088727eaf18aac96521361151a86923777c5f736cb46c4fdb44acba31d97"
+    "catalogSha256": "6572ac710d01cc1c279f66e9ef19f6a8d7d3c40a0cc143eb7bbf996f2a9af291"
   },
   "graph": {
     "version": 2,

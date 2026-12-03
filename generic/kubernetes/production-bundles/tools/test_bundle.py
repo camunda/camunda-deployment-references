@@ -277,6 +277,14 @@ class ResolveTest(unittest.TestCase):
         self.assertNotIn("usernameClaim", values["orchestration"]["security"]["authentication"]["oidc"])
         self.assertEqual(values["orchestration"]["security"]["initialization"]["defaultRoles"]["admin"]["users"], ["${OIDC_ADMIN_USERNAME}"])
 
+    def test_username_claim_example_is_an_immutable_claim(self):
+        # Hub keys accounts by this claim: a docs generator showing the example must not suggest a mutable one,
+        # and `sub`, Hub's default, moves no existing account.
+        placeholders = self.catalog.data["placeholders"]
+        self.assertEqual(placeholders["OIDC_USERNAME_CLAIM"]["example"], "sub")
+        self.assertNotIn("@", placeholders["OIDC_ADMIN_USERNAME"]["example"])
+        self.assertIn("Avoid `email` and\n`preferred_username`".replace("\n", " "), placeholders["OIDC_USERNAME_CLAIM"]["description"])
+
     def test_secret_rows_name_each_creator_once(self):
         plan = bundle.resolve(self.catalog, BASE)
         secret = next(s for s in plan.secrets if s["name"] == "identity-secret-for-components")
