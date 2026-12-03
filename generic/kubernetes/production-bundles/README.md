@@ -24,7 +24,7 @@ instructions into one bundle.
 
 ```bash
 cd generic/kubernetes/production-bundles
-python3 tools/bundle.py check                      # schema, references, layer boundaries, chart pin
+python3 tools/bundle.py check                      # schema, references, layer boundaries (warns on chart pin drift)
 python3 -m unittest discover -s tools -p 'test_*.py'
 
 # A bundle from a choice set; --reference-ref is the commit the Terraform and procedures are copied from
@@ -103,8 +103,13 @@ cannot express.
 - Placeholders are `${NAME}` and declared; a bare `$` is refused because `envsubst` would expand it.
 - Every id a target names exists; every `when` uses known choices and options; every `derivedFrom`,
   reference and bundle path exists; a `combined` target has exactly one release.
-- `chart.source.commit` equals the chart pin of
-  `generic/kubernetes/single-region/procedure/build-camunda-chart.sh`.
+- A release that turns off the built-in Camunda exporter (`autoconfigure-camunda-exporter: false`)
+  does not use `camunda.data.secondary-storage.retention`, which only reaches that exporter; dual-region
+  sets `history.retention` on each region's exporter instead.
+- `check` warns, without failing, when `chart.source.commit` differs from the pin of
+  `generic/kubernetes/single-region/procedure/build-camunda-chart.sh` in the working tree. `bundle`
+  refuses a `--reference-ref` whose copy of that script builds another chart commit, and always ships
+  the script: the chart the user builds is the chart the values were validated against.
 
 ### Support status
 
@@ -221,9 +226,11 @@ version equals `graph.version`; a mismatch means the catalog has not been mapped
   new targets, options or layers, major for a contract change (field meaning, merge semantics). The
   `apiVersion` changes with the major once the contract leaves `v1alpha1`.
 - `stable/8.x` branches carry their own catalog; the docs for one Camunda minor read that branch.
-- When Renovate bumps the chart pin in `build-camunda-chart.sh`, `check` fails until
-  `tools/bundle.py pin-chart --chart-repo <camunda-platform-helm clone>` rewrites the chart commit,
-  tree and image digests, and the example is regenerated (below).
+- When Renovate bumps the chart pin in `build-camunda-chart.sh`, `check` warns and the pull request
+  stays green; bundles keep being generated from a reference commit with the catalog's pin. Moving the
+  catalog forward is a separate change: `tools/bundle.py pin-chart --chart-repo <camunda-platform-helm
+  clone>` rewrites the chart commit, tree and image digests, then revalidate (`validate-bundle.sh`) and
+  regenerate the example with a reference commit that carries the new pin.
 - A user upgrades by regenerating the bundle with the same choices (they are in the lock) against the
   newer catalog, comparing the two locks, and running `deploy-helm.sh` again.
 
