@@ -24,7 +24,8 @@ reference but not deployed by CI, `product` = from the product documentation, re
 > **Security: change these before production.**
 >
 > - Amazon OpenSearch Service runs without fine-grained access control and accepts anonymous requests from the VPC (aws/kubernetes/eks-single-region/terraform/cluster/opensearch.tf): any pod or host in the VPC, a Connectors HTTP call included, can read or delete process data. Restrict the domain policy, or use the IRSA reference (aws/kubernetes/eks-single-region-irsa).
-> - The EKS API endpoint is public (aws/modules/eks-cluster `private_vpc = false`, no CIDR restriction). Set `private_vpc = true` and reach the API through a VPN or bastion, or pass `endpoint_public_access_cidrs` to the EKS module in aws/modules/eks-cluster/cluster.tf.
+> - The EKS API endpoint is public, open to any address: aws/kubernetes/eks-single-region/terraform/cluster/cluster.tf sets `private_vpc = false`, so aws/modules/eks-cluster/cluster.tf enables `endpoint_public_access` and leaves `endpoint_public_access_cidrs` at the terraform-aws-modules/eks default, `0.0.0.0/0`. To restrict it, add `endpoint_public_access_cidrs` to the `module "eks"` call in aws/modules/eks-cluster/cluster.tf: aws/modules/eks-cluster has no variable for it. To make it private, set `private_vpc = true` in the `eks_cluster` module call of aws/kubernetes/eks-single-region/terraform/cluster/cluster.tf and reach the API through a VPN or bastion.
+> - `private_vpc = true` also removes the `kubernetes.io/role/elb` tag that steers internet-facing load balancers, the Contour ingress's included, to the public subnets. Set `expose_public_elb = true` in the same `eks_cluster` module call to keep that tag and the ingress load balancer public.
 
 Components:
 
