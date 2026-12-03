@@ -390,9 +390,18 @@ targets:
               can read or delete process data. Restrict the domain policy, or use the IRSA reference
               (aws/kubernetes/eks-single-region-irsa).
           - >-
-              The EKS API endpoint is public (aws/modules/eks-cluster `private_vpc = false`, no CIDR restriction).
-              Set `private_vpc = true` and reach the API through a VPN or bastion, or pass
-              `endpoint_public_access_cidrs` to the EKS module in aws/modules/eks-cluster/cluster.tf.
+              The EKS API endpoint is public, open to any address: aws/kubernetes/eks-single-region/terraform/cluster/cluster.tf sets
+              `private_vpc = false`, so aws/modules/eks-cluster/cluster.tf enables `endpoint_public_access` and leaves
+              `endpoint_public_access_cidrs` at the terraform-aws-modules/eks default, `0.0.0.0/0`. To restrict it, add
+              `endpoint_public_access_cidrs` to the `module "eks"` call in aws/modules/eks-cluster/cluster.tf:
+              aws/modules/eks-cluster has no variable for it. To make it private, set `private_vpc = true` in the
+              `eks_cluster` module call of aws/kubernetes/eks-single-region/terraform/cluster/cluster.tf and reach the API through a VPN or
+              bastion.
+          - when: {tls: [https]}
+            text: >-
+              `private_vpc = true` also removes the `kubernetes.io/role/elb` tag that steers internet-facing load
+              balancers, the Contour ingress's included, to the public subnets. Set `expose_public_elb = true` in the
+              same `eks_cluster` module call to keep that tag and the ingress load balancer public.
       topology: combined
       releases:
           - id: camunda
@@ -510,9 +519,18 @@ targets:
             text: External OIDC (Amazon Cognito) is not deployed by CI (camunda/camunda#44650).
       securityNotes:
           - >-
-              The EKS API endpoint is public (aws/modules/eks-cluster `private_vpc = false`, no CIDR restriction).
-              Set `private_vpc = true` and reach the API through a VPN or bastion, or pass
-              `endpoint_public_access_cidrs` to the EKS module in aws/modules/eks-cluster/cluster.tf.
+              The EKS API endpoint is public, open to any address: aws/kubernetes/eks-single-region-rdbms/terraform/cluster/cluster.tf sets
+              `private_vpc = false`, so aws/modules/eks-cluster/cluster.tf enables `endpoint_public_access` and leaves
+              `endpoint_public_access_cidrs` at the terraform-aws-modules/eks default, `0.0.0.0/0`. To restrict it, add
+              `endpoint_public_access_cidrs` to the `module "eks"` call in aws/modules/eks-cluster/cluster.tf:
+              aws/modules/eks-cluster has no variable for it. To make it private, set `private_vpc = true` in the
+              `eks_cluster` module call of aws/kubernetes/eks-single-region-rdbms/terraform/cluster/cluster.tf and reach the API through a VPN or
+              bastion.
+          - when: {tls: [https]}
+            text: >-
+              `private_vpc = true` also removes the `kubernetes.io/role/elb` tag that steers internet-facing load
+              balancers, the Contour ingress's included, to the public subnets. Set `expose_public_elb = true` in the
+              same `eks_cluster` module call to keep that tag and the ingress load balancer public.
       topology: combined
       releases:
           - id: camunda
@@ -632,9 +650,13 @@ targets:
             clusters. Failover is manual: see the dual-region operational procedure.
       securityNotes:
           - >-
-              The EKS API endpoint is public (aws/modules/eks-cluster `private_vpc = false`, no CIDR restriction).
-              Set `private_vpc = true` and reach the API through a VPN or bastion, or pass
-              `endpoint_public_access_cidrs` to the EKS module in aws/modules/eks-cluster/cluster.tf.
+              The EKS API endpoints are public, open to any address: the `eks_cluster_region_0` and
+              `eks_cluster_region_1` module calls of aws/kubernetes/eks-dual-region/terraform/clusters/clusters.tf
+              leave `private_vpc` at `false`, so aws/modules/eks-cluster/cluster.tf enables `endpoint_public_access`
+              and leaves `endpoint_public_access_cidrs` at the terraform-aws-modules/eks default, `0.0.0.0/0`. To
+              restrict them, add `endpoint_public_access_cidrs` to the `module "eks"` call in
+              aws/modules/eks-cluster/cluster.tf: aws/modules/eks-cluster has no variable for it. To make them
+              private, set `private_vpc = true` in both module calls and reach the APIs through a VPN or bastion.
       topology: multi-cluster
       releases:
           - id: region-0
