@@ -47,13 +47,13 @@ One Camunda Hub for the whole estate. It connects to every Orchestration Cluster
 | <a name="input_private_subnet_ids"></a> [private\_subnet\_ids](#input\_private\_subnet\_ids) | Network stage output: private subnet IDs | `list(string)` | n/a | yes |
 | <a name="input_public_base_url"></a> [public\_base\_url](#input\_public\_base\_url) | Exposure stage output: browser-facing base URL, for the login redirect and the websocket host | `string` | n/a | yes |
 | <a name="input_registry_credentials_arn"></a> [registry\_credentials\_arn](#input\_registry\_credentials\_arn) | Compute stage output: registry credentials secret. It is only attached to images that come from the private Camunda registry. | `string` | `""` | no |
-| <a name="input_restapi_image"></a> [restapi\_image](#input\_restapi\_image) | Image of the Camunda Hub REST API and web UI. Registry credentials are attached only if it comes from registry.camunda.cloud. | `string` | `"camunda/hub:8.10.4"` | no |
+| <a name="input_restapi_image"></a> [restapi\_image](#input\_restapi\_image) | Image of the Camunda Hub REST API and web UI. Registry credentials are attached only if it comes from registry.camunda.cloud. | `string` | `"camunda/hub:8.11.0-alpha2"` | no |
 | <a name="input_secrets_kms_key_arn"></a> [secrets\_kms\_key\_arn](#input\_secrets\_kms\_key\_arn) | Compute stage output: KMS key that encrypts the secrets | `string` | n/a | yes |
 | <a name="input_service_connect_namespace_arn"></a> [service\_connect\_namespace\_arn](#input\_service\_connect\_namespace\_arn) | Compute stage output: Service Connect namespace shared by the management plane components | `string` | n/a | yes |
 | <a name="input_task_execution_role_arn"></a> [task\_execution\_role\_arn](#input\_task\_execution\_role\_arn) | Compute stage output: ARN of the task execution role | `string` | n/a | yes |
 | <a name="input_task_execution_role_name"></a> [task\_execution\_role\_name](#input\_task\_execution\_role\_name) | Compute stage output: name of the task execution role, to attach the secret read policy of this stage | `string` | n/a | yes |
 | <a name="input_vpc_id"></a> [vpc\_id](#input\_vpc\_id) | Network stage output: ID of the VPC | `string` | n/a | yes |
-| <a name="input_websockets_image"></a> [websockets\_image](#input\_websockets\_image) | Image of the Camunda Hub websocket relay. Registry credentials are attached only if it comes from registry.camunda.cloud. | `string` | `"camunda/hub-websockets:8.10.4"` | no |
+| <a name="input_websockets_image"></a> [websockets\_image](#input\_websockets\_image) | Image of the Camunda Hub websocket relay. Registry credentials are attached only if it comes from registry.camunda.cloud. | `string` | `"camunda/hub-websockets:8.11.0-alpha2"` | no |
 ## Outputs
 
 | Name | Description |
