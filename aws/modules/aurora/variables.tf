@@ -158,3 +158,24 @@ variable "iam_roles_with_policies" {
   # By default, don't create any role and associated policies.
   default = []
 }
+
+variable "serverlessv2_scaling_configuration" {
+  type = object({
+    min_capacity = number
+    max_capacity = number
+  })
+  default     = null
+  description = "Aurora Serverless v2 capacity range in ACUs. Required when instance_class = db.serverless, ignored otherwise; null keeps a provisioned cluster unchanged."
+
+  validation {
+    condition = var.serverlessv2_scaling_configuration == null || try(
+      var.serverlessv2_scaling_configuration.min_capacity >= 0 &&
+      var.serverlessv2_scaling_configuration.max_capacity >= 1 &&
+      var.serverlessv2_scaling_configuration.max_capacity <= 256 &&
+      var.serverlessv2_scaling_configuration.min_capacity <= var.serverlessv2_scaling_configuration.max_capacity &&
+      var.serverlessv2_scaling_configuration.min_capacity * 2 == floor(var.serverlessv2_scaling_configuration.min_capacity * 2) &&
+      var.serverlessv2_scaling_configuration.max_capacity * 2 == floor(var.serverlessv2_scaling_configuration.max_capacity * 2),
+    false)
+    error_message = "serverlessv2_scaling_configuration needs 0 <= min_capacity <= max_capacity, 1 <= max_capacity <= 256, both in steps of 0.5 ACU."
+  }
+}

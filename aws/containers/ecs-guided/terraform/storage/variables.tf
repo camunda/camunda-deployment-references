@@ -94,7 +94,35 @@ variable "db_iam_auth_enabled" {
 variable "db_instance_class" {
   type        = string
   default     = "db.t3.medium"
-  description = "Instance class of the Aurora instance. Aurora Global Databases do not support db.t3/db.t4g: pick an r-class (for example db.r6g.large) or db.serverless if you plan to add a second region."
+  description = "Instance class of the Aurora instances: a provisioned class (for example db.r6g.large) or db.serverless for Aurora Serverless v2, sized by db_serverless_capacity. Aurora Global Databases do not support db.t3/db.t4g: pick an r-class or db.serverless if you plan to add a second region."
+
+  validation {
+    condition     = var.db_instance_class == "db.serverless" || can(regex("^db\\.[a-z0-9]+\\.[a-z0-9]+$", var.db_instance_class))
+    error_message = "db_instance_class must be db.serverless or a provisioned instance class such as db.r6g.large."
+  }
+}
+
+variable "db_serverless_capacity" {
+  type = object({
+    min_capacity = number
+    max_capacity = number
+  })
+  default = {
+    min_capacity = 0.5
+    max_capacity = 8
+  }
+  description = "Aurora Serverless v2 capacity range in ACUs (1 ACU is about 2 GiB of memory). Only used when db_instance_class = db.serverless. The minimum stays at 0.5 or more: a paused cluster (0 ACU) makes the Orchestration Cluster's exporter wait for the resume, and auto-pause is not available once the cluster joins an Aurora Global Database."
+
+  validation {
+    condition = (
+      var.db_serverless_capacity.min_capacity >= 0.5 &&
+      var.db_serverless_capacity.max_capacity <= 256 &&
+      var.db_serverless_capacity.min_capacity <= var.db_serverless_capacity.max_capacity &&
+      var.db_serverless_capacity.min_capacity * 2 == floor(var.db_serverless_capacity.min_capacity * 2) &&
+      var.db_serverless_capacity.max_capacity * 2 == floor(var.db_serverless_capacity.max_capacity * 2)
+    )
+    error_message = "db_serverless_capacity needs 0.5 <= min_capacity <= max_capacity <= 256, in steps of 0.5 ACU."
+  }
 }
 
 variable "db_num_instances" {

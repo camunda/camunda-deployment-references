@@ -100,6 +100,29 @@ variable "secondary_instance_class" {
   }
 }
 
+variable "secondary_serverless_capacity" {
+  type = object({
+    min_capacity = number
+    max_capacity = number
+  })
+  default = {
+    min_capacity = 0.5
+    max_capacity = 8
+  }
+  description = "Aurora Serverless v2 capacity range of the secondary in ACUs. Only used when secondary_instance_class = db.serverless. A Global Database member cannot pause: the minimum is 0.5."
+
+  validation {
+    condition = (
+      var.secondary_serverless_capacity.min_capacity >= 0.5 &&
+      var.secondary_serverless_capacity.max_capacity <= 256 &&
+      var.secondary_serverless_capacity.min_capacity <= var.secondary_serverless_capacity.max_capacity &&
+      var.secondary_serverless_capacity.min_capacity * 2 == floor(var.secondary_serverless_capacity.min_capacity * 2) &&
+      var.secondary_serverless_capacity.max_capacity * 2 == floor(var.secondary_serverless_capacity.max_capacity * 2)
+    )
+    error_message = "secondary_serverless_capacity needs 0.5 <= min_capacity <= max_capacity <= 256, in steps of 0.5 ACU."
+  }
+}
+
 variable "secondary_num_instances" {
   type        = number
   default     = 1
