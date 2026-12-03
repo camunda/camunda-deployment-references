@@ -1,5 +1,10 @@
 ---
-# Camunda Hub reads the same claim as the Orchestration Cluster.
+# The claim Camunda Hub identifies users by (default `sub`), the same one as the Orchestration
+# Cluster. Despite its name, this is not camunda.identity.username-claim, which only sets the
+# display name: see docs/self-managed/components/hub/configuration/identity.md
+# ("Change the user ID claim").
 camunda:
-    identity:
-        username-claim: ${OIDC_USERNAME_CLAIM}
+    security:
+        authentication:
+            oidc:
+                username-claim: ${OIDC_USERNAME_CLAIM}
