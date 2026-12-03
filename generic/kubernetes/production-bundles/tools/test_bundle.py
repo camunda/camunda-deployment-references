@@ -242,7 +242,7 @@ class ResolveTest(unittest.TestCase):
         self.assertNotIn("WEBMODELER", item["content"])
 
     def test_graph_version_must_match_the_catalog(self):
-        for version, pattern in ((3, "graph version 3, this catalog maps graph version 2"), (None, "no graphVersion"), ("2", "graph version 2")):
+        for version, pattern in ((3, "graph version 3, this catalog maps graph version 2"), (None, "no graphVersion"), ("2", "must be an integer, not str"), (2.0, "must be an integer, not float"), (True, "must be an integer, not bool")):
             with self.assertRaisesRegex(bundle.BundleError, pattern):
                 bundle.build_bundle(self.catalog, BASE, None, graph_version=version)
         _, files = bundle.build_bundle(self.catalog, BASE, None, graph_version=2)
