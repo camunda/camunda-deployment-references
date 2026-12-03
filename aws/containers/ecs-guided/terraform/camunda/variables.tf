@@ -68,12 +68,19 @@ variable "efs_security_group_id" {
 
 variable "backup_bucket_name" {
   type        = string
-  description = "Object storage stage output: backup bucket"
+  default     = null
+  description = "Object storage stage output: backup bucket. null runs the cluster without a backup store (create_backup_bucket = false in the object storage stage)."
 }
 
 variable "backup_access_policy_arn" {
   type        = string
-  description = "Object storage stage output: policy granting access to the backup bucket"
+  default     = null
+  description = "Object storage stage output: policy granting access to the backup bucket. Set together with backup_bucket_name."
+
+  validation {
+    condition     = (var.backup_access_policy_arn == null) == (var.backup_bucket_name == null)
+    error_message = "backup_bucket_name and backup_access_policy_arn are set together: both, or neither for a cluster without backups."
+  }
 }
 
 variable "lease_bucket" {
