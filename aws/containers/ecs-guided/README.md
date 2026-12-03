@@ -1,5 +1,8 @@
 # Guided ECS reference architecture (proof of concept)
 
+> **Status: preview.** A reference architecture, not production-ready. The stages are validated
+> offline (see [Validation](#validation)); no stage set has been applied in AWS by CI yet.
+
 Camunda 8 on ECS Fargate, built from stages. Each stage is its own Terraform root: it takes
 variables, produces outputs, and can be used on its own. A stage's outputs are the next
 stage's variables, so bringing something you already have means passing its IDs and
@@ -122,18 +125,131 @@ variables are in [`examples/dual`](examples/dual).
   conditional writes scoped to the bucket. A lease bucket is never shared between zones or
   clusters.
 - **Secondary storage starts as a standalone Aurora cluster.** It converts in place to an
-  Aurora Global Database, but not from `db.t3`/`db.t4g`: start from an r-class instance if you
-  plan to grow.
+  Aurora Global Database, but not from `db.t3`/`db.t4g`: start from an r-class or an Aurora
+  Serverless v2 instance if you plan to grow.
 - **No remote state between stages.** The roots only read variables.
 
-## Not part of this proof of concept
+## Choices of a single-region cluster
 
-Load tests, and generated golden plans. Adding an Orchestration Cluster to a running OIDC provider:
-the realm is imported when the provider starts for the first time, so a cluster that you add later is
-registered in the provider's administration console with the values of the `clusters` output, the same
-way as for an OIDC provider that you run yourself.
+| Choice | Variable | Default |
+|--------|----------|---------|
+| Backups | `create_backup_bucket` in `object-storage`. `false` creates no bucket, and the Camunda stage then receives `backup_bucket_name = null` and configures no backup store: no backup can be taken and nothing can be restored. | `true` |
+| Database capacity | `db_instance_class` in `storage`: a provisioned class, or `db.serverless` for Aurora Serverless v2, sized by `db_serverless_capacity` (ACUs, 0.5 to 256 in steps of 0.5, minimum 0.5: no auto-pause). `global-database` has the same pair for the secondary. | `db.t3.medium` |
+| Images | `orchestration_cluster_image` and `connectors_image` in `camunda`, `restapi_image` and `websockets_image` in `hub`, `image` in `management-identity` and `oidc-provider`. The version that Camunda Hub is told a cluster runs is derived from the tag of `orchestration_cluster_image`; set `camunda_version` when you pin by digest only. | see below |
+| Access | `limit_access_to_cidrs` in `exposure`. Required: `["0.0.0.0/0"]` opens the load balancers to the internet and has to be written down. | none |
+
+The defaults follow `.camunda-version` (8.11) on the `next` channel: `camunda/camunda` and
+`camunda/connectors-bundle` `8.11.0-alpha2`, Camunda Hub `8.11.0-alpha2`. These are pre-releases;
+no 8.11 release exists yet. Pin released images for anything but a trial. Management Identity has
+no 8.11 image: it stays on `camunda/identity:8.10.7`.
+
+## Deploy, update, destroy
+
+`compose.sh apply` runs the stages in order, `compose.sh destroy` in reverse. Each stage has its own
+state, `<STATE_KEY_PREFIX><stage>/terraform.tfstate` in `TF_STATE_BUCKET`; the state key is part of
+the contract of a stage, so keep the prefix of a deployment once it exists. `plan` only works once
+the stages before it have been applied.
+
+To update, apply again with the new reference version or variables. What a change touches stays in
+its stage:
+
+| Stage | Owns | A change there |
+|-------|------|----------------|
+| `network` | VPC, subnets, NAT gateways (nothing with `byo_vpc`) | Changing `cidr` or the zones replaces the VPC and everything in it: treat it as a new deployment. |
+| `compute` | ECS cluster, roles, security groups, KMS key of the secrets | In place. A destroy deletes the KMS key after its waiting period: the secrets of the later stages become unreadable. |
+| `object-storage` | Backup bucket, one lease bucket per zone | `create_backup_bucket = false` on a running deployment deletes the backup bucket, which fails while it holds backups unless `force_destroy = true`. Turning it back on creates an empty bucket. |
+| `storage` | Aurora cluster, its secrets and IAM policies | Changing `db_instance_class` (also to and from `db.serverless`) modifies the instances in place, with a restart. Changing the engine version is an upgrade. |
+| `exposure` | Load balancers and listeners | In place, except `enable_raft_nlb`, which adds a load balancer. |
+| `identity` | IAM policy that reads the client secrets | In place. |
+| `camunda` | Orchestration Cluster and Connectors ECS services, their secrets | A new image or a backup switch rolls the tasks. Never lower the number of brokers. |
+| management plane | OIDC provider, Management Identity, Camunda Hub | State under `management/` by default. Destroy the hub stage, then the clusters, then the rest. |
+
+A destroy does not remove the state bucket, and the buckets of the object storage stage are only
+deleted while empty unless `force_destroy = true` (examples only).
+
+### Changes for an existing deployment
+
+For a deployment made from an earlier commit of this directory:
+
+| Change | Effect on the next apply | Reversible |
+|--------|--------------------------|------------|
+| Optional backup bucket | A `moved` block maps `module.backup` to `module.backup[0]`: nothing is replaced. | Yes |
+| Aurora Serverless v2 | Nothing until you set `db.serverless`; the provisioned cluster plans no change. | Yes, in place |
+| Image variables, 8.11 defaults | The Orchestration Cluster, Connectors and Camunda Hub roll to the 8.11 pre-release images. Pin the previous images in the variables to stay where you are. | Only to the extent Camunda supports going back; take a backup first |
+| `limit_access_to_cidrs` required | The apply asks for it. Set `["0.0.0.0/0"]` to keep the previous behaviour; no resource changes. | Yes |
+| `drop_invalid_header_fields` | The load balancer is updated in place. | Yes |
+| Management plane state prefix | `PLAN=management` now uses `management/` and `./debug/management`. Set `STATE_KEY_PREFIX=` and `WORK_DIR=./debug` to keep a management plane deployed with the old keys. | Yes |
+
+## Security defaults and known findings
+
+No secret is written into a variable file: passwords are generated during the apply into Secrets
+Manager (encrypted with the KMS key of the compute stage), and OIDC client secrets are referenced by
+ARN. The Terraform state holds the generated values: keep the state bucket private and encrypted.
+
+`trivy config` with the repository's ignore file reports nothing. Without it, these findings remain,
+each a deliberate trade-off of a reference that has to run without extra infrastructure:
+
+| Finding | Where | Why it stays |
+|---------|-------|--------------|
+| AVD-AWS-0053 public load balancers | `exposure` | Camunda is reached from browsers and clients; access is limited by `limit_access_to_cidrs`, which is now required. |
+| AVD-AWS-0054 plain HTTP | `exposure` | Only without `alb_certificate_arn`; with a certificate, HTTP redirects to HTTPS. The management plane is refused without TLS. |
+| AVD-AWS-0104 unrestricted egress | `compute`, `exposure` | The tasks pull images and call AWS APIs without VPC endpoints. Restrict egress with endpoints and a proxy in production. |
+| AVD-AWS-0077 short backup retention, AVD-AWS-0343 no deletion protection | `storage`, `global-database` | Demo defaults of the shared Aurora modules, so that a destroy is complete. Raise both in production. |
+| AVD-AWS-0178 no VPC flow logs, AVD-AWS-0017 log groups without a CMK, AVD-AWS-0133 no Performance Insights | `network`, `compute`, `storage` | Cost and noise for a reference; enable them in production. |
+
+## Bundles
+
+[`bundle/contract.json`](bundle/contract.json) is what a generated Terraform bundle of this
+directory may contain: the choices it supports, the combinations it refuses and why (with the gap
+they wait for), the warnings, and the stage variables each choice sets. Images come from the stage
+defaults, so the contract never repeats a version. A bundle generator, such as the one of the
+documentation, reads the contract instead of repeating its rules.
+
+[`bundle/bundle.py`](bundle/bundle.py) is the executable form of the contract:
+
+```bash
+python3 bundle/bundle.py check --wiring        # the contract against the stages and compose.sh
+python3 bundle/bundle.py render management-plane ./debug/bundles --zip
+python3 bundle/bundle.py render two-regions ./debug/bundles    # refused: exit 2 and the reasons
+python3 bundle/bundle.py verify <unpacked bundle>              # every file against its lock
+```
+
+A bundle holds the stages it needs and their local modules from this repository, with their
+provider locks, `config/<plan>/<stage>.tfvars` generated from the choices, a `deploy.sh` that runs
+`compose.sh` in the right order and refuses to start while a `REPLACE_ME_` placeholder is left,
+a README, and `camunda-bundle.lock.json` with the choices, images, provider versions, warnings,
+placeholders and the sha256 of every file. The zip is store-only, sorted, with fixed dates: the
+same contract, reference tree and choices give the same bytes. The VPC module of the network stage
+still comes from the Terraform registry at `init`; vendoring it is the job of the snapshot that
+publishes the contract on a tag.
 
 ## Validation
 
-Each stage has `terraform test` files that run with mocked providers: `terraform init
--backend=false && terraform test` in the root.
+All of it is offline: providers are mocked, nothing is planned or applied in AWS.
+
+```bash
+just ecs-guided-validate          # or aws/containers/ecs-guided/test/validate.sh [--all]
+```
+
+It runs `terraform fmt`, then for every stage `init -backend=false -lockfile=readonly`, `validate`,
+`terraform test` and `tflint`, and checks that no provider lock changed. It runs the unit tests of
+`compose.sh` (`test/test_compose.py`) and of the contract (`bundle/test_bundle.py`), checks every
+supported choice set against the stage variables and the wiring of `compose.sh`, checks that the
+refused examples are refused, and builds each golden bundle twice (different umask, time zone and
+working directory) to compare the zips. Each golden bundle is then unpacked, verified against its
+lock, and type-checked: every stage is initialized from its lock and planned with mocked providers,
+the generated tfvars and the wiring that `compose.sh` would pass, with the placeholders replaced by
+the examples of the contract. `--all` does the same for every supported choice set. CI runs it in
+the `Internal - Global - Lint Terraform Test` workflow, and pre-commit runs the contract check and
+the unit tests.
+
+## Not part of this reference yet
+
+- An apply in AWS of any stage set: nothing here has been deployed by CI.
+- Two or more regions as a bundle (`EVOLVE-DUAL.md` is a runbook), transit gateways and three regions.
+- Camunda Hub connected to clusters outside the management plane's VPC, and a management plane with
+  your own OIDC provider.
+- Adding an Orchestration Cluster to a running OIDC provider: the realm is imported when the provider
+  starts for the first time, so a cluster that you add later is registered in the provider's
+  administration console with the values of the `clusters` output.
+- Load tests and generated golden plans.

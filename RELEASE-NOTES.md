@@ -10,6 +10,10 @@ Changes will appear here during the development cycle.
 - Added the management plane as stages: Management Identity and one Camunda Hub that connects to several Orchestration Clusters, plus the OIDC provider that they and the clusters sign in against.
 - Added a runbook and Terraform roots (`interconnect`, `global-database`) to grow a single-region deployment into two regions by adding a zone to the running cluster.
 - Added the `network` and `s3-bucket` modules. The `orchestration-cluster` module takes optional `zone`, `zones`, `lease_bucket_name`, and `lease_access_policy_arn` inputs, and the `aurora` module an optional `global_cluster_identifier`. The existing references keep their behavior.
+- The guided ECS stages can run without a backup bucket (`create_backup_bucket = false`) and on Aurora Serverless v2 (`db_instance_class = "db.serverless"` with `db_serverless_capacity`). The `aurora` and `aurora-global-member` modules take an optional `serverlessv2_scaling_configuration`; without it the existing references keep their behavior.
+- `compose.sh` connects a guided ECS cluster to the management plane: it wires the cluster's OIDC clients and registers the cluster with Camunda Hub (`CLUSTER_ID`, `OIDC_PROVIDER_OUTPUTS_FILE`, `CLUSTER_REGISTRATIONS_DIR`). Only clusters in the management plane's VPC are covered.
+- The guided ECS stages expose their images, default to the 8.11.0-alpha2 pre-release images, and commit their provider locks. `limit_access_to_cidrs` of the exposure stage is required.
+- Added `bundle/contract.json`, the supported and refused choices of a Terraform bundle of the guided ECS reference, with `bundle.py` and an offline validation (`just ecs-guided-validate`) that CI runs in the Terraform test workflow.
 
 ### AWS ECS Fargate and AWS EKS
 
