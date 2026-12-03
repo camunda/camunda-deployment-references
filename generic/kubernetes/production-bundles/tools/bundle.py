@@ -457,6 +457,9 @@ def check_catalog(catalog: Catalog) -> list[str]:
                 errors.append(f"target {tid}: placeholder {name} is not declared")
         for secret in target["secrets"]:
             check_condition(f"target {tid} secret {secret['name']}", secret.get("when"))
+        for note in [*target.get("notes", []), *target.get("securityNotes", [])]:
+            if isinstance(note, dict):
+                check_condition(f"target {tid} note", note.get("when"))
         for path in [*target["bundle"]["terraform"], *target["bundle"]["files"], target["reference"]]:
             if not (REPO_ROOT / path).exists():
                 errors.append(f"target {tid}: {path} does not exist")
@@ -656,10 +659,13 @@ def resolve(catalog: Catalog, choices: dict, topology: str | None = None) -> Pla
             raise BundleError(f"Secret {name} (keys {', '.join(keys)}) is not declared on {target['id']}")
         # One Secret can be filled by several procedures (sign-in clients, Hub pusher keys): name each.
         sources = [s for s in declared if set(s["keys"]) & set(keys)]
-        created_by = "; ".join(dict.fromkeys(
-            f"{s['createdBy']} ({', '.join(k for k in s['keys'] if k in keys)})" if len(sources) > 1 else s["createdBy"]
-            for s in sources
-        ))
+        by_creator: dict[str, list[str]] = {}
+        for s in sources:
+            by_creator.setdefault(s["createdBy"], []).extend(k for k in s["keys"] if k in keys)
+        created_by = "; ".join(
+            f"{creator} ({', '.join(creator_keys)})" if len(by_creator) > 1 else creator
+            for creator, creator_keys in by_creator.items()
+        )
         notes = " ".join(s["note"] for s in sources if "note" in s)
         secrets.append({"name": name, "keys": keys, "createdBy": created_by, **({"note": notes} if notes else {})})
 
@@ -668,9 +674,12 @@ def resolve(catalog: Catalog, choices: dict, topology: str | None = None) -> Pla
         placeholders.append({"name": name, **data["placeholders"][name], "source": target["placeholders"][name]})
 
     images = [i for i in data["images"] if components[i["component"]]]
+    def applicable(notes: list) -> list[str]:
+        return [n if isinstance(n, str) else n["text"] for n in notes if isinstance(n, str) or matches(n.get("when"), choices)]
+
     support = {
         "status": weakest, "targetStatus": target["status"], "options": option_status,
-        "notes": target.get("notes", []),
+        "notes": applicable(target.get("notes", [])), "securityNotes": applicable(target.get("securityNotes", [])),
     }
     return Plan(target, choices, target["topology"], support, components, releases, placeholders, secrets, images)
 
@@ -773,6 +782,9 @@ def render_readme(plan: Plan, lock: dict, with_reference: bool) -> str:
         "|---|---|---|",
     ]
     lines += [f"| {key} | {value['option']} | {value['status']} |" for key, value in plan.support["options"].items()]
+    if plan.support["securityNotes"]:
+        lines += ["", "> **Security: change these before production.**", ">"]
+        lines += [f"> - {note}" for note in plan.support["securityNotes"]]
     lines += ["", "Components:", ""]
     lines += [f"- {cid}: {'deployed' if on else 'not deployed'}" for cid, on in plan.components.items()]
     if any("kubeContext" in r for r in plan.releases):
@@ -832,8 +844,10 @@ def render_readme(plan: Plan, lock: dict, with_reference: bool) -> str:
         "",
         "## Destroy",
         "",
-        "Uninstall each release (`helm uninstall <release> --namespace <namespace>`), delete the",
-        "Secrets, then `terraform destroy` in the Terraform directories, in reverse order.",
+        "Uninstall each release (`helm uninstall <release> --namespace <namespace>`), then remove what",
+        "step 2 installed, in reverse order: the instances the operators run (Keycloak, Elasticsearch,",
+        "PostgreSQL), the operators, and the ingress controller, cert-manager and external-dns. Delete the Secrets, then",
+        "run `terraform destroy` in the Terraform directories, in reverse order.",
         "",
     ]
     return "\n".join(lines)
@@ -896,8 +910,23 @@ def render_deploy_script(plan: Plan, chart_version: str) -> str:
     return "\n".join(lines) + "\n"
 
 
-def build_bundle(catalog: Catalog, choices: dict, reference_ref: str | None, topology: str | None = None) -> tuple[str, dict[str, tuple[bytes, bool]]]:
+def check_graph_version(catalog: Catalog, graph_version: Any) -> None:
+    """Option ids only mean what the catalog maps for the graph version it was written against."""
+    expected = catalog.data["graph"]["version"]
+    if graph_version is None:
+        raise BundleError(f"the choices carry no graphVersion; this catalog maps graph version {expected}")
+    if isinstance(graph_version, bool) or graph_version != expected:
+        raise BundleError(
+            f"the choices are for graph version {graph_version}, this catalog maps graph version {expected}: "
+            "the catalog has not been mapped to that graph yet"
+        )
+
+
+def build_bundle(
+    catalog: Catalog, choices: dict, reference_ref: str | None, topology: str | None = None, *, graph_version: Any,
+) -> tuple[str, dict[str, tuple[bytes, bool]]]:
     """Return the bundle name and its files (path -> (content, executable))."""
+    check_graph_version(catalog, graph_version)
     plan = resolve(catalog, choices, topology)
     files: dict[str, tuple[bytes, bool]] = {}
     for release in plan.releases:
@@ -943,6 +972,7 @@ def build_bundle(catalog: Catalog, choices: dict, reference_ref: str | None, top
         "kind": "BundleLock",
         "name": name,
         "generator": {"name": GENERATOR, "catalogVersion": catalog.version, "catalogSha256": catalog.sha256},
+        "graph": {"version": graph_version, "docs": catalog.data["graph"]["docs"]},
         "camunda": catalog.data["camunda"],
         "chart": catalog.data["chart"],
         "images": plan.images,
@@ -1128,9 +1158,12 @@ def pin_chart(chart_repo: Path, path: Path = CATALOG_PATH) -> str:
 # --------------------------------------------------------------------------- CLI
 
 
-def read_choices(path: Path) -> tuple[dict, str | None]:
+def read_choices(path: Path) -> tuple[dict, str | None, Any]:
+    """(choices, topology, graphVersion) of a choices file."""
     data = load_yaml_file(path)
-    return data["choices"], data.get("topology")
+    if not isinstance(data, dict) or not isinstance(data.get("choices"), dict):
+        raise BundleError(f"{path}: expected a mapping with `graphVersion` and `choices`")
+    return data["choices"], data.get("topology"), data.get("graphVersion")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -1172,8 +1205,8 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         catalog = load_catalog()
         if args.command in ("values", "bundle"):
-            choices, topology = read_choices(args.choices)
-            name, files = build_bundle(catalog, choices, getattr(args, "reference_ref", None), topology)
+            choices, topology, graph_version = read_choices(args.choices)
+            name, files = build_bundle(catalog, choices, getattr(args, "reference_ref", None), topology, graph_version=graph_version)
             write_dir(args.out, files)
             if getattr(args, "zip", None):
                 write_zip(args.zip, name, files)

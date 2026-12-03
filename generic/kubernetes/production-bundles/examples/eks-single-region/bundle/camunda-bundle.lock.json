@@ -5,7 +5,11 @@
   "generator": {
     "name": "generic/kubernetes/production-bundles/tools/bundle.py",
     "catalogVersion": "0.1.0",
-    "catalogSha256": "1e7110ec0e65916845b7c80d80601b254074d91bced13981fba31c38d16534c7"
+    "catalogSha256": "88bf24333af1cba27d1fb07e1b2ba92a2c8536c2dc93a735f29278476ac30e34"
+  },
+  "graph": {
+    "version": 2,
+    "docs": "next"
   },
   "camunda": {
     "minor": "8.11",
@@ -112,8 +116,11 @@
       }
     },
     "notes": [
-      "External OIDC (Amazon Cognito) is not deployed by CI: Cognito machine-to-machine tokens carry no `aud` claim (camunda/camunda#44650). Use another OIDC provider or Keycloak.",
       "CI deploys Camunda Hub; the published values-*.yml keep it disabled."
+    ],
+    "securityNotes": [
+      "Amazon OpenSearch Service runs without fine-grained access control and accepts anonymous requests from the VPC (aws/kubernetes/eks-single-region/terraform/cluster/opensearch.tf): any pod or host in the VPC, a Connectors HTTP call included, can read or delete process data. Restrict the domain policy, or use the IRSA reference (aws/kubernetes/eks-single-region-irsa).",
+      "The EKS API endpoint is public (aws/modules/eks-cluster `private_vpc = false`, no CIDR restriction). Set `private_vpc = true` and reach the API through a VPN or bastion, or pass `endpoint_public_access_cidrs` to the EKS module in aws/modules/eks-cluster/cluster.tf."
     ]
   },
   "choices": {
@@ -274,14 +281,13 @@
       "keys": [
         "hub-pusher-app-key",
         "hub-pusher-app-secret",
-        "identity-admin-client-token",
         "identity-connectors-client-token",
         "identity-first-user-password",
         "identity-optimize-client-token",
         "identity-orchestration-client-token"
       ],
-      "createdBy": "you (identity-first-user-password, identity-admin-client-token, identity-optimize-client-token, identity-connectors-client-token, identity-orchestration-client-token); you (hub-pusher-app-key, hub-pusher-app-secret)",
-      "note": "With Keycloak, the reference creates this Secret only in CI (generic/kubernetes/single-region/tests/procedure/create-keycloak-identity-secret.sh). Create it from your secret manager. Random values (for example `openssl rand -hex 16`), kept across upgrades. Add them to the Secret the sign-in procedure creates."
+      "createdBy": "you",
+      "note": "The reference procedures do not create it (only a CI test script does). Create it from your secret manager: `identity-first-user-password` is the first user's password, the `*-client-token` keys the secrets of the Keycloak clients Management Identity registers. Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across upgrades."
     },
     {
       "name": "keycloak-initial-admin",
@@ -336,9 +342,9 @@
     }
   ],
   "files": {
-    "README.md": "c671c7518b2e7db8f2f7eab87872ce6f4f472f5e6379dadbf2d54062489db2d8",
+    "README.md": "a52ed9db27a51b2c15b0216ab01a7e90484c12fa112cc7a44242abdca7d72aee",
     "deploy-helm.sh": "e53855f8bd388641d2924efce6cf122c0b7dbe155ceb72e301e39c70dae8d6ba",
-    "helm/camunda.values.yml": "9b94006701cd001a9f1f8be971ee44518f84b577de3be6864e87b6cef45f5ed1",
+    "helm/camunda.values.yml": "96d3d72b883ba7229f879c8fbca3ad73a3e06baaa3c17bbf6329f1ec2ac23538",
     "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",
     "reference/aws/kubernetes/eks-single-region/procedure/chart-env.sh": "f774c3648cfc47af39b6db1e524d00809713ead0f6c60a33f6bad3cff7c332f5",
     "reference/aws/kubernetes/eks-single-region/procedure/check-env-variables.sh": "3eb71acb558b04477f08dbed2f24390d0b07c1cbfc84122aaf1e04ba954a59fa",

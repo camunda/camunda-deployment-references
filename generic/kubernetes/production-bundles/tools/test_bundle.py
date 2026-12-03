@@ -95,7 +95,7 @@ class CatalogTest(unittest.TestCase):
                 (f'_chart_default_git_ref="{other}"\n'.encode(), True, None)
                 if path == bundle.CHART_BUILD_SCRIPT else real_read(ref, path, depth))
             with self.assertRaisesRegex(bundle.BundleError, f"builds chart commit {other}"):
-                bundle.build_bundle(self.catalog, BASE, "some-ref")
+                bundle.build_bundle(self.catalog, BASE, "some-ref", graph_version=2)
         finally:
             bundle.git, bundle.read_reference_file = real_git, real_read
 
@@ -241,6 +241,49 @@ class ResolveTest(unittest.TestCase):
         item = next(i for i in without_hub.releases[0]["values"]["orchestration"]["extraConfiguration"] if i["file"] == "orchestration-oidc-audiences.yaml")
         self.assertNotIn("WEBMODELER", item["content"])
 
+    def test_graph_version_must_match_the_catalog(self):
+        for version, pattern in ((3, "graph version 3, this catalog maps graph version 2"), (None, "no graphVersion"), ("2", "graph version 2")):
+            with self.assertRaisesRegex(bundle.BundleError, pattern):
+                bundle.build_bundle(self.catalog, BASE, None, graph_version=version)
+        _, files = bundle.build_bundle(self.catalog, BASE, None, graph_version=2)
+        self.assertEqual(json.loads(files["camunda-bundle.lock.json"][0])["graph"], {"version": 2, "docs": "next"})
+
+    def test_graph_version_refusal_from_the_command_line(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            choices = Path(tmp) / "choices.yml"
+            choices.write_text(yaml.safe_dump({"graphVersion": 3, "choices": BASE}))
+            self.assertEqual(bundle.main(["values", "--choices", str(choices), "--out", str(Path(tmp) / "out")]), 2)
+            self.assertFalse((Path(tmp) / "out").exists())
+
+    def test_readme_notes_follow_the_choices(self):
+        readme = lambda choices: bundle.build_bundle(self.catalog, choices, None, graph_version=2)[1]["README.md"][0].decode()
+        keycloak, oidc = readme(BASE), readme({**BASE, "signIn": "oidc"})
+        self.assertNotIn("Cognito", keycloak)
+        self.assertIn("Cognito", oidc)
+        for text in (keycloak, oidc):
+            self.assertIn("Security: change these before production", text)
+            self.assertIn("accepts anonymous requests", text)
+            self.assertIn("EKS API endpoint is public", text)
+        self.assertNotIn("anonymous", readme({**BASE, "storage": "rdbms", "analyze": "no"}))
+
+    def test_external_oidc_pins_the_username_claim(self):
+        values = bundle.resolve(self.catalog, {**BASE, "signIn": "oidc"}).releases[0]["values"]
+        claims = {i["file"]: yaml.safe_load(i["content"]) for i in values["orchestration"]["extraConfiguration"]}
+        self.assertEqual(claims["orchestration-oidc-claims.yaml"]["camunda"]["security"]["authentication"]["oidc"]["username-claim"], "${OIDC_USERNAME_CLAIM}")
+        hub = {i["file"]: yaml.safe_load(i["content"]) for i in values["camundaHub"]["restapi"]["extraConfiguration"]}
+        self.assertEqual(hub["webmodeler-identity.yaml"]["camunda"]["identity"]["username-claim"], "${OIDC_USERNAME_CLAIM}")
+        self.assertNotIn("usernameClaim", values["orchestration"]["security"]["authentication"]["oidc"])
+        self.assertEqual(values["orchestration"]["security"]["initialization"]["defaultRoles"]["admin"]["users"], ["${OIDC_ADMIN_USERNAME}"])
+
+    def test_secret_rows_name_each_creator_once(self):
+        plan = bundle.resolve(self.catalog, BASE)
+        secret = next(s for s in plan.secrets if s["name"] == "identity-secret-for-components")
+        self.assertEqual(secret["createdBy"], "you")
+        self.assertNotIn("identity-admin-client-token", secret["keys"])
+        self.assertNotIn("/tests/", secret["note"])
+        oidc = next(s for s in bundle.resolve(self.catalog, {**BASE, "signIn": "oidc"}).secrets if s["name"] == "identity-secret-for-components")
+        self.assertTrue(oidc["createdBy"].startswith("generic/kubernetes/single-region/procedure/create-oidc-secrets.sh ("))
+
     def test_target_status_caps_the_bundle(self):
         plan = bundle.resolve(self.catalog, BASE)
         self.assertEqual(plan.support["targetStatus"], "reference")
@@ -268,7 +311,7 @@ class DeployScriptTest(unittest.TestCase):
 
     def test_placeholders_are_substituted_before_install(self):
         catalog = bundle.load_catalog()
-        _, files = bundle.build_bundle(catalog, BASE, None)
+        _, files = bundle.build_bundle(catalog, BASE, None, graph_version=2)
         lock = json.loads(files["camunda-bundle.lock.json"][0])
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -302,7 +345,7 @@ class ExampleTest(unittest.TestCase):
         commit = lock["reference"]["commit"]
         if subprocess.run(["git", "-C", str(bundle.REPO_ROOT), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True, check=False).returncode:
             self.skipTest(f"reference commit {commit} not in this clone (shallow checkout)")
-        _, files = bundle.build_bundle(bundle.load_catalog(), DUAL, commit)
+        _, files = bundle.build_bundle(bundle.load_catalog(), DUAL, commit, graph_version=2)
         self.assertIn(f"reference/{bundle.CHART_BUILD_SCRIPT}", files)
         self.assertIn("fixed namespace and kube context", files["README.md"][0].decode())
 
@@ -311,8 +354,8 @@ class ExampleTest(unittest.TestCase):
         commit = lock["reference"]["commit"]
         if subprocess.run(["git", "-C", str(bundle.REPO_ROOT), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True, check=False).returncode:
             self.skipTest(f"reference commit {commit} not in this clone (shallow checkout)")
-        choices, topology = bundle.read_choices(EXAMPLE / "choices.yml")
-        _, files = bundle.build_bundle(bundle.load_catalog(), choices, commit, topology)
+        choices, topology, graph_version = bundle.read_choices(EXAMPLE / "choices.yml")
+        _, files = bundle.build_bundle(bundle.load_catalog(), choices, commit, topology, graph_version=graph_version)
         committed = sorted(p.relative_to(EXAMPLE / "bundle").as_posix() for p in (EXAMPLE / "bundle").rglob("*") if p.is_file())
         self.assertEqual(committed, sorted(p for p in files if not p.startswith("reference/")))
         for path in committed:

@@ -111,7 +111,8 @@ orchestration:
             defaultRoles:
                 admin:
                     users:
-                        - ${IDENTITY_INITIAL_USER_EMAIL}
+                        # The value of the username claim (orchestration/oidc-username-claim).
+                        - ${OIDC_ADMIN_USERNAME}
                 connectors:
                     clients:
                         - ${CONNECTORS_CLIENT_ID}

@@ -90,7 +90,7 @@ cannot express.
 | `layers` | Values layer files, each with the reference files it was derived from |
 | `appConfig` | Application configuration fragments: component, `extraConfiguration` values path, file name, source |
 | `placeholders` | `${NAME}` placeholders with a description and an example used only for validation |
-| `targets` | One per reference architecture: graph match, options with support status, refusal reasons, notes, releases (ordered layers and fragments, each with an optional `when`), where each placeholder comes from, which Secrets the values reference and who creates them, which reference paths go into the bundle |
+| `targets` | One per reference architecture: graph match, options with support status, refusal reasons, notes and `securityNotes` (shown in the bundle README; a `{when, text}` note only when its condition holds), releases (ordered layers and fragments, each with an optional `when`), where each placeholder comes from, which Secrets the values reference and who creates them, which reference paths go into the bundle |
 | `notGenerated` | Graph references with no target yet, and the reason |
 
 ### Rules `check` enforces
@@ -156,14 +156,14 @@ keeps all three `orchestration` files of the RDBMS + HTTPS case.
 |---|---|
 | Deep map merge, later scalar wins | `scripts/deploy-camunda/deploy/merge.go`, `deepMergeMaps` |
 | Name-keyed list merge, in place, new names appended | `merge.go`, `isNameKeyedArray`, `mergeByName` |
-| Ordered layers (base → identity → persistence → platform → feature) resolved to one merged file | `scripts/camunda-core/pkg/scenarios/scenarios.go`, `LayeredConfig.ResolvePaths`; `cmd/prepare_values.go` |
+| Ordered layers (base → identity → persistence → platform → feature) resolved to one merged file | `scripts/camunda-core/pkg/scenarios/scenarios.go`, `(*DeploymentConfig).ResolvePaths` (`LayeredConfig` is a deprecated alias); `cmd/prepare_values.go` |
 | Offline render as the validation step | `prepare-values` + `helm template` |
 
 | Deliberately different | Why |
 |---|---|
 | Other lists: error instead of `appendUnique` | Appending two different items for one `extraConfiguration` file mounts the file twice; failing makes the conflict visible |
 | Type change: error instead of later-wins | A map replaced by a scalar silently drops a subtree |
-| Missing layer: error instead of skipped (`ResolvePaths` only adds optional layers that exist) | A typo in the catalog must not produce a valid-looking bundle |
+| Missing layer: error instead of skipped (`(*DeploymentConfig).ResolvePaths` only adds optional layers that exist) | A typo in the catalog must not produce a valid-looking bundle |
 | Placeholders kept as `${NAME}`, substituted at deploy time | Environment substitution at generation time bakes values (and possibly secrets) into the bundle |
 
 | Excluded (CI-only) | |
@@ -214,8 +214,9 @@ working tree, so local edits cannot leak in. `test/` and `tests/` directories ar
 | Bundle | `tools/bundle.py bundle --choices <answers> --reference-ref <tag or commit>` | The downloadable artifact |
 
 Input of a generation: a choices file (`graphVersion`, `choices` keyed by graph question id, optional
-`topology`). Output: the bundle directory and optional zip; exit code 2 with one `ERROR:` line naming
-the refused choice and its reason.
+`topology`). `graphVersion` is required and must equal the catalog's `graph.version`: option ids only
+mean what this catalog maps for that graph. The lock records it under `graph`. Output: the bundle
+directory and optional zip; exit code 2 with one `ERROR:` line naming the refused choice and its reason.
 
 The docs generator should pin a catalog by `catalogVersion` and `catalogSha256` and check that its graph
 version equals `graph.version`; a mismatch means the catalog has not been mapped to the new graph yet.
