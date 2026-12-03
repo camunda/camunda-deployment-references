@@ -1,0 +1,21 @@
+---
+# Delete finished data from both regions' Elasticsearch after a minimum age (ILM policy).
+# Dual-region turns off the built-in Camunda exporter (orchestration/no-camunda-exporter), so
+# camunda.data.secondary-storage.retention never reaches an exporter: set it on each region's
+# exporter, declared in layers/topology/eks-dual-region.yml. The keys are the exporter's own
+# (history.retention.*), as Retention.java maps them for the built-in exporter.
+camunda:
+    data:
+        exporters:
+            camundaregion0:
+                args:
+                    history:
+                        retention:
+                            enabled: true
+                            minimumAge: ${HISTORY_RETENTION_MINIMUM_AGE}
+            camundaregion1:
+                args:
+                    history:
+                        retention:
+                            enabled: true
+                            minimumAge: ${HISTORY_RETENTION_MINIMUM_AGE}

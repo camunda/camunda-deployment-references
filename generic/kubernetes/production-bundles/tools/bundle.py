@@ -463,6 +463,18 @@ def check_catalog(catalog: Catalog) -> list[str]:
     for entry in data.get("notGenerated", []):
         check_condition(f"notGenerated {entry['graphReference']}", entry.get("match"))
 
+    # With the built-in exporter off, the unified retention settings reach no exporter at all.
+    for target in data["targets"]:
+        for release in target["releases"]:
+            contents = [catalog.fragments[e["fragment"]]["content"] for e in release.get("appConfig", []) if e["fragment"] in catalog.fragments]
+            storage = [get_path(c, "camunda.data") or {} for c in contents]
+            storage = [d.get("secondary-storage") or {} for d in storage if isinstance(d, dict)]
+            if any(s.get("autoconfigure-camunda-exporter") is False for s in storage) and any("retention" in s for s in storage):
+                errors.append(
+                    f"target {target['id']} release {release['id']}: camunda.data.secondary-storage.retention is ignored "
+                    "when autoconfigure-camunda-exporter is false; set history.retention on the declared exporters"
+                )
+
     topology_ids = {t["id"] for t in data["topologies"]}
     for target in data["targets"]:
         if target["topology"] not in topology_ids:
@@ -470,24 +482,39 @@ def check_catalog(catalog: Catalog) -> list[str]:
         if target["topology"] == "combined" and len(target["releases"]) != 1:
             errors.append(f"target {target['id']}: a combined topology has exactly one release")
 
-    script = REPO_ROOT / CHART_BUILD_SCRIPT
-    found = CHART_REF.search(script.read_text(encoding="utf-8")) if script.is_file() else None
-    if not found:
-        errors.append(f"{CHART_BUILD_SCRIPT}: no _chart_default_git_ref pin found")
-    elif found.group(1) != data["chart"]["source"]["commit"]:
-        errors.append(
-            f"chart.source.commit {data['chart']['source']['commit']} differs from {CHART_BUILD_SCRIPT} "
-            f"({found.group(1)}): run `tools/bundle.py pin-chart --chart-repo <camunda-platform-helm checkout>`, "
-            "then regenerate the examples"
-        )
     return errors
 
 
-def check(path: Path = CATALOG_PATH) -> list[str]:
-    """Schema first: loading layers and the referential rules assume the shape it guarantees."""
+def chart_pin(script_text: str) -> str | None:
+    found = CHART_REF.search(script_text)
+    return found.group(1) if found else None
+
+
+def chart_pin_warnings(catalog: Catalog) -> list[str]:
+    """The working tree's chart pin moving ahead of the catalog is expected (Renovate bumps
+    build-camunda-chart.sh on its own); `bundle` refuses a reference commit that disagrees."""
+    script = REPO_ROOT / CHART_BUILD_SCRIPT
+    pinned = chart_pin(script.read_text(encoding="utf-8")) if script.is_file() else None
+    commit = catalog.data["chart"]["source"]["commit"]
+    if pinned is None:
+        return [f"{CHART_BUILD_SCRIPT}: no _chart_default_git_ref pin found"]
+    if pinned != commit:
+        return [(
+            f"chart.source.commit {commit} differs from {CHART_BUILD_SCRIPT} ({pinned}): bundles can only be "
+            "generated from a reference commit with the catalog's pin until `tools/bundle.py pin-chart "
+            "--chart-repo <camunda-platform-helm checkout>` is run and the examples regenerated"
+        )]
+    return []
+
+
+def check(path: Path = CATALOG_PATH) -> tuple[list[str], list[str]]:
+    """(errors, warnings). Schema first: loading layers and the referential rules assume its shape."""
     schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
     errors = schema_errors(yaml.safe_load(path.read_bytes()), schema, schema)
-    return errors or check_catalog(load_catalog(path))
+    if errors:
+        return errors, []
+    catalog = load_catalog(path)
+    return check_catalog(catalog), chart_pin_warnings(catalog)
 
 
 # --------------------------------------------------------------------------- resolve
@@ -748,6 +775,12 @@ def render_readme(plan: Plan, lock: dict, with_reference: bool) -> str:
     lines += [f"| {key} | {value['option']} | {value['status']} |" for key, value in plan.support["options"].items()]
     lines += ["", "Components:", ""]
     lines += [f"- {cid}: {'deployed' if on else 'not deployed'}" for cid, on in plan.components.items()]
+    if any("kubeContext" in r for r in plan.releases):
+        lines += [
+            "",
+            "Each release is installed with a fixed namespace and kube context (the defaults of the reference",
+            "procedures). If you use other names, change them in `deploy-helm.sh` and in the placeholders.",
+        ]
     if plan.support["notes"]:
         lines += ["", "Notes:", ""] + [f"- {note}" for note in plan.support["notes"]]
     lines += [
@@ -879,8 +912,17 @@ def build_bundle(catalog: Catalog, choices: dict, reference_ref: str | None, top
     third_party: list[dict] = []
     if reference_ref:
         commit = git("rev-parse", f"{reference_ref}^{{commit}}").decode().strip()
+        # The bundle tells the user to build the chart with this script, from this commit: it must
+        # build the chart the values, the image digests and the validation were made for.
+        pinned = chart_pin(read_reference_file(commit, CHART_BUILD_SCRIPT)[0].decode())
+        if pinned != catalog.data["chart"]["source"]["commit"]:
+            raise BundleError(
+                f"{CHART_BUILD_SCRIPT} at {commit[:12]} builds chart commit {pinned}, the catalog is pinned to "
+                f"{catalog.data['chart']['source']['commit']}: choose a reference commit with the catalog's pin, "
+                "or run `tools/bundle.py pin-chart` and revalidate"
+            )
         tf_files, third_party = terraform_closure(commit, plan.target["bundle"]["terraform"])
-        paths = set(tf_files) | {".camunda-version"}
+        paths = set(tf_files) | {".camunda-version", CHART_BUILD_SCRIPT}
         for entry in plan.target["bundle"]["files"]:
             paths |= {p for _, _, p in git_tree(commit, entry) if "/test/" not in f"/{p}/" and "/tests/" not in f"/{p}/"}
         symlinks = {}
@@ -1119,7 +1161,9 @@ def main(argv: list[str] | None = None) -> int:
 
     try:
         if args.command == "check":
-            errors = check()
+            errors, warnings = check()
+            for warning in warnings:
+                print(f"WARNING: {warning}", file=sys.stderr)
             for error in errors:
                 print(f"ERROR: {error}", file=sys.stderr)
             return 1 if errors else 0

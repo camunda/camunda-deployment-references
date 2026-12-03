@@ -167,7 +167,7 @@ topologies:
 statuses: [validated, reference, product]
 
 # Values layers, merged in the order a target lists them. Layers hold deployment and
-# connectivity settings only: no extraConfiguration, no component `enabled`, 'no'
+# connectivity settings only: no extraConfiguration, no component `enabled`, no
 # global.topology, no literal credentials (tools/bundle.py check enforces it).
 layers:
     - id: identity/keycloak-operator
@@ -265,6 +265,13 @@ appConfig:
       source: app-config/orchestration-retention-search.yml
       derivedFrom: []
       docs: https://docs.camunda.io/docs/next/self-managed/components/orchestration-cluster/zeebe/exporters/camunda-exporter/
+    - id: orchestration/retention-search-dual-region
+      component: orchestration-cluster
+      valuesPath: orchestration.extraConfiguration
+      file: orchestration-retention.yaml
+      source: app-config/orchestration-retention-search-dual-region.yml
+      derivedFrom: [aws/kubernetes/eks-dual-region/helm-values/camunda-values.yml]
+      docs: https://docs.camunda.io/docs/next/self-managed/deployment/helm/configure/data-retention/
     - id: orchestration/retention-rdbms
       component: orchestration-cluster
       valuesPath: orchestration.extraConfiguration
@@ -309,7 +316,9 @@ placeholders:
     WEBMODELER_UI_CLIENT_ID: {description: OIDC client id of the Camunda Hub UI, example: hub-ui}
     WEBMODELER_API_CLIENT_ID: {description: OIDC client id of the Camunda Hub API, example: hub-api}
     IDENTITY_INITIAL_USER_EMAIL: {description: E-mail of the first administrator in your OIDC provider, example: admin@example.com}
-    CAMUNDA_CLUSTER_INITIALCONTACTPOINTS: {description: Zeebe brokers of both regions, example: 'camunda-zeebe-0.camunda-zeebe.camunda-london.svc.cluster.local:26502'}
+    CAMUNDA_CLUSTER_INITIALCONTACTPOINTS:
+        description: Zeebe brokers of both regions
+        example: camunda-zeebe.camunda-london.svc.cluster.local.:26502,camunda-zeebe.camunda-paris.svc.cluster.local.:26502
     ELASTICSEARCH_URL_REGION_0:
         description: Elasticsearch of region 0, reachable from both regions
         example: http://elasticsearch-es-masters.camunda-london.svc.cluster.local:9200
@@ -583,7 +592,7 @@ targets:
                 - {layer: topology/eks-dual-region-0}
             appConfig:
                 - {fragment: orchestration/no-camunda-exporter}
-                - {fragment: orchestration/retention-search}
+                - {fragment: orchestration/retention-search-dual-region}
           - id: region-1
             release: camunda
             namespace: camunda-paris
@@ -595,7 +604,7 @@ targets:
                 - {layer: topology/eks-dual-region-1}
             appConfig:
                 - {fragment: orchestration/no-camunda-exporter}
-                - {fragment: orchestration/retention-search}
+                - {fragment: orchestration/retention-search-dual-region}
       placeholders:
           CAMUNDA_CLUSTER_INITIALCONTACTPOINTS: {kind: script-output, script: aws/kubernetes/eks-dual-region/procedure/generate_zeebe_helm_values.sh}
           ELASTICSEARCH_URL_REGION_0: {kind: script-output, script: aws/kubernetes/eks-dual-region/procedure/generate_zeebe_helm_values.sh}
