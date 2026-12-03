@@ -1,0 +1,54 @@
+{
+  "clusters": {
+    "sensitive": false,
+    "value": {
+      "apac": {
+        "client_secrets_kms_key_arn": "arn:aws:kms:eu-west-1:000000000000:key/00000000-0000-0000-0000-000000000000",
+        "connectors_client_id": "connectors-apac",
+        "connectors_client_secret_arn": "arn:aws:secretsmanager:eu-west-1:000000000000:secret:fixture-oidc-connectors-apac-AbCdEf",
+        "issuer_uri": "https://camunda.example.com/auth/realms/camunda-platform",
+        "orchestration_audience": "orchestration-api",
+        "orchestration_client_id": "orchestration-apac",
+        "orchestration_client_secret_arn": "arn:aws:secretsmanager:eu-west-1:000000000000:secret:fixture-oidc-orchestration-apac-AbCdEf",
+        "token_uri": "https://camunda.example.com/auth/realms/camunda-platform/protocol/openid-connect/token"
+      },
+      "emea": {
+        "client_secrets_kms_key_arn": "arn:aws:kms:eu-west-1:000000000000:key/00000000-0000-0000-0000-000000000000",
+        "connectors_client_id": "connectors-emea",
+        "connectors_client_secret_arn": "arn:aws:secretsmanager:eu-west-1:000000000000:secret:fixture-oidc-connectors-emea-AbCdEf",
+        "issuer_uri": "https://camunda.example.com/auth/realms/camunda-platform",
+        "orchestration_audience": "orchestration-api",
+        "orchestration_client_id": "orchestration-emea",
+        "orchestration_client_secret_arn": "arn:aws:secretsmanager:eu-west-1:000000000000:secret:fixture-oidc-orchestration-emea-AbCdEf",
+        "token_uri": "https://camunda.example.com/auth/realms/camunda-platform/protocol/openid-connect/token"
+      }
+    }
+  },
+  "issuer_uri": {
+    "sensitive": false,
+    "value": "https://camunda.example.com/auth/realms/camunda-platform"
+  },
+  "management": {
+    "sensitive": false,
+    "value": {
+      "admin_claim": "admin",
+      "hub": {
+        "audience_internal": "web-modeler-api",
+        "audience_public": "web-modeler-public-api",
+        "client_id": "web-modeler"
+      },
+      "identity": {
+        "audience": "camunda-identity-resource-server",
+        "client_id": "camunda-identity",
+        "client_secret_arn": "arn:aws:secretsmanager:eu-west-1:000000000000:secret:fixture-oidc-identity-AbCdEf"
+      },
+      "issuer_backend_uri": "http://oidc-provider:18080/auth/realms/camunda-platform",
+      "issuer_uri": "https://camunda.example.com/auth/realms/camunda-platform",
+      "username_claim": "preferred_username"
+    }
+  },
+  "service_connect_name": {
+    "sensitive": false,
+    "value": "oidc-provider"
+  }
+}

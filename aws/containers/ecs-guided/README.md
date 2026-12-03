@@ -39,15 +39,67 @@ storage, and exposure stages as a cluster, and three more:
 | Management Identity | [`management-identity`](terraform/management-identity) | the stages above, OIDC provider | `internal_url`, `hub_authorization_enabled` |
 | Camunda Hub | [`hub`](terraform/hub) | the stages above, Management Identity, `cluster_registration` of each cluster | `public_url`, `clusters` |
 
-```bash
-PLAN=management ./procedure/compose.sh apply examples/management-plane
-```
-
 Each Orchestration Cluster then runs its identity stage with `authentication_mode = "oidc"` and the
 `clusters` entry of the OIDC provider as `external_oidc` (`examples/management-plane/cluster`), and
 its Camunda stage publishes `cluster_registration`, which goes into the `clusters` of the Camunda
-Hub stage. The databases of the three components are declared in the storage stage (`databases`):
+Hub stage. The next section shows how `compose.sh` hands both over. The databases of the three components are declared in the storage stage (`databases`):
 the storage stage creates the roles and the passwords, and the components read them from its output.
+
+The management plane keeps its state under `management/` and its work files in
+`./debug/management` unless you set `STATE_KEY_PREFIX` and `WORK_DIR`, so it never shares them
+with a cluster.
+
+### Connecting a cluster to the management plane
+
+`compose.sh` hands the outputs over; nothing is copied by hand. The order matters: Camunda Hub
+needs at least one cluster, and each cluster needs its clients from the OIDC provider.
+
+```bash
+export TF_STATE_BUCKET=my-state-bucket TF_STATE_REGION=eu-west-1
+export CLUSTER_REGISTRATIONS_DIR=./debug/registrations
+MGMT=./debug/management/stages
+
+# 1. The management plane without Camunda Hub.
+PLAN=management SKIP_STAGES=hub ./procedure/compose.sh apply examples/management-plane
+
+# 2. Each cluster, in the VPC of the management plane, signed in against its OIDC provider.
+CLUSTER_ID=emea STATE_KEY_PREFIX=emea/ WORK_DIR=./debug/emea SKIP_STAGES=network \
+  NETWORK_OUTPUTS_FILE=$MGMT/network.outputs.json \
+  OIDC_PROVIDER_OUTPUTS_FILE=$MGMT/oidc-provider.outputs.json \
+  ./procedure/compose.sh apply examples/management-plane/cluster
+
+# 3. Camunda Hub, connected to every registered cluster.
+PLAN=management ONLY_STAGES=hub ./procedure/compose.sh apply examples/management-plane
+```
+
+| Variable | What it hands over |
+|----------|--------------------|
+| `CLUSTER_ID` | The name of the cluster in the `clusters` of the OIDC provider stage. Declare it there before the provider first starts: the realm is imported once. |
+| `OIDC_PROVIDER_OUTPUTS_FILE` | The identity stage of the cluster gets `authentication_mode = "oidc"`, `external_oidc = clusters[CLUSTER_ID]`, and the administrator of the realm as `admin_claim_value`. |
+| `NETWORK_OUTPUTS_FILE` | The cluster runs in the VPC of the management plane: Camunda Hub reaches it through service discovery names that only resolve inside that VPC. |
+| `CLUSTER_REGISTRATIONS_DIR` | The apply of a cluster writes its `cluster_registration` to `<CLUSTER_ID>.json`, and its destroy removes it. The Camunda Hub stage connects to every cluster in the directory. Apply the hub stage again after adding or removing a cluster. |
+
+`compose.sh` refuses a handoff that cannot work, and says why: an OIDC provider without
+`CLUSTER_ID`, a `CLUSTER_ID` that the provider does not know, a registration directory without
+`CLUSTER_ID`, and a Camunda Hub stage with no registered cluster. Serve each cluster with TLS on
+the hostname declared as its `base_url` in `oidc-provider.tfvars`: the provider redirects there
+after the sign-in. To destroy, reverse the order: the hub stage (`ONLY_STAGES=hub ... destroy`),
+then each cluster, then the rest of the management plane.
+
+What this covers, and what it does not:
+
+- **Covered:** one management plane and one or more single-region Orchestration Clusters in the
+  same VPC and region, each with its own ECS cluster, database, and load balancer.
+- **Not covered:** an Orchestration Cluster in another VPC or region. Camunda Hub would need a
+  route and DNS resolution to it, which nothing here sets up. In particular, this reference does
+  not support a dual-region Orchestration Cluster (`EVOLVE-DUAL.md`) connected to Camunda Hub.
+- **Versions:** Management Identity has no 8.11 image yet: the stage runs `camunda/identity:8.10.7`
+  next to Camunda Hub `8.11.0-alpha2`. The databases of the management plane live on the Aurora
+  PostgreSQL 18 cluster of the storage stage, while the supported environments list Aurora
+  PostgreSQL 13 to 17 for Management Identity. Check both against the supported environments of
+  your version before you rely on them.
+- **Validation:** offline tests of the handoff (`test/test_compose.py`) and mocked
+  `terraform test`. No deployment has run it yet.
 
 ## Growing to a second region
 

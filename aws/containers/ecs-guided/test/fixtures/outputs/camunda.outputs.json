@@ -1,0 +1,18 @@
+{
+  "cluster_registration": {
+    "sensitive": false,
+    "value": {
+      "grpc_url": "grpc://orchestration-cluster.camunda-emea-oc.service.local:26500",
+      "readiness_url": "http://orchestration-cluster.camunda-emea-oc.service.local:9600/actuator/health/readiness",
+      "rest_url": "http://orchestration-cluster.camunda-emea-oc.service.local:8080",
+      "version": "8.11.0"
+    }
+  },
+  "images": {
+    "sensitive": false,
+    "value": {
+      "connectors": "camunda/connectors-bundle:8.11.0-alpha2",
+      "orchestration_cluster": "camunda/camunda:8.11.0-alpha2"
+    }
+  }
+}

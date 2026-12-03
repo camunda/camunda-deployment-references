@@ -1,0 +1,10 @@
+{
+  "authentication_mode": {
+    "sensitive": false,
+    "value": "basic"
+  },
+  "oidc": {
+    "sensitive": false,
+    "value": null
+  }
+}
