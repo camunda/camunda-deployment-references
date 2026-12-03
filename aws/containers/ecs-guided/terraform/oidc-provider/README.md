@@ -49,6 +49,7 @@ An OIDC provider on ECS for the management plane. It imports a realm on first st
 | <a name="input_enable_camunda_hub"></a> [enable\_camunda\_hub](#input\_enable\_camunda\_hub) | Register the Camunda Hub client in the realm | `bool` | `false` | no |
 | <a name="input_hub_context_path"></a> [hub\_context\_path](#input\_hub\_context\_path) | Context path Camunda Hub is served under. The login redirect is built from it. | `string` | `"/hub"` | no |
 | <a name="input_identity_context_path"></a> [identity\_context\_path](#input\_identity\_context\_path) | Context path Management Identity is served under. Its login redirect is built from it. | `string` | `"/identity"` | no |
+| <a name="input_image"></a> [image](#input\_image) | Image of the OIDC provider (Keycloak) | `string` | `"camunda/keycloak:quay-26.8.2"` | no |
 | <a name="input_log_group_name"></a> [log\_group\_name](#input\_log\_group\_name) | Compute stage output components\_log\_group\_name | `string` | n/a | yes |
 | <a name="input_prefix"></a> [prefix](#input\_prefix) | Name prefix of the resources | `string` | n/a | yes |
 | <a name="input_private_subnet_ids"></a> [private\_subnet\_ids](#input\_private\_subnet\_ids) | Network stage output: private subnet IDs | `list(string)` | n/a | yes |

@@ -19,6 +19,7 @@ One backup bucket per cluster and one node ID lease bucket per zone. The lease r
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_aws_region"></a> [aws\_region](#input\_aws\_region) | Region of the buckets | `string` | n/a | yes |
+| <a name="input_create_backup_bucket"></a> [create\_backup\_bucket](#input\_create\_backup\_bucket) | Create the backup bucket. false leaves the Orchestration Cluster without a backup store: no backup can be taken and nothing can be restored. Turning it off on a running deployment deletes the bucket, and fails while it holds backups unless force\_destroy = true. | `bool` | `true` | no |
 | <a name="input_default_tags"></a> [default\_tags](#input\_default\_tags) | Tags applied to every resource created by this root | `map(string)` | `{}` | no |
 | <a name="input_force_destroy"></a> [force\_destroy](#input\_force\_destroy) | Delete the buckets even if they contain objects. Dev and test only. | `bool` | `false` | no |
 | <a name="input_prefix"></a> [prefix](#input\_prefix) | Name prefix of the buckets | `string` | n/a | yes |
@@ -27,7 +28,7 @@ One backup bucket per cluster and one node ID lease bucket per zone. The lease r
 
 | Name | Description |
 | ---- | ----------- |
-| <a name="output_backup_access_policy_arn"></a> [backup\_access\_policy\_arn](#output\_backup\_access\_policy\_arn) | IAM policy granting access to the backup bucket; attach it to the Orchestration Cluster task role |
-| <a name="output_backup_bucket_name"></a> [backup\_bucket\_name](#output\_backup\_bucket\_name) | Name of the backup bucket |
+| <a name="output_backup_access_policy_arn"></a> [backup\_access\_policy\_arn](#output\_backup\_access\_policy\_arn) | IAM policy granting access to the backup bucket; attach it to the Orchestration Cluster task role. null when create\_backup\_bucket = false |
+| <a name="output_backup_bucket_name"></a> [backup\_bucket\_name](#output\_backup\_bucket\_name) | Name of the backup bucket, null when create\_backup\_bucket = false |
 | <a name="output_lease_buckets"></a> [lease\_buckets](#output\_lease\_buckets) | Per zone: the node ID lease bucket and the IAM policy that grants access to it |
 <!-- END_TF_DOCS -->
