@@ -8,6 +8,8 @@ resource "google_project_service" "this" {
     "container.googleapis.com",
     "dns.googleapis.com",
     "iam.googleapis.com",
+    # Workload Identity (external-dns, cert-manager) exchanges tokens through it.
+    "iamcredentials.googleapis.com",
     "servicenetworking.googleapis.com",
     "sqladmin.googleapis.com",
   ])

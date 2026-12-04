@@ -41,3 +41,6 @@ Only files that differ for RDBMS are maintained as separate copies:
 Follow the same procedure as [`gke-single-region`](../gke-single-region/README.md), but use this directory instead,
 and skip the Elasticsearch deployment: the RDBMS Helm values do not use the ECK overlay.
 The Terraform state needs its own prefix, for example `-backend-config="prefix=camunda/gke-single-region-rdbms"`.
+Both variants share `main.tf` (a symlink), so they also share `resource_prefix = "camunda"`: to run both
+in one Google Cloud project, change `resource_prefix` here (replace the symlink with a copy), otherwise
+every resource name collides.
