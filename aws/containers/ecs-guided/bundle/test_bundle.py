@@ -185,7 +185,8 @@ class Rendering(TempDir):
         _, files = bundle.render(CONTRACT, golden("http-basic"))
         text = files["README.md"][1].decode()
         self.assertIn("Terraform >= 1.9", text)
-        self.assertIn("keep `debug/` together with `config/`", text)
+        self.assertIn("never a sensitive output", text)
+        self.assertIn(b"debug/\n", files[".gitignore"][1])
         for path, (_, data) in files.items():
             if path.endswith("/config.tf") and "/terraform/" in path:
                 self.assertIn('required_version = ">= 1.9.0"', data.decode(), path)

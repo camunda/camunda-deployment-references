@@ -388,8 +388,11 @@ export TF_STATE_BUCKET=<existing bucket> TF_STATE_REGION=<its region>
 
 Each stage keeps its own state (`<prefix><stage>/terraform.tfstate`). `deploy.sh` passes each
 stage the outputs that the earlier stages saved under `./debug` of this directory, not the S3
-state: keep `debug/` together with `config/`. In a new directory, run `./deploy.sh apply` once
-before a `plan` or a `destroy`, so that `debug/` exists again.
+state. Those files hold resource IDs and ARNs, never a sensitive output such as a password, and
+`.gitignore` keeps `debug/` out of version control. Keep it next to `config/` on the machine you
+deploy from; in a new directory, run `./deploy.sh apply` once before a `plan` or a `destroy`, so
+that `debug/` exists again. Read the generated passwords from Secrets Manager or with
+`terraform output -raw` in the stage, not from `debug/`.
 
 To update, generate the bundle again for the newer reference version with the choices of
 `camunda-bundle.lock.json`, compare the two locks, copy your filled-in `config/` and the `debug/`
@@ -429,6 +432,7 @@ def render(contract, choices, ref=None):
         for stage, entries in by_stage.items():
             files[f"config/{config}/{stage}.tfvars"] = (0o644, render_tfvars(entries).encode())
     files["deploy.sh"] = (0o755, deploy_script(contract, choices).encode())
+    files[".gitignore"] = (0o644, b"# Work files of deploy.sh and Terraform: stage outputs, provider plugins.\ndebug/\n.terraform/\n")
 
     lock = {
         "schema": LOCK_SCHEMA,
@@ -667,8 +671,9 @@ def verify(bundle):
     bundle = Path(bundle)
     lock = json.loads((bundle / "camunda-bundle.lock.json").read_text())
     problems = []
+    # Work files of a deployed bundle (debug/, .terraform/) are not part of it.
     present = {p.relative_to(bundle).as_posix() for p in bundle.rglob("*") if p.is_file() and ".terraform" not in p.parts
-               and "typecheck" not in p.parts}
+               and "typecheck" not in p.parts and p.relative_to(bundle).parts[0] != "debug"}
     present.discard("camunda-bundle.lock.json")
     listed = {entry["path"]: entry["sha256"] for entry in lock["files"]}
     for path, digest in listed.items():
