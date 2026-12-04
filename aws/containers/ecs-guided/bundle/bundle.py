@@ -450,10 +450,12 @@ def render(contract, choices, ref=None):
             {"name": p, "description": contract["placeholders"][p]["description"], "files": sorted(fs)}
             for p, fs in sorted(placeholders.items())
         ],
-        "files": {},
+        "files": [],
     }
     files["README.md"] = (0o644, readme(contract, name, choices, lock).encode())
-    lock["files"] = {p: hashlib.sha256(b).hexdigest() for p, (_, b) in sorted(files.items())}
+    # A list of {path, sha256} rather than a map: a digest on the same line as a path such as
+    # secrets.tf reads as a leaked key to secret scanners.
+    lock["files"] = [{"path": p, "sha256": hashlib.sha256(b).hexdigest()} for p, (_, b) in sorted(files.items())]
     files["camunda-bundle.lock.json"] = (0o644, (json.dumps(lock, indent=1, sort_keys=True) + "\n").encode())
     return name, files
 
@@ -664,13 +666,14 @@ def verify(bundle):
     present = {p.relative_to(bundle).as_posix() for p in bundle.rglob("*") if p.is_file() and ".terraform" not in p.parts
                and "typecheck" not in p.parts}
     present.discard("camunda-bundle.lock.json")
-    for path, digest in lock["files"].items():
+    listed = {entry["path"]: entry["sha256"] for entry in lock["files"]}
+    for path, digest in listed.items():
         f = bundle / path
         if not f.is_file():
             problems.append(f"missing {path}")
         elif hashlib.sha256(f.read_bytes()).hexdigest() != digest:
             problems.append(f"checksum mismatch {path}")
-    problems += [f"not in the lock: {p}" for p in sorted(present - set(lock["files"]))]
+    problems += [f"not in the lock: {p}" for p in sorted(present - set(listed))]
     return problems
 
 
