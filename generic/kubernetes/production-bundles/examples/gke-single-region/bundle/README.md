@@ -52,7 +52,7 @@ Notes:
 - `deploy-helm.sh`: checks the placeholders and the chart, substitutes the placeholders and installs
   each release.
 - `reference/`: the Terraform and procedures of `gcp/kubernetes/gke-single-region` and what they use,
-  copied from camunda-deployment-references at `1397dfbe4432f1d47007821004c4fd92842f1188`.
+  copied from camunda-deployment-references at `6be1319f1d2aebef2e40230011dd7d857950b722`.
 
 ## 1. Fill in the placeholders
 
@@ -76,12 +76,14 @@ The values reference these Kubernetes Secrets and contain no credential:
 
 | Secret | Keys | Created by |
 |---|---|---|
+| `camunda-c8-tls` | `tls.crt`, `tls.key` | cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure). |
 | `elasticsearch-es-elastic-user` | `elastic` | the ECK operator, deployed by generic/kubernetes/operator-based/elasticsearch/deploy.sh. |
 | `identity-postgres-secret` | `password` | gcp/kubernetes/gke-single-region/procedure/create-external-db-secrets.sh. |
 | `identity-secret-for-components` | `hub-pusher-app-key`, `hub-pusher-app-secret`, `identity-connectors-client-token`, `identity-first-user-password`, `identity-optimize-client-token`, `identity-orchestration-client-token` | you. The reference procedures do not create it (only a CI test script does). Create it from your secret manager: `identity-first-user-password` is the first user's password, the `*-client-token` keys the secrets of the Keycloak clients Management Identity registers. Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across upgrades. |
 | `keycloak-initial-admin` | `password` | generic/kubernetes/operator-based/keycloak/deploy.sh. |
 | `webmodeler-postgres-secret` | `password` | gcp/kubernetes/gke-single-region/procedure/create-external-db-secrets.sh. |
 | `webmodeler-secret` | `smtp-password` | gcp/kubernetes/gke-single-region/procedure/create-webmodeler-secret.sh. |
+| `zeebe-c8-tls-grpc` | `tls.crt`, `tls.key` | cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure). |
 
 ## 3. Deploy
 
