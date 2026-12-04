@@ -1,0 +1,1 @@
+../../gke-single-region/procedure/install-cert-manager-issuer.sh
