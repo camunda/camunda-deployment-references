@@ -1,0 +1,17 @@
+---
+# Find Your Architecture answers for the AKS RDBMS example bundle: AKS in one region with Azure
+# Database for PostgreSQL as secondary storage, Keycloak behind a TLS ingress, Connectors and Camunda Hub,
+# finished data kept for weeks.
+graphVersion: 2
+choices:
+    platform: aks
+    regions: '1'
+    storage: rdbms
+    signIn: keycloak
+    tls: https
+    connect: 'yes'
+    analyze: 'no'
+    design: 'yes'
+    managementPlane: hub
+    retention: weeks
+    backup: none
