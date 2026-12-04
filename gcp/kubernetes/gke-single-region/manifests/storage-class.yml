@@ -1,0 +1,19 @@
+---
+# StorageClass manifest for GKE using the Compute Engine persistent disk CSI driver.
+# pd-ssd provides SSD-backed zonal persistent disks; Camunda does not support
+# HDD-backed pd-standard disks. On pd-ssd, IOPS and throughput scale with the disk
+# size: size the Zeebe volumes for the IOPS you need.
+# Note: persistent disks are encrypted at rest by default with Google-managed keys.
+# To use a customer-managed key, add the disk-encryption-kms-key parameter.
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+    name: ssd-sc
+    annotations:
+        storageclass.kubernetes.io/is-default-class: 'true'
+provisioner: pd.csi.storage.gke.io
+parameters:
+    type: pd-ssd
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer
+allowVolumeExpansion: true

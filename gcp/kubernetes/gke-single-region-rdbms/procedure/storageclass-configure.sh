@@ -1,0 +1,1 @@
+../../gke-single-region/procedure/storageclass-configure.sh
