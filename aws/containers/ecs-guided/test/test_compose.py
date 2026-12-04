@@ -61,7 +61,7 @@ class ComposeCase(unittest.TestCase):
             e.pop(k, None)
         e["WORK_DIR"] = str(self.work)
         e.update(env or {})
-        return subprocess.run(["bash", str(COMPOSE), action, str(config)], env=e, cwd=cwd or self.tmp,
+        return subprocess.run(["bash", str(COMPOSE), action, str(config)], check=False, env=e, cwd=cwd or self.tmp,
                               capture_output=True, text=True)
 
     def wiring(self, stage, work=None):
@@ -193,7 +193,7 @@ class ManagementPlaneHandoff(ComposeCase):
         log = self.tmp / "terraform.log"
         env = {"PLAN": "management", "SKIP_STAGES": "hub", "TF_STATE_BUCKET": "b", "TF_STATE_REGION": "eu-west-1",
                "PATH": f"{stub}:{os.environ['PATH']}", "STUB_LOG": str(log), "FIXTURES": str(FIXTURES)}
-        r = subprocess.run(["bash", str(COMPOSE), "apply", str(EXAMPLES / "management-plane")],
+        r = subprocess.run(["bash", str(COMPOSE), "apply", str(EXAMPLES / "management-plane")], check=False,
                            env={**{k: v for k, v in os.environ.items() if k not in ("WORK_DIR", "STATE_KEY_PREFIX")}, **env},
                            cwd=self.tmp, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
