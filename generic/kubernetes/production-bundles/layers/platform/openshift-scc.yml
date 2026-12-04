@@ -1,0 +1,9 @@
+---
+# OpenShift: let the chart adapt the pod security contexts to the restricted SCC.
+# The ROSA CI applies scc.yml; no-scc.yml (`disabled`, the chart default) is documented
+# but not deployed by CI, so the bundle always uses `force`.
+
+global:
+    compatibility:
+        openshift:
+            adaptSecurityContext: force

@@ -1,0 +1,126 @@
+---
+# One domain through the OpenShift router (Ingress class openshift-default, turned into Routes),
+# TLS at the router. Zeebe gRPC gets its own host, zeebe-${CAMUNDA_DOMAIN}, re-encrypted to the
+# service-serving certificate OpenShift issues for the gateway Service. Connectors talk gRPC to
+# the gateway over TLS and trust that certificate.
+#
+# ROSA HCP: HAProxy only advertises HTTP/2 (ALPN h2) for a Route that carries its own
+# certificate, so the gRPC Route uses camunda-platform-router-tls, the router's default
+# certificate copied into the namespace by generic/openshift/single-region/procedure/copy-router-tls-secret.sh.
+
+global:
+    host: ${CAMUNDA_DOMAIN}
+
+    compatibility:
+        nginx:
+            # No ingress-nginx here: the chart's nginx annotations are not needed.
+            renderAnnotations: false
+
+    ingress:
+        enabled: true
+        className: openshift-default
+        tls:
+            enabled: true
+            # `-`: the Ingress Operator manages the Route certificate.
+            secretName: '-'
+        annotations:
+            route.openshift.io/termination: edge
+            haproxy.router.openshift.io/hsts_header: max-age=31536000; includeSubDomains;preload
+
+    identity:
+        auth:
+            webModeler:
+                redirectUrl: https://${CAMUNDA_DOMAIN}/modeler
+            optimize:
+                redirectUrl: https://${CAMUNDA_DOMAIN}/optimize
+
+    tls:
+        caBundle:
+            secret:
+                # CA of the service-serving certificates (create-service-ca-secret.sh).
+                existingSecret: camunda-platform-service-ca
+                existingSecretKey: ca.crt
+
+identity:
+    contextPath: /managementidentity
+    fullURL: https://${CAMUNDA_DOMAIN}/managementidentity
+
+connectors:
+    contextPath: /connectors
+    env:
+        - name: CAMUNDA_CLIENT_GRPCADDRESS
+          value: https://camunda-zeebe-gateway.camunda.svc.cluster.local:26500
+        - name: CAMUNDA_CLIENT_CACERTIFICATEPATH
+          value: /usr/local/certificates/tls.crt
+        # The router terminates TLS for REST: the client stays on plain HTTP inside the cluster.
+        - name: CAMUNDA_CLIENT_RESTADDRESS
+          value: http://camunda-zeebe-gateway.camunda.svc.cluster.local:8080
+    extraVolumeMounts:
+        - name: certificate
+          mountPath: /usr/local/certificates/tls.crt
+          subPath: tls.crt
+    extraVolumes:
+        - name: certificate
+          secret:
+              secretName: camunda-platform-internal-service-certificate
+              items:
+                  - key: tls.crt
+                    path: tls.crt
+              defaultMode: 420
+
+optimize:
+    contextPath: /optimize
+
+camundaHub:
+    contextPath: /modeler
+
+orchestration:
+    contextPath: /
+
+    service:
+        annotations:
+            # OpenShift issues the gateway's TLS certificate into this Secret.
+            service.beta.openshift.io/serving-cert-secret-name: camunda-platform-internal-service-certificate
+
+    ingress:
+        grpc:
+            enabled: true
+            className: openshift-default
+            host: zeebe-${CAMUNDA_DOMAIN}
+            annotations:
+                haproxy.router.openshift.io/timeout: 300s
+                route.openshift.io/termination: reencrypt
+                route.openshift.io/destination-ca-certificate-secret: camunda-platform-internal-service-certificate
+            tls:
+                enabled: true
+                secretName: camunda-platform-router-tls
+
+    env:
+        - name: CAMUNDA_API_GRPC_SSL_ENABLED
+          value: 'true'
+        - name: CAMUNDA_API_GRPC_SSL_CERTIFICATE
+          value: /usr/local/camunda/config/tls.crt
+        - name: CAMUNDA_API_GRPC_SSL_CERTIFICATEPRIVATEKEY
+          value: /usr/local/camunda/config/tls.key
+    extraVolumeMounts:
+        - name: certificate
+          mountPath: /usr/local/camunda/config/tls.crt
+          subPath: tls.crt
+        - name: key
+          mountPath: /usr/local/camunda/config/tls.key
+          subPath: tls.key
+    extraVolumes:
+        - name: certificate
+          secret:
+              secretName: camunda-platform-internal-service-certificate
+              items:
+                  - key: tls.crt
+                    path: tls.crt
+              defaultMode: 420
+        - name: key
+          secret:
+              secretName: camunda-platform-internal-service-certificate
+              items:
+                  - key: tls.key
+                    path: tls.key
+              defaultMode: 420
