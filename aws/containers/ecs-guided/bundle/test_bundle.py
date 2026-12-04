@@ -183,8 +183,9 @@ class Rendering(TempDir):
     def test_lock_lists_every_file(self):
         _, files = bundle.render(CONTRACT, golden("http-basic"))
         lock = json.loads(files["camunda-bundle.lock.json"][1])
-        self.assertEqual(set(lock["files"]), set(files) - {"camunda-bundle.lock.json"})
-        for path, digest in lock["files"].items():
+        listed = {entry["path"]: entry["sha256"] for entry in lock["files"]}
+        self.assertEqual(set(listed), set(files) - {"camunda-bundle.lock.json"})
+        for path, digest in listed.items():
             self.assertEqual(hashlib.sha256(files[path][1]).hexdigest(), digest, path)
 
     def test_byte_identical_zip(self):
