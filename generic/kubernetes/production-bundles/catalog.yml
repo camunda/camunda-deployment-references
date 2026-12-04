@@ -1161,7 +1161,8 @@ targets:
           - >-
               PostgreSQL (CloudNativePG: pg-camunda for the secondary storage, pg-identity, pg-hub) and Keycloak run
               in the cluster, deployed by their operators (generic/kubernetes/operator-based). The graph lists the
-              ROSA reference with Elasticsearch only; this is the reference's RDBMS declination (CI: no-domain-rdbms). The OpenShift security context constraints apply: the chart adapts
+              ROSA reference with Elasticsearch only; this is the reference's RDBMS declination (CI: no-domain-rdbms).
+              The OpenShift security context constraints apply: the chart adapts
               the pod security contexts (`global.compatibility.openshift.adaptSecurityContext: force`, as the
               reference CI deploys it).
           - when: {tls: [https]}
@@ -1343,9 +1344,18 @@ targets:
                 - {fragment: orchestration/no-camunda-exporter}
                 - {fragment: orchestration/retention-search-dual-region}
       placeholders:
-          CAMUNDA_CLUSTER_INITIALCONTACTPOINTS: {kind: script-output, output: CAMUNDA_CLUSTER_INITIALCONTACTPOINTS, script: generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh}
-          ELASTICSEARCH_URL_REGION_0: {kind: script-output, output: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION0_ARGS_CONNECT_URL, script: generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh}
-          ELASTICSEARCH_URL_REGION_1: {kind: script-output, output: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION1_ARGS_CONNECT_URL, script: generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh}
+          CAMUNDA_CLUSTER_INITIALCONTACTPOINTS:
+              kind: script-output
+              output: CAMUNDA_CLUSTER_INITIALCONTACTPOINTS
+              script: generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh
+          ELASTICSEARCH_URL_REGION_0:
+              kind: script-output
+              output: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION0_ARGS_CONNECT_URL
+              script: generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh
+          ELASTICSEARCH_URL_REGION_1:
+              kind: script-output
+              output: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION1_ARGS_CONNECT_URL
+              script: generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh
           HISTORY_RETENTION_MINIMUM_AGE: {kind: input}
       secrets:
           - {name: elasticsearch-es-elastic-user, keys: [elastic], createdBy: 'the ECK operator, deployed by generic/kubernetes/operator-based/elasticsearch/deploy.sh'}
@@ -1453,7 +1463,10 @@ targets:
                 - {fragment: orchestration/no-camunda-exporter}
                 - {fragment: orchestration/retention-rdbms}
       placeholders:
-          CAMUNDA_CLUSTER_INITIALCONTACTPOINTS: {kind: script-output, output: CAMUNDA_CLUSTER_INITIALCONTACTPOINTS, script: aws/kubernetes/eks-multi-region-rdbms/procedure/generate-zeebe-helm-values.sh}
+          CAMUNDA_CLUSTER_INITIALCONTACTPOINTS:
+              kind: script-output
+              output: CAMUNDA_CLUSTER_INITIALCONTACTPOINTS
+              script: aws/kubernetes/eks-multi-region-rdbms/procedure/generate-zeebe-helm-values.sh
           CAMUNDA_RDBMS_URL: {kind: terraform-output, output: camunda_rdbms_url, script: aws/kubernetes/eks-multi-region-rdbms/procedure/export-terraform-outputs.sh}
           CAMUNDA_RDBMS_USERNAME: {kind: terraform-output, output: database_username, script: aws/kubernetes/eks-multi-region-rdbms/procedure/export-terraform-outputs.sh}
           HISTORY_RETENTION_TTL: {kind: input}
