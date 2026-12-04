@@ -722,12 +722,36 @@ def read_reference_file(ref: str, path: str, depth: int = 0) -> tuple[bytes, boo
     return git("cat-file", "blob", blob), mode == "100755", None
 
 
+class GitSource:
+    """The reference repository at one commit, read from git, never from the working tree.
+
+    `build_bundle` reads every reference file through a source. The reference snapshot
+    (scripts/reference-snapshot) passes its own, which serves the same commit with the third-party
+    Terraform modules vendored and provider locks added; `vendored` tells which directory holds
+    which module."""
+
+    def __init__(self, ref: str):
+        self.commit = git("rev-parse", f"{ref}^{{commit}}").decode().strip()
+
+    def ls(self, path: str) -> list[tuple[str, str, str]]:
+        return git_tree(self.commit, path)
+
+    def read(self, path: str) -> tuple[bytes, bool, str | None]:
+        return read_reference_file(self.commit, path)
+
+    def vendored(self, directory: str) -> dict | None:
+        return None
+
+
 MODULE_SOURCE = re.compile(r'^\s*source\s*=\s*"([^"]+)"', re.MULTILINE)
 MODULE_VERSION = re.compile(r'^\s*version\s*=\s*"([^"]+)"', re.MULTILINE)
 
 
-def terraform_closure(ref: str, roots: list[str]) -> tuple[list[str], list[dict]]:
-    """Files of each Terraform root (its *.tf, not subdirectories) and of every local module it calls."""
+def terraform_closure(source: GitSource, roots: list[str]) -> tuple[list[str], list[dict]]:
+    """Files of each Terraform root (its *.tf, not subdirectories) and of every local module it calls.
+
+    A directory the source vendors a third-party module in brings every file of that module, and
+    the call that reaches it is recorded as third party with the directory it is vendored at."""
     files: list[str] = []
     third_party: list[dict] = []
     pending = list(roots)
@@ -737,24 +761,40 @@ def terraform_closure(ref: str, roots: list[str]) -> tuple[list[str], list[dict]
         if directory in seen:
             continue
         seen.add(directory)
-        for _, _, path in git_tree(ref, directory):
-            if posixpath.dirname(path) != directory or not path.endswith(".tf"):
+        vendored = source.vendored(directory)
+        if vendored:
+            # The module's own files, and the calls that leave it (to another vendored module).
+            if vendored["path"] in seen and vendored["path"] != directory:
                 continue
-            files.append(path)
-            text = read_reference_file(ref, path)[0].decode()
+            seen.add(vendored["path"])
+            files.extend(vendored["files"])
+            tf_paths = [p for p in vendored["files"] if p.endswith(".tf")]
+        else:
+            tf_paths = [p for _, _, p in source.ls(directory) if posixpath.dirname(p) == directory and p.endswith(".tf")]
+            files.extend(tf_paths)
+        for path in tf_paths:
+            text = source.read(path)[0].decode()
             for block in re.split(r'^\s*module\s+"', text, flags=re.MULTILINE)[1:]:
                 source_match = MODULE_SOURCE.search(block)
                 if not source_match:
                     continue
-                source = source_match.group(1)
-                if source.startswith(("./", "../")):
-                    pending.append(posixpath.normpath(posixpath.join(directory, source)))
+                module_source = source_match.group(1)
+                if module_source.startswith(("./", "../")):
+                    target = posixpath.normpath(posixpath.join(posixpath.dirname(path), module_source))
+                    called = source.vendored(target)
+                    if called and not (vendored and called["path"] == vendored["path"]):
+                        third_party.append({"source": called["source"], "version": called["version"], "calledFrom": path,
+                                            "vendoredAt": called["path"]})
+                    pending.append(target)
                 else:
                     version = MODULE_VERSION.search(block.split("\n}", 1)[0])
-                    third_party.append({"source": source, "version": version.group(1) if version else None, "calledFrom": path})
-        for _, _, path in git_tree(ref, directory):
-            if posixpath.dirname(path) == directory and posixpath.basename(path) == "README.md":
-                files.append(path)
+                    third_party.append({"source": module_source, "version": version.group(1) if version else None, "calledFrom": path})
+        if not vendored:
+            # A root's provider lock goes with it when the source has one (git has none: the
+            # Kubernetes references do not commit theirs; the snapshot adds pinned ones).
+            for _, _, path in source.ls(directory):
+                if posixpath.dirname(path) == directory and posixpath.basename(path) in ("README.md", ".terraform.lock.hcl"):
+                    files.append(path)
     unique = {(t["source"], t["version"], t["calledFrom"]): t for t in third_party}
     return sorted(set(files)), sorted(unique.values(), key=lambda t: (t["source"], t["calledFrom"]))
 
@@ -954,8 +994,11 @@ def check_graph_version(catalog: Catalog, graph_version: Any) -> None:
 
 def build_bundle(
     catalog: Catalog, choices: dict, reference_ref: str | None, topology: str | None = None, *, graph_version: Any,
+    source: GitSource | None = None,
 ) -> tuple[str, dict[str, tuple[bytes, bool]]]:
-    """Return the bundle name and its files (path -> (content, executable))."""
+    """Return the bundle name and its files (path -> (content, executable)).
+
+    The reference files come from `source`, by default git at `reference_ref`."""
     check_graph_version(catalog, graph_version)
     plan = resolve(catalog, choices, topology)
     files: dict[str, tuple[bytes, bool]] = {}
@@ -969,24 +1012,25 @@ def build_bundle(
 
     reference = None
     third_party: list[dict] = []
-    if reference_ref:
-        commit = git("rev-parse", f"{reference_ref}^{{commit}}").decode().strip()
+    if reference_ref or source:
+        source = source or GitSource(reference_ref)
+        commit = source.commit
         # The bundle tells the user to build the chart with this script, from this commit: it must
         # build the chart the values, the image digests and the validation were made for.
-        pinned = chart_pin(read_reference_file(commit, CHART_BUILD_SCRIPT)[0].decode())
+        pinned = chart_pin(source.read(CHART_BUILD_SCRIPT)[0].decode())
         if pinned != catalog.data["chart"]["source"]["commit"]:
             raise BundleError(
                 f"{CHART_BUILD_SCRIPT} at {commit[:12]} builds chart commit {pinned}, the catalog is pinned to "
                 f"{catalog.data['chart']['source']['commit']}: choose a reference commit with the catalog's pin, "
                 "or run `tools/bundle.py pin-chart` and revalidate"
             )
-        tf_files, third_party = terraform_closure(commit, plan.target["bundle"]["terraform"])
+        tf_files, third_party = terraform_closure(source, plan.target["bundle"]["terraform"])
         paths = set(tf_files) | {".camunda-version", CHART_BUILD_SCRIPT}
         for entry in plan.target["bundle"]["files"]:
-            paths |= {p for _, _, p in git_tree(commit, entry) if "/test/" not in f"/{p}/" and "/tests/" not in f"/{p}/"}
+            paths |= {p for _, _, p in source.ls(entry) if "/test/" not in f"/{p}/" and "/tests/" not in f"/{p}/"}
         symlinks = {}
         for path in sorted(paths):
-            content, executable, target = read_reference_file(commit, path)
+            content, executable, target = source.read(path)
             files[f"reference/{path}"] = (content, executable)
             if target:
                 symlinks[path] = target
