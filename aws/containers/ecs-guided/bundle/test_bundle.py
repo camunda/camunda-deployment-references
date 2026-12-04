@@ -181,6 +181,15 @@ class Rendering(TempDir):
         self.assertEqual(len(locks), 7)
         self.assertFalse([p for p in files if "/tests/" in p or p.endswith(".tftest.hcl")])
 
+    def test_readme_states_the_terraform_floor_and_the_debug_dir(self):
+        _, files = bundle.render(CONTRACT, golden("http-basic"))
+        text = files["README.md"][1].decode()
+        self.assertIn("Terraform >= 1.9", text)
+        self.assertIn("keep `debug/` together with `config/`", text)
+        for path, (_, data) in files.items():
+            if path.endswith("/config.tf") and "/terraform/" in path:
+                self.assertIn('required_version = ">= 1.9.0"', data.decode(), path)
+
     def test_lock_lists_every_file(self):
         _, files = bundle.render(CONTRACT, golden("http-basic"))
         lock = json.loads(files["camunda-bundle.lock.json"][1])

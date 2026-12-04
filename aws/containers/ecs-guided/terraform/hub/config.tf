@@ -1,5 +1,6 @@
 terraform {
-  required_version = ">= 1.7.0"
+  # 1.9 for the variable validations that refer to other variables.
+  required_version = ">= 1.9.0"
 
   backend "s3" {
     encrypt = true
