@@ -17,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import bundle  # noqa: E402
+import bundle
 
 CONTRACT = bundle.load_contract()
 
@@ -122,7 +122,8 @@ class Refusals(unittest.TestCase):
         self.assertIn("missing choice backup", bundle.refusals(CONTRACT, choices))
 
     def test_cli_exits_2_with_reasons(self):
-        r = subprocess.run([sys.executable, bundle.__file__, "render", "two-regions", os.devnull], capture_output=True, text=True)
+        r = subprocess.run([sys.executable, bundle.__file__, "render", "two-regions", os.devnull], check=False, capture_output=True,
+                           text=True)
         self.assertEqual(r.returncode, 2)
         self.assertIn("not available", r.stderr)
 
@@ -216,7 +217,7 @@ class Rendering(TempDir):
         (stub / "terraform").chmod(0o755)
         env = {**os.environ, "PATH": f"{stub}:{os.environ['PATH']}", "CALLED": str(self.tmp / "called"),
                "TF_STATE_BUCKET": "b", "TF_STATE_REGION": "eu-west-1"}
-        r = subprocess.run(["bash", str(root / "deploy.sh"), "apply"], env=env, capture_output=True, text=True)
+        r = subprocess.run(["bash", str(root / "deploy.sh"), "apply"], check=False, env=env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 1)
         self.assertIn("REPLACE_ME_PREFIX", r.stderr)
         self.assertFalse((self.tmp / "called").exists())
