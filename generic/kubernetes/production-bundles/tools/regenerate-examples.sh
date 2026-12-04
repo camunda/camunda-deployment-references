@@ -15,6 +15,17 @@ tools_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 examples_dir="$(dirname "$tools_dir")/examples"
 commit="$(git -C "$tools_dir" rev-parse "$reference_ref^{commit}")"
 
+# A lock names the commit its reference/ files come from: users must be able to fetch it. A local
+# commit is re-signed, so renamed, when it is pushed; pin one only to try things out.
+if [[ -z "$(git -C "$tools_dir" branch -r --contains "$commit" 2>/dev/null)" ]]; then
+    if [[ "${CAMUNDA_BUNDLE_ALLOW_LOCAL_REFERENCE:-}" != "true" ]]; then
+        echo "ERROR: $commit is on no remote branch: a user could not fetch the reference files of the examples." >&2
+        echo "       Push it first (or set CAMUNDA_BUNDLE_ALLOW_LOCAL_REFERENCE=true for a local try)." >&2
+        exit 1
+    fi
+    echo "WARN: $commit is on no remote branch; regenerate the examples once it is published." >&2
+fi
+
 mkdir -p "$zip_dir"
 work="$(mktemp -d "$zip_dir/.work.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
