@@ -1,0 +1,19 @@
+---
+# Secondary storage on a PostgreSQL cluster run by the CloudNativePG operator (pg-camunda,
+# generic/kubernetes/operator-based/postgresql/postgresql-orchestration-cluster.yml). Optimize
+# cannot run on it. The Camunda exporter is switched off by the orchestration/no-camunda-exporter fragment.
+
+orchestration:
+    exporters:
+        rdbms:
+            enabled: true
+
+    data:
+        secondaryStorage:
+            type: rdbms
+            rdbms:
+                url: jdbc:postgresql://pg-camunda-rw:5432/camunda
+                username: camunda
+                secret:
+                    existingSecret: pg-camunda-secret
+                    existingSecretKey: password

@@ -84,11 +84,22 @@ STATUS_ORDER = ["validated", "reference", "product"]
 # ${NAME}: the only form a placeholder may take. A bare $NAME is refused because
 # envsubst would substitute it too.
 PLACEHOLDER = re.compile(r"\$\{([A-Z][A-Z0-9_]*)\}")
+# `$` forms envsubst leaves alone, whatever the placeholder list: `$(` (a Kubernetes
+# dependent env var reference, or command substitution in a container's shell script) and
+# `$name` in lower case (a shell variable of such a script). Every other `$`, `${` included,
+# is refused, so the only `${` left after substitution is a placeholder that was not exported.
+RUNTIME_DOLLAR = re.compile(r"\$(?=\(|[a-z_][a-z0-9_]*)")
 # A key or env name that ends with one of these words holds a credential.
 SECRET_WORD = re.compile(r"(password|secret|token|credentials?|private[-_]?key)$", re.IGNORECASE)
-SECRET_REF_KEYS = {"existingSecret", "existingSecretKey", "secretName"}
+# Keys whose value names a Secret instead of holding a credential, the OpenShift Route annotation
+# that names the Secret of the destination CA included.
+SECRET_REF_KEYS = {"existingSecret", "existingSecretKey", "secretName", "route.openshift.io/destination-ca-certificate-secret"}
 # Values a layer may not set: the generator owns them.
 COMPONENT_ROOTS = ["orchestration", "connectors", "optimize", "identity", "camundaHub", "webModeler", "console"]
+# The one image a layer may name: the chart renders orchestration.initContainers through `tpl`,
+# so an init container can run the Orchestration Cluster image the catalog pins, digest included.
+ORCHESTRATION_IMAGE_TEMPLATE = '{{ include "camundaPlatform.imageByParams" (dict "base" .Values.global "overlay" .Values.orchestration) }}'
+INIT_CONTAINER_IMAGE = re.compile(r"^orchestration\.initContainers\[\d+\]\.image$")
 
 
 class BundleError(Exception):
@@ -291,7 +302,7 @@ def placeholders_in(value: Any) -> set[str]:
 
 
 def bare_dollars(value: Any) -> list[str]:
-    return [text for text in strings(value) if "$" in PLACEHOLDER.sub("", text)]
+    return [text for text in strings(value) if "$" in RUNTIME_DOLLAR.sub("", PLACEHOLDER.sub("", text))]
 
 
 def secret_refs(value: Any) -> set[tuple[str, str]]:
@@ -305,16 +316,20 @@ def secret_refs(value: Any) -> set[tuple[str, str]]:
 
 
 def literal_secrets(value: Any) -> list[str]:
-    """Paths that hold a credential in clear instead of a Secret reference."""
+    """Paths that hold a credential in clear instead of a Secret reference. An env value that
+    is the mountPath of a volume in the same values names a mounted file (a key mounted from a
+    Secret), not the credential itself."""
     found = []
     for path, key, child, _ in walk(value):
         if isinstance(child, (str, int, float)) and str(key) not in SECRET_REF_KEYS and SECRET_WORD.search(str(key)):
             found.append(path)
+    mounted = {child for _, key, child, _ in walk(value) if key == "mountPath" and isinstance(child, str)}
     for path, key, child, _ in walk(value):
         if key == "env" and isinstance(child, list):
             for item in child:
                 if isinstance(item, dict) and SECRET_WORD.search(str(item.get("name", ""))) and "value" in item:
-                    found.append(f"{path}[name={item['name']}]")
+                    if item["value"] not in mounted:
+                        found.append(f"{path}[name={item['name']}]")
     return found
 
 
@@ -391,11 +406,12 @@ def check_catalog(catalog: Catalog) -> list[str]:
         if not isinstance(content, dict):
             errors.append(f"layer {layer_id}: not a mapping")
             continue
-        for path, key, _, _ in walk(content):
+        for path, key, child, _ in walk(content):
             if key == "extraConfiguration":
                 errors.append(f"layer {layer_id}: {path}: application configuration belongs in an appConfig fragment")
             if key == "image" and path.split(".")[0] in COMPONENT_ROOTS:
-                errors.append(f"layer {layer_id}: {path}: images are pinned by the catalog `images`")
+                if not (INIT_CONTAINER_IMAGE.match(path) and child == ORCHESTRATION_IMAGE_TEMPLATE):
+                    errors.append(f"layer {layer_id}: {path}: images are pinned by the catalog `images`")
         for root in COMPONENT_ROOTS:
             if isinstance(content.get(root), dict) and "enabled" in content[root]:
                 errors.append(f"layer {layer_id}: {root}.enabled: component enablement comes from the `components` rules")
@@ -1071,7 +1087,10 @@ def verify_render(catalog: Catalog, lock: dict, release_id: str, rendered: list[
     for component in catalog.data["components"]:
         enabled = lock["components"][component["id"]]
         for workload in component["workloads"]:
-            present = (workload["kind"], f"{name}{workload['suffix']}") in by_kind_name
+            # The zone-aware partitioning scheme renders one StatefulSet per zone, <name>-<zone>.
+            prefix = f"{name}{workload['suffix']}"
+            present = any(kind == workload["kind"] and (n == prefix or (kind == "StatefulSet" and n.startswith(f"{prefix}-")))
+                          for kind, n in by_kind_name)
             if present != enabled:
                 errors.append(f"{component['id']}: {workload['kind']} {name}{workload['suffix']} {'missing' if enabled else 'rendered although disabled'}")
 
@@ -1097,7 +1116,8 @@ def verify_render(catalog: Catalog, lock: dict, release_id: str, rendered: list[
             errors.append(f"{entry['fragment']}: {entry['file']} is not mounted in any container")
 
     for workload in workloads:
-        for container in workload["spec"]["template"]["spec"]["containers"]:
+        pod = workload["spec"]["template"]["spec"]
+        for container in [*pod.get("initContainers", []), *pod["containers"]]:
             paths = [m["mountPath"] for m in container.get("volumeMounts", [])]
             duplicates = sorted({p for p in paths if paths.count(p) > 1})
             if duplicates:
