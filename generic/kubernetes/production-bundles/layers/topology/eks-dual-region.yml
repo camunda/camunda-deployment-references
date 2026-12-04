@@ -3,8 +3,8 @@
 # each exporting to the Elasticsearch of both regions. Apply with the region overlay
 # (eks-dual-region-0.yml or -1.yml) and storage/eck-elasticsearch.
 #
-# WARNING: get a dual-region configuration and its runbooks reviewed by Camunda before
-# production. The placeholders below come from
+# Before production, get a dual-region configuration and its runbooks reviewed by Camunda.
+# The placeholders below come from
 # aws/kubernetes/eks-dual-region/procedure/generate_zeebe_helm_values.sh.
 
 orchestration:
