@@ -1,0 +1,468 @@
+{
+  "apiVersion": "production-bundles.camunda.io/v1alpha1",
+  "kind": "BundleLock",
+  "name": "camunda-8.11-aks-single-region-rdbms-da8ee5dd",
+  "generator": {
+    "name": "generic/kubernetes/production-bundles/tools/bundle.py",
+    "catalogVersion": "0.2.0",
+    "catalogSha256": "e3435cc8d6cde17a1441c09a125314fdf1f415230fe9c98ca8f89c14e66392a0"
+  },
+  "graph": {
+    "version": 2,
+    "docs": "next"
+  },
+  "camunda": {
+    "minor": "8.11",
+    "channel": "next"
+  },
+  "chart": {
+    "name": "camunda-platform",
+    "version": "16.0.0-alpha2",
+    "appVersion": "8.11.x",
+    "source": {
+      "repository": "https://github.com/camunda/camunda-platform-helm",
+      "commit": "34fc62928022f29100689b86f252c2e082864420",
+      "path": "charts/camunda-platform-8.11",
+      "tree": "30504a218fa0a9d46b6d9be32433d4b6c33f043b"
+    }
+  },
+  "images": [
+    {
+      "component": "orchestration-cluster",
+      "valuesPath": "orchestration.image",
+      "repository": "camunda/camunda",
+      "tag": "8.11-SNAPSHOT",
+      "digest": "sha256:fbd09a4927efa06cea2c9f6e5d54effa499569453392a38655aeeb5e42597fe5"
+    },
+    {
+      "component": "connectors",
+      "valuesPath": "connectors.image",
+      "repository": "camunda/connectors-bundle",
+      "tag": "8.11-SNAPSHOT",
+      "digest": "sha256:ada024641279896cd064db18d1dc1bf71f86fefaa5deace243e6810446392eb0"
+    },
+    {
+      "component": "management-identity",
+      "valuesPath": "identity.image",
+      "repository": "camunda/identity",
+      "tag": "SNAPSHOT",
+      "digest": "sha256:d1cccc2bc5748066f07416ccb7f6fe3918c02c34aee1111ac3907c447e0bfc55"
+    },
+    {
+      "component": "hub",
+      "valuesPath": "camundaHub.restapi.image",
+      "repository": "camunda/hub",
+      "tag": "SNAPSHOT",
+      "digest": "sha256:29e2de0b9b7fbc6186e1b9a381512b3400076b9917e615370e4aac7e4921f953"
+    },
+    {
+      "component": "hub",
+      "valuesPath": "camundaHub.websockets.image",
+      "repository": "camunda/hub-websockets",
+      "tag": "SNAPSHOT",
+      "digest": "sha256:a60698497f4ef2e660ddfb240d97b682b974dbba8556434823bba8225bdcb6cc"
+    }
+  ],
+  "target": {
+    "id": "aks-single-region-rdbms",
+    "title": "AKS, single region, with Azure Database for PostgreSQL",
+    "graphReference": "azure-aks-single-region-rdbms",
+    "reference": "azure/kubernetes/aks-single-region-rdbms",
+    "provider": "azure",
+    "topology": "combined"
+  },
+  "support": {
+    "status": "product",
+    "targetStatus": "reference",
+    "options": {
+      "signIn": {
+        "option": "keycloak",
+        "status": "validated"
+      },
+      "tls": {
+        "option": "https",
+        "status": "validated"
+      },
+      "connect": {
+        "option": "yes",
+        "status": "validated"
+      },
+      "analyze": {
+        "option": "no",
+        "status": "validated"
+      },
+      "design": {
+        "option": "yes",
+        "status": "validated"
+      },
+      "managementPlane": {
+        "option": "hub",
+        "status": "validated"
+      },
+      "retention": {
+        "option": "weeks",
+        "status": "product"
+      },
+      "backup": {
+        "option": "none",
+        "status": "validated"
+      }
+    },
+    "notes": [
+      "One Azure Database for PostgreSQL Flexible Server holds the secondary storage and the Management Identity and Camunda Hub databases (azure/kubernetes/aks-single-region-rdbms/db.tf)."
+    ],
+    "securityNotes": [
+      "The AKS API server is public (azure/modules/aks `private_cluster_enabled = false`, no authorized IP ranges). Enable a private cluster or restrict `api_server_access_profile.authorized_ip_ranges`."
+    ]
+  },
+  "choices": {
+    "platform": "aks",
+    "regions": "1",
+    "storage": "rdbms",
+    "signIn": "keycloak",
+    "tls": "https",
+    "connect": "yes",
+    "analyze": "no",
+    "design": "yes",
+    "managementPlane": "hub",
+    "retention": "weeks",
+    "backup": "none"
+  },
+  "components": {
+    "orchestration-cluster": true,
+    "connectors": true,
+    "optimize": false,
+    "management-identity": true,
+    "hub": true
+  },
+  "releases": [
+    {
+      "id": "camunda",
+      "release": "camunda",
+      "namespace": "camunda",
+      "valuesFile": "helm/camunda.values.yml",
+      "layers": [
+        "storage/azure-postgresql-rdbms",
+        "database/azure-postgresql-management",
+        "exposure/contour-https",
+        "identity/keycloak-operator",
+        "identity/keycloak-operator-https",
+        "components/hub"
+      ],
+      "appConfig": [
+        {
+          "fragment": "orchestration/no-camunda-exporter",
+          "valuesPath": "orchestration.extraConfiguration",
+          "file": "orchestration-camunda-exporter.yaml"
+        },
+        {
+          "fragment": "orchestration/oidc-redirects",
+          "valuesPath": "orchestration.extraConfiguration",
+          "file": "orchestration-oidc.yaml"
+        },
+        {
+          "fragment": "orchestration/retention-rdbms",
+          "valuesPath": "orchestration.extraConfiguration",
+          "file": "orchestration-retention.yaml"
+        },
+        {
+          "fragment": "hub/mail-sender",
+          "valuesPath": "camundaHub.restapi.extraConfiguration",
+          "file": "webmodeler-mail.yaml"
+        }
+      ],
+      "overrides": []
+    }
+  ],
+  "placeholders": [
+    {
+      "name": "CAMUNDA_DOMAIN",
+      "description": "Public domain of the deployment",
+      "example": "camunda.example.com",
+      "source": {
+        "kind": "input"
+      }
+    },
+    {
+      "name": "DB_HOST",
+      "description": "PostgreSQL endpoint of the management databases",
+      "example": "camunda.cluster-abc.eu-west-2.rds.amazonaws.com",
+      "source": {
+        "kind": "terraform-output",
+        "output": "postgres_fqdn",
+        "script": "azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh"
+      }
+    },
+    {
+      "name": "DB_IDENTITY_NAME",
+      "description": "Management Identity database name",
+      "example": "camunda_identity",
+      "source": {
+        "kind": "terraform-output",
+        "script": "azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh"
+      }
+    },
+    {
+      "name": "DB_IDENTITY_USERNAME",
+      "description": "Management Identity database user",
+      "example": "identity_db",
+      "source": {
+        "kind": "terraform-output",
+        "script": "azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh"
+      }
+    },
+    {
+      "name": "DB_ORCHESTRATION_NAME",
+      "description": "Orchestration Cluster secondary storage database name",
+      "example": "camunda",
+      "source": {
+        "kind": "terraform-output",
+        "script": "azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh"
+      }
+    },
+    {
+      "name": "DB_ORCHESTRATION_USERNAME",
+      "description": "Orchestration Cluster secondary storage database user",
+      "example": "camunda_db",
+      "source": {
+        "kind": "terraform-output",
+        "script": "azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh"
+      }
+    },
+    {
+      "name": "DB_PORT",
+      "description": "PostgreSQL port",
+      "example": "5432",
+      "source": {
+        "kind": "terraform-output",
+        "script": "azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh"
+      }
+    },
+    {
+      "name": "DB_WEBMODELER_NAME",
+      "description": "Camunda Hub database name",
+      "example": "camunda_webmodeler",
+      "source": {
+        "kind": "terraform-output",
+        "script": "azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh"
+      }
+    },
+    {
+      "name": "DB_WEBMODELER_USERNAME",
+      "description": "Camunda Hub database user",
+      "example": "webmodeler_db",
+      "source": {
+        "kind": "terraform-output",
+        "script": "azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh"
+      }
+    },
+    {
+      "name": "HISTORY_RETENTION_TTL",
+      "description": "Time to live of finished data in the relational database, ISO-8601 (for example P30D)",
+      "example": "P30D",
+      "source": {
+        "kind": "input"
+      }
+    },
+    {
+      "name": "HUB_MAIL_FROM_ADDRESS",
+      "description": "Sender address of Camunda Hub e-mails",
+      "example": "camunda@example.com",
+      "source": {
+        "kind": "input"
+      }
+    }
+  ],
+  "secrets": [
+    {
+      "name": "identity-postgres-secret",
+      "keys": [
+        "password"
+      ],
+      "createdBy": "azure/kubernetes/aks-single-region-rdbms/procedure/create-external-db-secrets.sh"
+    },
+    {
+      "name": "identity-secret-for-components",
+      "keys": [
+        "hub-pusher-app-key",
+        "hub-pusher-app-secret",
+        "identity-connectors-client-token",
+        "identity-first-user-password",
+        "identity-optimize-client-token",
+        "identity-orchestration-client-token"
+      ],
+      "createdBy": "you",
+      "note": "The reference procedures do not create it (only a CI test script does). Create it from your secret manager: `identity-first-user-password` is the first user's password, the `*-client-token` keys the secrets of the Keycloak clients Management Identity registers. Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across upgrades."
+    },
+    {
+      "name": "keycloak-initial-admin",
+      "keys": [
+        "password"
+      ],
+      "createdBy": "generic/kubernetes/operator-based/keycloak/deploy.sh"
+    },
+    {
+      "name": "orchestration-postgres-secret",
+      "keys": [
+        "password"
+      ],
+      "createdBy": "azure/kubernetes/aks-single-region-rdbms/procedure/create-external-db-secrets.sh"
+    },
+    {
+      "name": "webmodeler-postgres-secret",
+      "keys": [
+        "password"
+      ],
+      "createdBy": "azure/kubernetes/aks-single-region-rdbms/procedure/create-external-db-secrets.sh"
+    },
+    {
+      "name": "webmodeler-secret",
+      "keys": [
+        "smtp-password"
+      ],
+      "createdBy": "azure/kubernetes/aks-single-region/procedure/create-webmodeler-secret.sh"
+    }
+  ],
+  "reference": {
+    "repository": "https://github.com/camunda/camunda-deployment-references",
+    "commit": "1397dfbe4432f1d47007821004c4fd92842f1188",
+    "path": "azure/kubernetes/aks-single-region-rdbms",
+    "terraform": [
+      "azure/kubernetes/aks-single-region-rdbms"
+    ],
+    "dereferencedSymlinks": {
+      "azure/kubernetes/aks-single-region-rdbms/aks.tf": "azure/kubernetes/aks-single-region/aks.tf",
+      "azure/kubernetes/aks-single-region-rdbms/config.tf": "azure/kubernetes/aks-single-region/config.tf",
+      "azure/kubernetes/aks-single-region-rdbms/kms.tf": "azure/kubernetes/aks-single-region/kms.tf",
+      "azure/kubernetes/aks-single-region-rdbms/main.tf": "azure/kubernetes/aks-single-region/main.tf",
+      "azure/kubernetes/aks-single-region-rdbms/manifests/reset-postgres.yml": "azure/kubernetes/aks-single-region/manifests/reset-postgres.yml",
+      "azure/kubernetes/aks-single-region-rdbms/manifests/storage-class.yml": "azure/kubernetes/aks-single-region/manifests/storage-class.yml",
+      "azure/kubernetes/aks-single-region-rdbms/network.tf": "azure/kubernetes/aks-single-region/network.tf",
+      "azure/kubernetes/aks-single-region-rdbms/procedure/create-webmodeler-secret.sh": "azure/kubernetes/aks-single-region/procedure/create-webmodeler-secret.sh",
+      "azure/kubernetes/aks-single-region-rdbms/procedure/export-domain-setup-vars.sh": "azure/kubernetes/aks-single-region/procedure/export-domain-setup-vars.sh",
+      "azure/kubernetes/aks-single-region-rdbms/procedure/external-dns-azure-config.sh": "azure/kubernetes/aks-single-region/procedure/external-dns-azure-config.sh",
+      "azure/kubernetes/aks-single-region-rdbms/procedure/install-cert-manager-issuer.sh": "azure/kubernetes/aks-single-region/procedure/install-cert-manager-issuer.sh",
+      "azure/kubernetes/aks-single-region-rdbms/procedure/install-cert-manager.sh": "azure/kubernetes/aks-single-region/procedure/install-cert-manager.sh",
+      "azure/kubernetes/aks-single-region-rdbms/procedure/install-contour.sh": "azure/kubernetes/aks-single-region/procedure/install-contour.sh",
+      "azure/kubernetes/aks-single-region-rdbms/procedure/install-external-dns.sh": "azure/kubernetes/aks-single-region/procedure/install-external-dns.sh",
+      "azure/kubernetes/aks-single-region-rdbms/procedure/storageclass-configure.sh": "azure/kubernetes/aks-single-region/procedure/storageclass-configure.sh",
+      "azure/kubernetes/aks-single-region-rdbms/procedure/storageclass-verify.sh": "azure/kubernetes/aks-single-region/procedure/storageclass-verify.sh",
+      "azure/kubernetes/aks-single-region-rdbms/procedure/tfvars-domain.sh": "azure/kubernetes/aks-single-region/procedure/tfvars-domain.sh",
+      "azure/kubernetes/aks-single-region-rdbms/procedure/tfvars-no-domain.sh": "azure/kubernetes/aks-single-region/procedure/tfvars-no-domain.sh",
+      "azure/kubernetes/aks-single-region-rdbms/providers.tf": "azure/kubernetes/aks-single-region/providers.tf",
+      "azure/kubernetes/aks-single-region-rdbms/rg.tf": "azure/kubernetes/aks-single-region/rg.tf",
+      "azure/kubernetes/aks-single-region-rdbms/variables.tf": "azure/kubernetes/aks-single-region/variables.tf",
+      "azure/kubernetes/aks-single-region/procedure/create-webmodeler-secret.sh": "generic/kubernetes/single-region/procedure/create-webmodeler-secret.sh"
+    }
+  },
+  "thirdParty": [],
+  "files": {
+    "README.md": "515ec32bc0dc41be16f3f19ad6765fbfad917cd86298d4b9742140ecca57d8a8",
+    "deploy-helm.sh": "09d3923c841f64327253f53c15d1118e61abddf33b8326d8883dee66d583a8d4",
+    "helm/camunda.values.yml": "f1fc294f2e6c429aba1c83cbb36d2eed289c0efe3d9d7c6da9fd233a1e01bff1",
+    "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",
+    "reference/azure/kubernetes/aks-single-region-rdbms/README.md": "01708acb1b8cccb0e4279574e12118d4a76102c69737c475dfd3f5392969d8cd",
+    "reference/azure/kubernetes/aks-single-region-rdbms/aks.tf": "00857a646ba3809413280c56415a68148d60b275db43792969a2af3abece4c08",
+    "reference/azure/kubernetes/aks-single-region-rdbms/config.tf": "16e3b38bea49743f1c3506405c53dfc96d5af34d0809d322e7d30e86479a730d",
+    "reference/azure/kubernetes/aks-single-region-rdbms/db.tf": "224075a2a9de26d96d026a0c8fd723fd3ccadbabaad3da325efa96dfd912f0a2",
+    "reference/azure/kubernetes/aks-single-region-rdbms/kms.tf": "c8fce4302771a5797b443382da692e97d2eba1ae022a14ae098582900cd52ed2",
+    "reference/azure/kubernetes/aks-single-region-rdbms/main.tf": "61848b7348477c294a70a3ba584e2d33bf07d907245ac940e4ef82d80cc2f433",
+    "reference/azure/kubernetes/aks-single-region-rdbms/manifests/reset-postgres.yml": "f44d6c01ed663928821f7036369899e1e4a3f04292e9a8ae90aae481e73e510b",
+    "reference/azure/kubernetes/aks-single-region-rdbms/manifests/setup-postgres-create-db.yml": "54cb0acdb7b4225edb00d9e06f81ec66ff4e5c93ff81f4e4eb0a24738e1e745e",
+    "reference/azure/kubernetes/aks-single-region-rdbms/manifests/storage-class.yml": "315d0233d54d911159152f1502aed89c6d12c10798cbbc94b1c27ee6af5a055b",
+    "reference/azure/kubernetes/aks-single-region-rdbms/network.tf": "060989bc0a285000cfe0c894f17646f07860a966e224b825d9e34372c31aab70",
+    "reference/azure/kubernetes/aks-single-region-rdbms/outputs.tf": "264290011d5236661ad6be106cfae640d2f30c48f1e5e6aa6af51cde4e363d29",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/check-env-variables.sh": "c85acd33201ed10fb2eefd3f198d7928a4d297f9ac0e08effb07bd5f34328c45",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/create-external-db-secrets.sh": "cf0bcda944108a276c8405478fb0e11b2c47b0db9556da737ade8df2a715c9e2",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/create-setup-db-secret.sh": "76c0f881647c8b8ef967183a5a018ebf8d3eabe07d3e9c33229521594685c998",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/create-webmodeler-secret.sh": "835059e663b7741f18d950f6c8b3b44abe598ed6451a3931948fbfb371a8708b",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/export-domain-setup-vars.sh": "493722898474fcf19aef325509d73b81192ce3ef97fee2fd009443b2a6785851",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/external-dns-azure-config.sh": "9fa69c358d119437c2f413b2faed3d331b9e764168b1a6543bf775cdb9cfa957",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/get-your-copy.sh": "d66dbb2474be37ad262ee2136dca49dd136de07b28d222dbff3dbd65edbcf48d",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/install-cert-manager-issuer.sh": "5c9e6281c542857570d0f62a2882c8cccf2aa060f9d05cf5667fbc1d7897be5e",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/install-cert-manager.sh": "130f388beae20596ea8b77ed935989a3c0e6e0ef264b7ec1a37644b2817aeedc",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/install-contour.sh": "9187a205e2e0a9117b4dade04aa74eac122b0922688a6d8bff6954aad7904cb1",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/install-external-dns.sh": "615b33e4a80ad9a293192904264d387c7dc7c0c302ceaa980ecafda90550f2df",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/storageclass-configure.sh": "8364fcf6466056a68fae7e366a4c34b69af5b8b35ca5e5f80acafccc4ababc09",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/storageclass-verify.sh": "df204d22fd447d3fdd8edafeba039782479a3b0fee90d20397af9f80c11cb116",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/tfvars-domain.sh": "e15a7bd253ce205b97028c0dd116da0f2c08585da9317b60252017d230357188",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/tfvars-no-domain.sh": "2704383fa42b45cbcf10f17e203a59a4d9af1b4b286f7f95610f903831b71ee5",
+    "reference/azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh": "7dd22a85f81df59f213d95ecc9089d0d284237193a18353e7b62fbb35c9d792a",
+    "reference/azure/kubernetes/aks-single-region-rdbms/providers.tf": "ebfc29666e893c89fb84560ff9b45425703b812d409c7b6aef75ad59b65aaa32",
+    "reference/azure/kubernetes/aks-single-region-rdbms/rg.tf": "6bb9f431fb4a05947f83e30b354672dc3452b565520b15d1a89f2ed46de54bc3",
+    "reference/azure/kubernetes/aks-single-region-rdbms/variables.tf": "319eb41bc662f21d4b3870f45147fc7fa4f27a0a699a4fccfb41a44327ddbb32",
+    "reference/azure/kubernetes/aks-single-region/procedure/check-env-variables.sh": "f462c5a1d2aedb1f261fbe9166e40ca535f14a3c25c9da3585848e15e46cc2bb",
+    "reference/azure/kubernetes/aks-single-region/procedure/create-external-db-secrets.sh": "f637587adc596bdb288ead51a0ac5a7b128bf653afba36e77b72b86b6ce72578",
+    "reference/azure/kubernetes/aks-single-region/procedure/create-setup-db-secret.sh": "fe176cb254dcf401bad4d0f32359828a4209d9ff6589d07ae1b59de21a180e07",
+    "reference/azure/kubernetes/aks-single-region/procedure/create-webmodeler-secret.sh": "835059e663b7741f18d950f6c8b3b44abe598ed6451a3931948fbfb371a8708b",
+    "reference/azure/kubernetes/aks-single-region/procedure/export-domain-setup-vars.sh": "493722898474fcf19aef325509d73b81192ce3ef97fee2fd009443b2a6785851",
+    "reference/azure/kubernetes/aks-single-region/procedure/external-dns-azure-config.sh": "9fa69c358d119437c2f413b2faed3d331b9e764168b1a6543bf775cdb9cfa957",
+    "reference/azure/kubernetes/aks-single-region/procedure/get-your-copy.sh": "e471fa25ca0dbae5821279f2fb870a8365a17d5a6cb30e2b5924f4326d32172a",
+    "reference/azure/kubernetes/aks-single-region/procedure/install-cert-manager-issuer.sh": "5c9e6281c542857570d0f62a2882c8cccf2aa060f9d05cf5667fbc1d7897be5e",
+    "reference/azure/kubernetes/aks-single-region/procedure/install-cert-manager.sh": "130f388beae20596ea8b77ed935989a3c0e6e0ef264b7ec1a37644b2817aeedc",
+    "reference/azure/kubernetes/aks-single-region/procedure/install-contour.sh": "9187a205e2e0a9117b4dade04aa74eac122b0922688a6d8bff6954aad7904cb1",
+    "reference/azure/kubernetes/aks-single-region/procedure/install-external-dns.sh": "615b33e4a80ad9a293192904264d387c7dc7c0c302ceaa980ecafda90550f2df",
+    "reference/azure/kubernetes/aks-single-region/procedure/storageclass-configure.sh": "8364fcf6466056a68fae7e366a4c34b69af5b8b35ca5e5f80acafccc4ababc09",
+    "reference/azure/kubernetes/aks-single-region/procedure/storageclass-verify.sh": "df204d22fd447d3fdd8edafeba039782479a3b0fee90d20397af9f80c11cb116",
+    "reference/azure/kubernetes/aks-single-region/procedure/tfvars-domain.sh": "e15a7bd253ce205b97028c0dd116da0f2c08585da9317b60252017d230357188",
+    "reference/azure/kubernetes/aks-single-region/procedure/tfvars-no-domain.sh": "2704383fa42b45cbcf10f17e203a59a4d9af1b4b286f7f95610f903831b71ee5",
+    "reference/azure/kubernetes/aks-single-region/procedure/vars-create-db.sh": "cbf9ad50b7f3e6a206e67d288265d8a5969ff94db1d710450e5acdfd37885d07",
+    "reference/azure/modules/aks/README.md": "d4568b228746a001d1b96e6c532064982e4606219f4ec87c1895a7e5cac57190",
+    "reference/azure/modules/aks/cluster.tf": "afdbf9d277ff298e5a9f69fa102b2d0c004c6a9216231917cdec1acc8c2dcb1a",
+    "reference/azure/modules/aks/node_pools.tf": "c982f8961c35c51226f96ff96ac7a81a96669936b07b33cf44694214c8089e17",
+    "reference/azure/modules/aks/outputs.tf": "9bbf7904d833e436e5892078f1e09cfe8487b6727e8a180afca258a9721521e3",
+    "reference/azure/modules/aks/providers.tf": "c69863c26dc17e273fc03ea46b27f1a41921629b8c7881052ce298d909552a91",
+    "reference/azure/modules/aks/role_assignments.tf": "2c9c7eab40e2a1be21aba47e98e2a24401742fda67345ecb67eb5695a3bad38f",
+    "reference/azure/modules/aks/variables.tf": "5a347c735f8cf85bfbc67bdf03d3540e0e6247721df4d1eaecf91fd13720f615",
+    "reference/azure/modules/kms/README.md": "8dab43080eb1185f68d7cb4adf7c478bcef42bbdff9fe6d5e4294524df7b4d78",
+    "reference/azure/modules/kms/data.tf": "d9750421c8ce9763038ad22bd956857b00b101c1f063be2456de64f59d143a91",
+    "reference/azure/modules/kms/keys.tf": "7a24dadb12cb8c9e3eda00fdda897d60eafc4c9c2ec032d387d42d152d630e1a",
+    "reference/azure/modules/kms/keyvault.tf": "89c4c87d1f735a638967ce68cf945cf822501d818173c531393871ade49a2903",
+    "reference/azure/modules/kms/outputs.tf": "90fcea7b01b81fa23d4e5ecb6ed12fa38cc82c4e83f1683fa0ca437635ea537d",
+    "reference/azure/modules/kms/providers.tf": "a7e20330e931aba3e8bac18885612b8e1d9575511a301834461a622053755268",
+    "reference/azure/modules/kms/role_assignments.tf": "be2a17513c1c1366dd6fbe47356d334de99a567f58591a3872cafbb9c6c296ff",
+    "reference/azure/modules/kms/uai_and_policies.tf": "eb76711d0052c8499a1d834f52bbf6952a1dcf41afafe47106542491bd69e132",
+    "reference/azure/modules/kms/variables.tf": "ceed3309359e382d1ce86a5af9c0b8e3bd41bf3524f20d1e6eb9f2a3367e1292",
+    "reference/azure/modules/network/README.md": "9a09082f2af82deb1fb834283c8ac64dafa9dbbf3b6e825b37056f21b533c066",
+    "reference/azure/modules/network/dns.tf": "0e448eff627bdab19f84640854601a19f94cae4dc73f2286f3625d00c024d776",
+    "reference/azure/modules/network/network.tf": "491cef7b75ca6601c4b1e9ae6630a143ca409d21810c123e366ece00f0d26f43",
+    "reference/azure/modules/network/nsg.tf": "244f4754a5de5ea978f338e848c7bb6e47c0ec5a7ae93731aa7cc7fca7dbd3ce",
+    "reference/azure/modules/network/outputs.tf": "fb49b52ba80905f58cb83cccfcec9b983e74986893f38d54bafddc338dab6dfd",
+    "reference/azure/modules/network/providers.tf": "a7e20330e931aba3e8bac18885612b8e1d9575511a301834461a622053755268",
+    "reference/azure/modules/network/variables.tf": "0cde17130d11706efef76c4c9140eaae6d4ccb3c54e046412d01e5e7ada604f7",
+    "reference/azure/modules/postgres-db/README.md": "ba77fdd217df18324f73fb8c6e8c677063d2a1d3533d79d9e6e259f785057ad4",
+    "reference/azure/modules/postgres-db/db.tf": "2b88c636314bf41eda7579ce6977ed966f4dcce264d8909e5842846fe6d48dbf",
+    "reference/azure/modules/postgres-db/outputs.tf": "b0943f2739ad3f40b3425a3a7b81f80b7aebd44d959eb0df168c368776687cf6",
+    "reference/azure/modules/postgres-db/private_endpoint.tf": "9905b7f6ab7068a96c4a9da447809948d583f87c704257f2720966985504d1a5",
+    "reference/azure/modules/postgres-db/providers.tf": "a7e20330e931aba3e8bac18885612b8e1d9575511a301834461a622053755268",
+    "reference/azure/modules/postgres-db/variables.tf": "4f1c718f492a8d9ce8c88a62b26898f30e01508dd17830488480d286d13dd531",
+    "reference/generic/kubernetes/operator-based/keycloak/camunda-keycloak-domain-values.yml": "8b6db148b46bc6ebf7a4307a68e18a161f7d9d14aa21b622f611ad1ad0034863",
+    "reference/generic/kubernetes/operator-based/keycloak/camunda-keycloak-no-domain-values.yml": "a41a7d313c4349de46e89669cba2b203dd10489ad8d784bc2128dbd5896f07f7",
+    "reference/generic/kubernetes/operator-based/keycloak/deploy.sh": "b1aa62959037978dea99733ceb9ba76d44a98748ca813be184154b7aea6c3f23",
+    "reference/generic/kubernetes/operator-based/keycloak/keycloak-grant-identity-admin-api.sh": "466d721e5142b96add77549b645b5f3a7dc147576198fc6595f461ee07de3b1c",
+    "reference/generic/kubernetes/operator-based/keycloak/keycloak-instance-domain-contour.yml": "e21006f0d27a5123950c264a154ee15a730204c3f3eb8b796607b4bbda80149a",
+    "reference/generic/kubernetes/operator-based/keycloak/keycloak-instance-domain-openshift.yml": "922f55ff1ba63ac4461f88576af841a8b6aefc2a298edf6ebba7187a42f1c43e",
+    "reference/generic/kubernetes/operator-based/keycloak/keycloak-instance-no-domain.yml": "8364a1c5a1a14567fb4263b4571040725e450ca4d5a3cf460b61cd8d54b4c315",
+    "reference/generic/kubernetes/operator-based/postgresql/camunda-hub-values.yml": "a00d01cfcf4ad63b9f58e6393b11484d95ae592c2804e136d8e04a0b89499b25",
+    "reference/generic/kubernetes/operator-based/postgresql/camunda-identity-values.yml": "53d5485310133764188233a810ba980804de491ef3048a4a8e7b5e4f8a183b58",
+    "reference/generic/kubernetes/operator-based/postgresql/camunda-rdbms-values.yml": "2820557faeb17059a1f89d2b214626b618c29b4185ede10005715eeb069d4333",
+    "reference/generic/kubernetes/operator-based/postgresql/deploy.sh": "1e5fb2e2abd88de7354dfeb0287f044af73a719dec697f794987b516f0cb16cf",
+    "reference/generic/kubernetes/operator-based/postgresql/postgresql-clusters.yml": "54cc8bf1c5cdd042ea96a398497ec5fc866333fa7385d53fa79100859a84b098",
+    "reference/generic/kubernetes/operator-based/postgresql/postgresql-orchestration-cluster.yml": "756b8486baca6cd8813da4d25da98d0fddec79073583f96f6b8867768b247e9b",
+    "reference/generic/kubernetes/operator-based/postgresql/set-secrets.sh": "4867ef36f709643ec4954708a2277c0ccd723a1ce25c719c8600d0d8200bb46b",
+    "reference/generic/kubernetes/single-region/procedure/assemble-envsubst-values.sh": "c673ba02fe92e9f44b0cf146db73b9f49a03b61f02f3f03de9a206f9eeaa0986",
+    "reference/generic/kubernetes/single-region/procedure/build-camunda-chart.sh": "0af64b3e3096418b94ca3d61837be4f3b7f31201251fa914b01c3a96c5aa0d78",
+    "reference/generic/kubernetes/single-region/procedure/chart-env.sh": "f774c3648cfc47af39b6db1e524d00809713ead0f6c60a33f6bad3cff7c332f5",
+    "reference/generic/kubernetes/single-region/procedure/check-deployment-ready.sh": "25731f924646ed01860614126a56a685e92378c7099afa271fb5a18b257a4434",
+    "reference/generic/kubernetes/single-region/procedure/check-zeebe-cluster-topology-output.json": "91a92805501bd6dd91caad60046feaa3ddcdf70fe336ccd6a7f6fa8ed5a84c24",
+    "reference/generic/kubernetes/single-region/procedure/check-zeebe-cluster-topology.sh": "f4852d7bab45640f5374e17d74aa8147032731ef97d4d08be3e266e1629907f2",
+    "reference/generic/kubernetes/single-region/procedure/create-oidc-secrets.sh": "24c2950e1bb3d0253adca1da23de1758254642f924954bade95f4bb6321ebf2c",
+    "reference/generic/kubernetes/single-region/procedure/create-webmodeler-secret.sh": "835059e663b7741f18d950f6c8b3b44abe598ed6451a3931948fbfb371a8708b",
+    "reference/generic/kubernetes/single-region/procedure/export-ingress-setup-vars.sh": "bde36d3959bbad727bb2dc5df7453e3a67688e6197c177f6ece374019d29919e",
+    "reference/generic/kubernetes/single-region/procedure/export-verify-zeebe-domain.sh": "9599aed13c60ec71f344eb8b639f703ec4fda252f07f92569addb12c6ffce3ba",
+    "reference/generic/kubernetes/single-region/procedure/export-verify-zeebe-local.sh": "5ed11bd89480664279147c8801a8444dea8d447866756ef187c7f7ec6dae2a31",
+    "reference/generic/kubernetes/single-region/procedure/install-cert-manager-crds.sh": "85e8efc23c1d58c35b5ee57c6775996173cfc40d5ddf87cd11dc62b55cfba8f3",
+    "reference/generic/kubernetes/single-region/procedure/install-chart.sh": "fd2744ea14ce71bcb5a817f95def81184082b6351f7428cefafbbea6783fdbf0",
+    "reference/generic/kubernetes/single-region/procedure/wait-for-keycloak.sh": "5789a083c2fa4cf41cffec3c9a259d2b0c5a73287b099faddff8708b4b973eda"
+  }
+}
