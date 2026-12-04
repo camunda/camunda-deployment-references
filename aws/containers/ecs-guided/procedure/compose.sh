@@ -39,7 +39,8 @@
 #   STATE_KEY_PREFIX                   prefix of the state keys, for a second deployment
 #                                      (for example "region-b/") that must not share state
 #   <STAGE>_OUTPUTS_FILE               JSON of `terraform output -json` to use as the outputs
-#                                      of a stage that this run does not create, for example
+#                                      of a stage that this run does not create; that stage
+#                                      is skipped, as if it were in SKIP_STAGES. For example
 #                                      STORAGE_OUTPUTS_FILE (the global-database root in a
 #                                      second region), NETWORK_OUTPUTS_FILE (the VPC of the
 #                                      management plane) or OIDC_PROVIDER_OUTPUTS_FILE.
@@ -134,8 +135,22 @@ case "$ACTION" in
   *) fail "unknown action: $ACTION" ;;
 esac
 
+# A stage is skipped when it is listed in SKIP_STAGES, left out of ONLY_STAGES, or replaced by a
+# <STAGE>_OUTPUTS_FILE: running it would create resources that no later stage uses.
+skip_reason() {
+  local var
+  var="$(outputs_file_var "$1")"
+  if [[ " $SKIP_STAGES " == *" $1 "* ]]; then
+    echo "SKIP_STAGES"
+  elif [[ -n "$ONLY_STAGES" && " $ONLY_STAGES " != *" $1 "* ]]; then
+    echo "ONLY_STAGES"
+  elif [[ -n "${!var:-}" ]]; then
+    echo "$var"
+  fi
+}
+
 skipped() {
-  [[ " $SKIP_STAGES " == *" $1 "* ]] || { [[ -n "$ONLY_STAGES" ]] && [[ " $ONLY_STAGES " != *" $1 "* ]]; }
+  [[ -n "$(skip_reason "$1")" ]]
 }
 
 # Output of an already applied stage, as JSON ({} when it was skipped or never applied).
@@ -283,7 +298,7 @@ wiring_for() {
 
 for stage in "${ORDER[@]}"; do
   if skipped "$stage"; then
-    echo "== $stage: skipped (SKIP_STAGES)"
+    echo "== $stage: skipped ($(skip_reason "$stage"))"
     continue
   fi
 
