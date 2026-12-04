@@ -1,0 +1,19 @@
+---
+# Secondary storage on Azure Database for PostgreSQL Flexible Server (Terraform: db.tf of
+# azure/kubernetes/aks-single-region-rdbms). Optimize cannot run on it. The Camunda exporter is
+# switched off by the orchestration/no-camunda-exporter fragment.
+
+orchestration:
+    exporters:
+        rdbms:
+            enabled: true
+
+    data:
+        secondaryStorage:
+            type: rdbms
+            rdbms:
+                url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_ORCHESTRATION_NAME}?sslmode=require
+                username: ${DB_ORCHESTRATION_USERNAME}
+                secret:
+                    existingSecret: orchestration-postgres-secret
+                    existingSecretKey: password

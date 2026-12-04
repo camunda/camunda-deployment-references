@@ -154,9 +154,9 @@ repos:
             # A virtualenv with PyYAML: the CI lint job installs no pip package for `system` hooks.
             language: python
             additional_dependencies: [pyyaml==6.0.4]
-            # The catalog reads the reference files its layers derive from and the chart pin.
+            # The catalog reads the reference files its layers derive from, the paths it bundles and the chart pin.
             # yamllint disable-line rule:line-length
-            files: ^(generic/kubernetes/production-bundles/|generic/kubernetes/single-region/procedure/build-camunda-chart\.sh$|(aws|azure|generic)/.*/helm-values/)
+            files: ^(generic/kubernetes/production-bundles/|generic/kubernetes/single-region/procedure/build-camunda-chart\.sh$|(aws|azure|gcp|generic)/.*/(helm-values|procedure|manifests)/|generic/kubernetes/operator-based/)
             pass_filenames: false
 
           - id: port-forward-selftest

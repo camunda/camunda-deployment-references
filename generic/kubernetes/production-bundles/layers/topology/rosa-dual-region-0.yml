@@ -1,0 +1,11 @@
+---
+# Region 0 of the ROSA dual-region Orchestration Cluster (cluster cluster-region-0). Brokers
+# advertise the clusterset name Submariner publishes.
+
+orchestration:
+    partitioning:
+        numberOfZones: 2
+        zoneIndex: 0
+    env:
+        - name: CAMUNDA_CLUSTER_NETWORK_ADVERTISEDHOST
+          value: $(K8S_NAME).cluster-region-0.camunda-zeebe.camunda-cluster-region-0.svc.clusterset.local
