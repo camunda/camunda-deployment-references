@@ -305,13 +305,21 @@ def bare_dollars(value: Any) -> list[str]:
     return [text for text in strings(value) if "$" in RUNTIME_DOLLAR.sub("", PLACEHOLDER.sub("", text))]
 
 
+# Key of a reference to a whole Secret (`secretName`: a TLS Secret, a Secret mounted as a volume).
+WHOLE_SECRET = "*"
+
+
 def secret_refs(value: Any) -> set[tuple[str, str]]:
+    """(Secret, key) pairs the values reference; a `secretName` references the whole Secret. `-` is the
+    OpenShift Ingress Operator's own certificate, not a Secret of the namespace."""
     refs: set[tuple[str, str]] = set()
     for _, key, child, parent in walk(value):
         if key == "existingSecret" and isinstance(child, str):
             refs.add((child, str(parent.get("existingSecretKey", ""))))
         elif key == "secretKeyRef" and isinstance(child, dict):
             refs.add((str(child.get("name")), str(child.get("key"))))
+        elif key == "secretName" and isinstance(child, str) and child != "-":
+            refs.add((child, WHOLE_SECRET))
     return refs
 
 
@@ -668,11 +676,14 @@ def resolve(catalog: Catalog, choices: dict, topology: str | None = None) -> Pla
 
     secrets = []
     for name in sorted({name for name, _ in used_secrets}):
-        keys = sorted({key for n, key in used_secrets if n == name})
+        referenced = {key for n, key in used_secrets if n == name}
+        keys = sorted(referenced - {WHOLE_SECRET})
         declared = [s for s in target["secrets"] if s["name"] == name and matches(s.get("when"), choices)]
         declared_keys = {k for s in declared for k in s["keys"]}
         if not declared or not set(keys) <= declared_keys:
-            raise BundleError(f"Secret {name} (keys {', '.join(keys)}) is not declared on {target['id']}")
+            raise BundleError(f"Secret {name} (keys {', '.join(keys) or 'all'}) is not declared on {target['id']}")
+        if WHOLE_SECRET in referenced:
+            keys = sorted(declared_keys)
         # One Secret can be filled by several procedures (sign-in clients, Hub pusher keys): name each.
         sources = [s for s in declared if set(s["keys"]) & set(keys)]
         by_creator: dict[str, list[str]] = {}
@@ -1087,9 +1098,10 @@ def verify_render(catalog: Catalog, lock: dict, release_id: str, rendered: list[
     for component in catalog.data["components"]:
         enabled = lock["components"][component["id"]]
         for workload in component["workloads"]:
-            # The zone-aware partitioning scheme renders one StatefulSet per zone, <name>-<zone>.
+            # The zone-aware partitioning scheme renders the brokers of the release's zone as <name>-<zone>.
             prefix = f"{name}{workload['suffix']}"
-            present = any(kind == workload["kind"] and (n == prefix or (kind == "StatefulSet" and n.startswith(f"{prefix}-")))
+            zone = get_path(values, "orchestration.partitioning.zone") if workload["kind"] == "StatefulSet" else None
+            present = any(kind == workload["kind"] and n in {prefix, f"{prefix}-{zone}" if zone else prefix}
                           for kind, n in by_kind_name)
             if present != enabled:
                 errors.append(f"{component['id']}: {workload['kind']} {name}{workload['suffix']} {'missing' if enabled else 'rendered although disabled'}")
