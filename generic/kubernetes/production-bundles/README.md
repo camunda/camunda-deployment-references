@@ -231,6 +231,12 @@ directory and optional zip; exit code 2 with one `ERROR:` line naming the refuse
 The docs generator should pin a catalog by `catalogVersion` and `catalogSha256` and check that its graph
 version equals `graph.version`; a mismatch means the catalog has not been mapped to the new graph yet.
 
+The docs read all of this from the [reference snapshot](../../../scripts/reference-snapshot/README.md):
+every accepted choice set already bundled by `tools/bundle.py` at a pinned commit, and every refusal
+with its reason. The contract above is in it as data. The snapshot adds a provider lock to each
+Terraform root and vendors the EKS, IAM, KMS and VPC modules, and the bundle locks record them
+(`thirdParty[].vendoredAt`).
+
 ## Versioning and upgrades
 
 - `catalogVersion` is semver: patch for pins and fixes that do not change any rendered value, minor for
