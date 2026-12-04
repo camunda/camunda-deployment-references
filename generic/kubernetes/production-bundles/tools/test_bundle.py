@@ -405,8 +405,11 @@ class ProviderTargetTest(unittest.TestCase):
             self.assertEqual(values["global"]["compatibility"]["openshift"]["adaptSecurityContext"], "force")
             self.assertEqual(values["orchestration"]["partitioning"], {"numberOfZones": 2, "zoneIndex": i})
             env = {e["name"]: e.get("value") for e in values["orchestration"]["env"]}
+            # Region 0 is the ACM hub: Submariner knows it as `local-cluster`, whatever the cluster is called.
+            cluster_id = "local-cluster" if i == 0 else "cluster-region-1"
             self.assertEqual(env["CAMUNDA_CLUSTER_NETWORK_ADVERTISEDHOST"],
-                             f"$(K8S_NAME).cluster-region-{i}.camunda-zeebe.camunda-cluster-region-{i}.svc.clusterset.local")
+                             f"$(K8S_NAME).{cluster_id}.camunda-zeebe.camunda-cluster-region-{i}.svc.clusterset.local")
+        self.assertTrue(any("CLUSTER_0='local-cluster'" in n for n in plan.support["notes"]))
         self.assertIn("generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh",
                       {p["source"].get("script") for p in plan.placeholders})
 
@@ -420,7 +423,15 @@ class ProviderTargetTest(unittest.TestCase):
         self.assertEqual(values["identity"]["externalDatabase"]["host"], "pg-identity-rw")
         self.assertEqual(values["camundaHub"]["restapi"]["externalDatabase"]["host"], "pg-hub-rw")
         plan = self.resolve(platform="rosa")
-        self.assertIn("camunda-platform-service-ca", [s["name"] for s in plan.secrets])
+        secrets = {s["name"]: s for s in plan.secrets}
+        self.assertIn("camunda-platform-service-ca", secrets)
+        # Secrets referenced as a whole (`secretName`) are listed too: the router certificate the gRPC Route carries.
+        self.assertEqual(secrets["camunda-platform-router-tls"]["keys"], ["tls.crt", "tls.key"])
+        self.assertIn("copy-router-tls-secret.sh", secrets["camunda-platform-router-tls"]["createdBy"])
+        self.assertIn("camunda-platform-internal-service-certificate", secrets)
+        # The steps of the reference CI, HTTP/2 on the IngressController first.
+        routes = next(n for n in plan.support["notes"] if "OpenShift Routes" in n)
+        self.assertLess(routes.index("enable-ingress-http2.sh"), routes.index("copy-router-tls-secret.sh"))
         no_domain = self.resolve(platform="rosa", tls="http").releases[0]["values"]
         self.assertNotIn("ingress", no_domain["global"])
         self.assertNotIn("camunda-platform-service-ca", [s["name"] for s in self.resolve(platform="rosa", tls="http").secrets])
@@ -428,6 +439,18 @@ class ProviderTargetTest(unittest.TestCase):
         self.assertEqual(rdbms.target["id"], "rosa-single-region-rdbms")
         self.assertEqual(rdbms.releases[0]["values"]["orchestration"]["data"]["secondaryStorage"]["rdbms"]["url"], "jdbc:postgresql://pg-camunda-rw:5432/camunda")
         self.assertEqual(rdbms.support["options"]["tls"]["status"], "reference")
+        # deploy.sh only creates pg-camunda when the filter names it.
+        self.assertTrue(any("CLUSTER_FILTER=pg-camunda," in n for n in rdbms.support["notes"]))
+
+    def test_tls_secrets_of_the_ingress_are_declared(self):
+        for platform in ("eks", "aks", "gke"):
+            names = {s["name"]: s for s in self.resolve(platform=platform).secrets}
+            self.assertIn("cert-manager", names["camunda-c8-tls"]["createdBy"])
+            self.assertIn("zeebe-c8-tls-grpc", names)
+            self.assertNotIn("camunda-c8-tls", {s["name"] for s in self.resolve(platform=platform, tls="http").secrets})
+        # `-` is the OpenShift Ingress Operator's certificate, not a Secret of the namespace.
+        self.assertEqual(bundle.secret_refs({"tls": {"secretName": "-"}}), set())
+        self.assertEqual(bundle.secret_refs({"tls": {"secretName": "x"}}), {("x", bundle.WHOLE_SECRET)})
 
     def test_aks_and_gke_rdbms_use_their_managed_postgresql(self):
         for platform, target, script in (
