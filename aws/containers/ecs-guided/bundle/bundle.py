@@ -376,7 +376,7 @@ keep the state bucket private and encrypted.
 
 ## Deploy, update, destroy
 
-Needs Terraform >= 1.7, the AWS CLI, jq, bash and AWS credentials for the target account. The
+Needs Terraform >= 1.9, the AWS CLI, jq, bash and AWS credentials for the target account. The
 providers are pinned in each stage's `.terraform.lock.hcl`.
 
 ```bash
@@ -386,10 +386,15 @@ export TF_STATE_BUCKET=<existing bucket> TF_STATE_REGION=<its region>
 ./deploy.sh destroy
 ```
 
-Each stage keeps its own state (`<prefix><stage>/terraform.tfstate`). To update, generate the
-bundle again for the newer reference version with the choices of `camunda-bundle.lock.json`,
-compare the two locks, keep your filled-in `config/` and the state bucket, and apply.
-The buckets are not deleted while they hold objects.
+Each stage keeps its own state (`<prefix><stage>/terraform.tfstate`). `deploy.sh` passes each
+stage the outputs that the earlier stages saved under `./debug` of this directory, not the S3
+state: keep `debug/` together with `config/`. In a new directory, run `./deploy.sh apply` once
+before a `plan` or a `destroy`, so that `debug/` exists again.
+
+To update, generate the bundle again for the newer reference version with the choices of
+`camunda-bundle.lock.json`, compare the two locks, copy your filled-in `config/` and the `debug/`
+directory over, and apply. The state bucket stays. The buckets are not deleted while they hold
+objects.
 """
 
 
