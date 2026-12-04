@@ -1,6 +1,8 @@
 ---
 # Region 0 of the ROSA dual-region Orchestration Cluster (cluster cluster-region-0). Brokers
-# advertise the clusterset name Submariner publishes.
+# advertise the clusterset name Submariner publishes. Region 0 is the ACM hub, which joins the
+# ClusterSet as `local-cluster`, a name ACM does not let you change: that is its cluster ID in
+# every clusterset name (generic/openshift/dual-region/procedure/acm/initiate-cluster-set.sh).
 
 orchestration:
     partitioning:
@@ -8,4 +10,4 @@ orchestration:
         zoneIndex: 0
     env:
         - name: CAMUNDA_CLUSTER_NETWORK_ADVERTISEDHOST
-          value: $(K8S_NAME).cluster-region-0.camunda-zeebe.camunda-cluster-region-0.svc.clusterset.local
+          value: $(K8S_NAME).local-cluster.camunda-zeebe.camunda-cluster-region-0.svc.clusterset.local

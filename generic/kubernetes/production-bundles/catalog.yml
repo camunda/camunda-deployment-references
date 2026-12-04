@@ -543,6 +543,14 @@ targets:
                 Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
                 upgrades.
           - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-c8-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+          - name: zeebe-c8-tls-grpc
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
       bundle:
           terraform: [aws/kubernetes/eks-single-region/terraform/cluster]
           files:
@@ -671,6 +679,14 @@ targets:
                 Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
                 upgrades.
           - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-c8-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+          - name: zeebe-c8-tls-grpc
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
       bundle:
           terraform: [aws/kubernetes/eks-single-region-rdbms/terraform/cluster]
           files:
@@ -870,6 +886,14 @@ targets:
                 Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
                 upgrades.
           - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-c8-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+          - name: zeebe-c8-tls-grpc
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
       bundle:
           terraform: [azure/kubernetes/aks-single-region]
           files:
@@ -989,6 +1013,14 @@ targets:
                 Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
                 upgrades.
           - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-c8-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+          - name: zeebe-c8-tls-grpc
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
       bundle:
           terraform: [azure/kubernetes/aks-single-region-rdbms]
           files:
@@ -1028,10 +1060,12 @@ targets:
               reference CI deploys it).
           - when: {tls: [https]}
             text: >-
-              Exposure through OpenShift Routes, TLS at the router. Before installing, copy the router certificate
-              into the namespace (generic/openshift/single-region/procedure/copy-router-tls-secret.sh, Secret
-              `camunda-platform-router-tls`) so the router serves HTTP/2 to Zeebe gRPC on ROSA HCP, and create the
-              service CA Secret (create-service-ca-secret.sh). OpenShift creates
+              Exposure through OpenShift Routes, TLS at the router. Before installing, in the order of the reference
+              CI (generic/openshift/single-region/procedure): source get-ingress-http2-status.sh and run
+              enable-ingress-http2.sh, which turns on HTTP/2 on the IngressController; run copy-router-tls-secret.sh,
+              which copies the router certificate into the namespace as `camunda-platform-router-tls` (on ROSA HCP the
+              router advertises HTTP/2 to Zeebe gRPC only for a Route that carries its own certificate, in addition
+              to the annotation); and run create-service-ca-secret.sh. OpenShift creates
               `camunda-platform-internal-service-certificate` from the gateway Service annotation.
       securityNotes:
           - >-
@@ -1100,6 +1134,11 @@ targets:
           - {name: pg-hub-secret, keys: [password], createdBy: generic/kubernetes/operator-based/postgresql/set-secrets.sh}
           - {name: webmodeler-secret, keys: [smtp-password], createdBy: generic/openshift/single-region/procedure/create-webmodeler-secret.sh}
           - {name: camunda-platform-service-ca, keys: [ca.crt], createdBy: generic/openshift/single-region/procedure/create-service-ca-secret.sh}
+          - name: camunda-platform-router-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: generic/openshift/single-region/procedure/copy-router-tls-secret.sh
+            note: The router's default certificate, copied into the namespace; the Zeebe gRPC Route carries it.
           - name: identity-secret-for-components
             when: {signIn: [keycloak]}
             keys:
@@ -1124,6 +1163,10 @@ targets:
                 Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
                 upgrades.
           - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-platform-internal-service-certificate
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: the OpenShift service CA, from the `service.beta.openshift.io/serving-cert-secret-name` annotation of the gateway Service
       bundle:
           terraform: [aws/openshift/rosa-hcp-single-region/terraform/cluster]
           files:
@@ -1160,17 +1203,21 @@ targets:
       notes:
           - >-
               PostgreSQL (CloudNativePG: pg-camunda for the secondary storage, pg-identity, pg-hub) and Keycloak run
-              in the cluster, deployed by their operators (generic/kubernetes/operator-based). The graph lists the
+              in the cluster, deployed by their operators (generic/kubernetes/operator-based). Without a filter,
+              generic/kubernetes/operator-based/postgresql/deploy.sh creates pg-identity, pg-keycloak and pg-hub but not
+              pg-camunda: run it with `CLUSTER_FILTER=pg-camunda,pg-identity,pg-keycloak,pg-hub`. The graph lists the
               ROSA reference with Elasticsearch only; this is the reference's RDBMS declination (CI: no-domain-rdbms).
               The OpenShift security context constraints apply: the chart adapts
               the pod security contexts (`global.compatibility.openshift.adaptSecurityContext: force`, as the
               reference CI deploys it).
           - when: {tls: [https]}
             text: >-
-              Exposure through OpenShift Routes, TLS at the router. Before installing, copy the router certificate
-              into the namespace (generic/openshift/single-region/procedure/copy-router-tls-secret.sh, Secret
-              `camunda-platform-router-tls`) so the router serves HTTP/2 to Zeebe gRPC on ROSA HCP, and create the
-              service CA Secret (create-service-ca-secret.sh). OpenShift creates
+              Exposure through OpenShift Routes, TLS at the router. Before installing, in the order of the reference
+              CI (generic/openshift/single-region/procedure): source get-ingress-http2-status.sh and run
+              enable-ingress-http2.sh, which turns on HTTP/2 on the IngressController; run copy-router-tls-secret.sh,
+              which copies the router certificate into the namespace as `camunda-platform-router-tls` (on ROSA HCP the
+              router advertises HTTP/2 to Zeebe gRPC only for a Route that carries its own certificate, in addition
+              to the annotation); and run create-service-ca-secret.sh. OpenShift creates
               `camunda-platform-internal-service-certificate` from the gateway Service annotation.
       securityNotes:
           - >-
@@ -1230,6 +1277,11 @@ targets:
           - {name: pg-hub-secret, keys: [password], createdBy: generic/kubernetes/operator-based/postgresql/set-secrets.sh}
           - {name: webmodeler-secret, keys: [smtp-password], createdBy: generic/openshift/single-region/procedure/create-webmodeler-secret.sh}
           - {name: camunda-platform-service-ca, keys: [ca.crt], createdBy: generic/openshift/single-region/procedure/create-service-ca-secret.sh}
+          - name: camunda-platform-router-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: generic/openshift/single-region/procedure/copy-router-tls-secret.sh
+            note: The router's default certificate, copied into the namespace; the Zeebe gRPC Route carries it.
           - name: identity-secret-for-components
             when: {signIn: [keycloak]}
             keys:
@@ -1254,6 +1306,10 @@ targets:
                 Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
                 upgrades.
           - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-platform-internal-service-certificate
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: the OpenShift service CA, from the `service.beta.openshift.io/serving-cert-secret-name` annotation of the gateway Service
       bundle:
           terraform: [aws/openshift/rosa-hcp-single-region/terraform/cluster]
           files:
@@ -1293,9 +1349,11 @@ targets:
               Each region has its own release and Elasticsearch; both Camunda exporters write to both Elasticsearch
               clusters through Submariner. Failover is manual: see the dual-region operational procedure.
           - >-
-              The releases use the reference defaults: clusters `cluster-region-0` and `cluster-region-1` (also the
-              kube contexts and Submariner cluster IDs) and namespaces `camunda-cluster-region-0` and
-              `camunda-cluster-region-1`. With other names, change `deploy-helm.sh` and the advertised hosts in the values.
+              The releases use the reference defaults: clusters and kube contexts `cluster-region-0` and
+              `cluster-region-1`, namespaces `camunda-cluster-region-0` and `camunda-cluster-region-1`. The Submariner
+              cluster IDs are `local-cluster` (region 0 is the ACM hub, a name ACM fixes) and `cluster-region-1`: run
+              generate-zeebe-helm-values.sh with `CLUSTER_0='local-cluster'`, as the reference does. With other names,
+              change `deploy-helm.sh` and the advertised hosts in the values.
       securityNotes:
           - >-
               The ROSA API endpoints and application routes are public: the `rosa_cluster_0` and `rosa_cluster_1`
@@ -1594,6 +1652,14 @@ targets:
                 Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
                 upgrades.
           - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-c8-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+          - name: zeebe-c8-tls-grpc
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
       bundle:
           terraform: [gcp/kubernetes/gke-single-region/terraform/cluster]
           files:
@@ -1723,6 +1789,14 @@ targets:
                 Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
                 upgrades.
           - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-c8-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+          - name: zeebe-c8-tls-grpc
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
       bundle:
           terraform: [gcp/kubernetes/gke-single-region-rdbms/terraform/cluster]
           files:
