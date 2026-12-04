@@ -35,7 +35,8 @@
 #
 # Environment:
 #   TF_STATE_BUCKET, TF_STATE_REGION   S3 backend of the stages (key: <stage>/terraform.tfstate)
-#   WORK_DIR                           where generated files go (default ./debug)
+#   WORK_DIR                           where generated files go (default ./debug). The saved
+#                                      outputs leave out sensitive values, such as passwords.
 #   STATE_KEY_PREFIX                   prefix of the state keys, for a second deployment
 #                                      (for example "region-b/") that must not share state
 #   <STAGE>_OUTPUTS_FILE               JSON of `terraform output -json` to use as the outputs
@@ -56,6 +57,8 @@
 #                                      destroy removes it. With PLAN=management, the Camunda
 #                                      Hub stage connects to every cluster registered there.
 set -euo pipefail
+# The work directory holds the outputs of every stage: keep what it writes private.
+umask 077
 
 USAGE="usage: compose.sh <apply|plan|destroy|wiring> <config-dir>"
 ACTION="${1:?$USAGE}"
@@ -323,7 +326,11 @@ for stage in "${ORDER[@]}"; do
   case "$ACTION" in
     apply)
       terraform -chdir="$dir" apply -input=false -auto-approve "${args[@]}"
-      terraform -chdir="$dir" output -json >"$OUT/$stage.outputs.json"
+      # Only the outputs that are not sensitive: no stage is wired from a password, and the
+      # passwords stay in the state and in Secrets Manager (terraform output -raw <name>).
+      terraform -chdir="$dir" output -json | jq 'with_entries(select(.value.sensitive | not))' >"$OUT/$stage.outputs.json"
+      # Explicit: a default ACL on the directory can override the umask.
+      chmod 600 "$OUT/$stage.outputs.json"
       if [[ "$stage" == "camunda" && -n "$CLUSTER_REGISTRATIONS_DIR" ]]; then
         mkdir -p "$CLUSTER_REGISTRATIONS_DIR"
         jq '.cluster_registration.value' "$OUT/$stage.outputs.json" >"${CLUSTER_REGISTRATIONS_DIR:?}/${CLUSTER_ID:?}.json"
