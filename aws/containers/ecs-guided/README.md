@@ -79,7 +79,7 @@ PLAN=management ONLY_STAGES=hub ./procedure/compose.sh apply examples/management
 |----------|--------------------|
 | `CLUSTER_ID` | The name of the cluster in the `clusters` of the OIDC provider stage. Declare it there before the provider first starts: the realm is imported once. |
 | `OIDC_PROVIDER_OUTPUTS_FILE` | The identity stage of the cluster gets `authentication_mode = "oidc"`, `external_oidc = clusters[CLUSTER_ID]`, and the administrator of the realm as `admin_claim_value`. |
-| `NETWORK_OUTPUTS_FILE` | The cluster runs in the VPC of the management plane: Camunda Hub reaches it through service discovery names that only resolve inside that VPC. |
+| `NETWORK_OUTPUTS_FILE` | The cluster runs in the VPC of the management plane: Camunda Hub reaches it through service discovery names that only resolve inside that VPC. Like every `<STAGE>_OUTPUTS_FILE`, it skips the stage it replaces, so no second VPC is created. |
 | `CLUSTER_REGISTRATIONS_DIR` | The apply of a cluster writes its `cluster_registration` to `<CLUSTER_ID>.json`, and its destroy removes it. The Camunda Hub stage connects to every cluster in the directory. Apply the hub stage again after adding or removing a cluster. |
 
 `compose.sh` refuses a handoff that cannot work, and says why: an OIDC provider without
@@ -87,7 +87,8 @@ PLAN=management ONLY_STAGES=hub ./procedure/compose.sh apply examples/management
 `CLUSTER_ID`, and a Camunda Hub stage with no registered cluster. Serve each cluster with TLS on
 the hostname declared as its `base_url` in `oidc-provider.tfvars`: the provider redirects there
 after the sign-in. To destroy, reverse the order: the hub stage (`ONLY_STAGES=hub ... destroy`),
-then each cluster, then the rest of the management plane.
+then each cluster, then the rest of the management plane, from the directory that holds the
+`./debug` of the applies: the outputs and registrations there are the inputs of the destroy.
 
 What this covers, and what it does not:
 
@@ -164,7 +165,7 @@ its stage:
 | `camunda` | Orchestration Cluster and Connectors ECS services, their secrets | A new image or a backup switch rolls the tasks. Never lower the number of brokers. |
 | management plane | OIDC provider, Management Identity, Camunda Hub | State under `management/` by default. Destroy the hub stage, then the clusters, then the rest. |
 
-A destroy does not remove the state bucket, and the buckets of the object storage stage are only
+`compose.sh` reads the inputs of each stage from the outputs that earlier runs saved in `WORK_DIR` (`./debug/**/stages/*.outputs.json`, and `CLUSTER_REGISTRATIONS_DIR` for the management plane), not from the S3 state: keep that directory with your configuration, or run `apply` once to recreate it before a `plan` or a `destroy`. A destroy does not remove the state bucket, and the buckets of the object storage stage are only
 deleted while empty unless `force_destroy = true` (examples only).
 
 ### Changes for an existing deployment
@@ -175,7 +176,7 @@ For a deployment made from an earlier commit of this directory:
 |--------|--------------------------|------------|
 | Optional backup bucket | A `moved` block maps `module.backup` to `module.backup[0]`: nothing is replaced. | Yes |
 | Aurora Serverless v2 | Nothing until you set `db.serverless`; the provisioned cluster plans no change. | Yes, in place |
-| Image variables, 8.11 defaults | The Orchestration Cluster, Connectors and Camunda Hub roll to the 8.11 pre-release images. Pin the previous images in the variables to stay where you are. | Only to the extent Camunda supports going back; take a backup first |
+| Image variables, 8.11 defaults | The Orchestration Cluster, Connectors and Camunda Hub roll to the 8.11 pre-release images. Pin the previous images in the variables before the apply to stay where you are. | No: Camunda does not support going back a minor, and there is no upgrade path from a pre-release. Recovery is a restore of a backup taken before the apply, and with `create_backup_bucket = false` there is none. |
 | `limit_access_to_cidrs` required | The apply asks for it. Set `["0.0.0.0/0"]` to keep the previous behaviour; no resource changes. | Yes |
 | `drop_invalid_header_fields` | The load balancer is updated in place. | Yes |
 | Management plane state prefix | `PLAN=management` now uses `management/` and `./debug/management`. Set `STATE_KEY_PREFIX=` and `WORK_DIR=./debug` to keep a management plane deployed with the old keys. | Yes |
@@ -192,7 +193,7 @@ each a deliberate trade-off of a reference that has to run without extra infrast
 | Finding | Where | Why it stays |
 |---------|-------|--------------|
 | AVD-AWS-0053 public load balancers | `exposure` | Camunda is reached from browsers and clients; access is limited by `limit_access_to_cidrs`, which is now required. |
-| AVD-AWS-0054 plain HTTP | `exposure` | Only without `alb_certificate_arn`; with a certificate, HTTP redirects to HTTPS. The management plane is refused without TLS. |
+| AVD-AWS-0054 plain HTTP | `exposure` | Only without `alb_certificate_arn`; with a certificate, HTTP redirects to HTTPS. Generated bundles refuse the management plane without TLS; with `compose.sh` directly, set a certificate, as `examples/management-plane` does. |
 | AVD-AWS-0104 unrestricted egress | `compute`, `exposure` | The tasks pull images and call AWS APIs without VPC endpoints. Restrict egress with endpoints and a proxy in production. |
 | AVD-AWS-0077 short backup retention, AVD-AWS-0343 no deletion protection | `storage`, `global-database` | Demo defaults of the shared Aurora modules, so that a destroy is complete. Raise both in production. |
 | AVD-AWS-0178 no VPC flow logs, AVD-AWS-0017 log groups without a CMK, AVD-AWS-0133 no Performance Insights | `network`, `compute`, `storage` | Cost and noise for a reference; enable them in production. |
