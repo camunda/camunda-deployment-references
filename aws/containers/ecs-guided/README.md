@@ -165,7 +165,7 @@ its stage:
 | `camunda` | Orchestration Cluster and Connectors ECS services, their secrets | A new image or a backup switch rolls the tasks. Never lower the number of brokers. |
 | management plane | OIDC provider, Management Identity, Camunda Hub | State under `management/` by default. Destroy the hub stage, then the clusters, then the rest. |
 
-`compose.sh` reads the inputs of each stage from the outputs that earlier runs saved in `WORK_DIR` (`./debug/**/stages/*.outputs.json`, and `CLUSTER_REGISTRATIONS_DIR` for the management plane), not from the S3 state: keep that directory with your configuration, or run `apply` once to recreate it before a `plan` or a `destroy`. A destroy does not remove the state bucket, and the buckets of the object storage stage are only
+`compose.sh` reads the inputs of each stage from the outputs that earlier runs saved in `WORK_DIR` (`./debug/**/stages/*.outputs.json`, and `CLUSTER_REGISTRATIONS_DIR` for the management plane), not from the S3 state: keep that directory with your configuration, or run `apply` once to recreate it before a `plan` or a `destroy`. It holds resource IDs and ARNs only: `compose.sh` leaves sensitive outputs such as passwords out of it (read them with `terraform output -raw` or from Secrets Manager) and writes the files with mode 0600. A destroy does not remove the state bucket, and the buckets of the object storage stage are only
 deleted while empty unless `force_destroy = true` (examples only).
 
 ### Changes for an existing deployment

@@ -222,6 +222,20 @@ class RegistrationLifecycle(ComposeCase):
         self.assertNotIn("/terraform/network", log)
         self.assertIn("key=emea/compute/terraform.tfstate", log)
 
+    def test_saved_outputs_leave_out_sensitive_values(self):
+        fixtures = self.tmp / "fixtures"
+        shutil.copytree(FIXTURES, fixtures)
+        camunda = json.loads((fixtures / "camunda.outputs.json").read_text())
+        camunda["admin_user_password"] = {"sensitive": True, "value": "do-not-save-me"}
+        (fixtures / "camunda.outputs.json").write_text(json.dumps(camunda))
+        r = self.run_stubbed("apply", {"FIXTURES": str(fixtures), "CLUSTER_ID": "emea",
+                                       "CLUSTER_REGISTRATIONS_DIR": str(self.tmp / "reg")})
+        self.assertEqual(r.returncode, 0, r.stderr)
+        saved = self.work / "stages" / "camunda.outputs.json"
+        self.assertNotIn("do-not-save-me", saved.read_text())
+        self.assertIn("cluster_registration", json.loads(saved.read_text()))
+        self.assertEqual(saved.stat().st_mode & 0o077, 0, oct(saved.stat().st_mode))
+
     def test_apply_registers_and_destroy_unregisters(self):
         reg = self.tmp / "reg"
         env = {"CLUSTER_ID": "emea", "CLUSTER_REGISTRATIONS_DIR": str(reg),
