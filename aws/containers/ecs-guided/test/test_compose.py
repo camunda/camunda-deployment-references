@@ -211,6 +211,17 @@ class RegistrationLifecycle(ComposeCase):
                 "STUB_LOG": str(self.tmp / "terraform.log"), "FIXTURES": str(FIXTURES)}
         return self.compose(action, EXAMPLES / "management-plane" / "cluster", {**base, **env})
 
+    def test_outputs_file_skips_its_stage_without_skip_stages(self):
+        # Running the stage anyway would create a VPC that no later stage uses.
+        env = {"NETWORK_OUTPUTS_FILE": str(FIXTURES / "network.outputs.json"), "STATE_KEY_PREFIX": "emea/"}
+        for action in ("apply", "destroy"):
+            r = self.run_stubbed(action, env)
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn("== network: skipped (NETWORK_OUTPUTS_FILE)", r.stdout)
+        log = (self.tmp / "terraform.log").read_text()
+        self.assertNotIn("/terraform/network", log)
+        self.assertIn("key=emea/compute/terraform.tfstate", log)
+
     def test_apply_registers_and_destroy_unregisters(self):
         reg = self.tmp / "reg"
         env = {"CLUSTER_ID": "emea", "CLUSTER_REGISTRATIONS_DIR": str(reg),
