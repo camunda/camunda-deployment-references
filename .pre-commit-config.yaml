@@ -131,6 +131,14 @@ repos:
             files: ^aws/containers/ecs-guided/
             pass_filenames: false
 
+          - id: reference-snapshot-tests
+            name: Reference snapshot unit tests (snapshot.py, bundle.mjs)
+            # Patching, lookup and zip format; bundle.mjs is compared with Python when node is installed.
+            entry: python3 -m unittest discover -s scripts/reference-snapshot -p "test_*.py"
+            language: system
+            files: ^scripts/reference-snapshot/
+            pass_filenames: false
+
           - id: python-unittest-actions
             name: Python unit tests (composite actions)
             # yamllint disable-line rule:line-length
