@@ -565,7 +565,7 @@ class ExampleTest(unittest.TestCase):
     def test_there_is_an_example_per_provider(self):
         providers = set()
         for example in EXAMPLES:
-            choices, topology, _ = bundle.read_choices(example / "choices.yml")
+            choices, _, _ = bundle.read_choices(example / "choices.yml")
             providers.add(bundle.select_target(bundle.load_catalog(), {k: str(v) for k, v in choices.items()})["provider"])
         self.assertEqual(providers, {"aws", "azure", "gcp"})
 
