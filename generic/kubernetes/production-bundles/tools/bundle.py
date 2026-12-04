@@ -327,9 +327,9 @@ def literal_secrets(value: Any) -> list[str]:
     for path, key, child, _ in walk(value):
         if key == "env" and isinstance(child, list):
             for item in child:
-                if isinstance(item, dict) and SECRET_WORD.search(str(item.get("name", ""))) and "value" in item:
-                    if item["value"] not in mounted:
-                        found.append(f"{path}[name={item['name']}]")
+                if (isinstance(item, dict) and SECRET_WORD.search(str(item.get("name", ""))) and "value" in item
+                        and item["value"] not in mounted):
+                    found.append(f"{path}[name={item['name']}]")
     return found
 
 
@@ -409,9 +409,9 @@ def check_catalog(catalog: Catalog) -> list[str]:
         for path, key, child, _ in walk(content):
             if key == "extraConfiguration":
                 errors.append(f"layer {layer_id}: {path}: application configuration belongs in an appConfig fragment")
-            if key == "image" and path.split(".")[0] in COMPONENT_ROOTS:
-                if not (INIT_CONTAINER_IMAGE.match(path) and child == ORCHESTRATION_IMAGE_TEMPLATE):
-                    errors.append(f"layer {layer_id}: {path}: images are pinned by the catalog `images`")
+            if (key == "image" and path.split(".")[0] in COMPONENT_ROOTS
+                    and not (INIT_CONTAINER_IMAGE.match(path) and child == ORCHESTRATION_IMAGE_TEMPLATE)):
+                errors.append(f"layer {layer_id}: {path}: images are pinned by the catalog `images`")
         for root in COMPONENT_ROOTS:
             if isinstance(content.get(root), dict) and "enabled" in content[root]:
                 errors.append(f"layer {layer_id}: {root}.enabled: component enablement comes from the `components` rules")
