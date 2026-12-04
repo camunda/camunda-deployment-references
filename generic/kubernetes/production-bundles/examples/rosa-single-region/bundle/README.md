@@ -43,7 +43,7 @@ Components:
 Notes:
 
 - Elasticsearch, PostgreSQL (CloudNativePG) and Keycloak run in the cluster, deployed by their operators (generic/kubernetes/operator-based). The OpenShift security context constraints apply: the chart adapts the pod security contexts (`global.compatibility.openshift.adaptSecurityContext: force`, as the reference CI deploys it).
-- Exposure through OpenShift Routes, TLS at the router. Before installing, copy the router certificate into the namespace (generic/openshift/single-region/procedure/copy-router-tls-secret.sh, Secret `camunda-platform-router-tls`) so the router serves HTTP/2 to Zeebe gRPC on ROSA HCP, and create the service CA Secret (create-service-ca-secret.sh). OpenShift creates `camunda-platform-internal-service-certificate` from the gateway Service annotation.
+- Exposure through OpenShift Routes, TLS at the router. Before installing, in the order of the reference CI (generic/openshift/single-region/procedure): source get-ingress-http2-status.sh and run enable-ingress-http2.sh, which turns on HTTP/2 on the IngressController; run copy-router-tls-secret.sh, which copies the router certificate into the namespace as `camunda-platform-router-tls` (on ROSA HCP the router advertises HTTP/2 to Zeebe gRPC only for a Route that carries its own certificate, in addition to the annotation); and run create-service-ca-secret.sh. OpenShift creates `camunda-platform-internal-service-certificate` from the gateway Service annotation.
 
 ## Contents
 
@@ -53,7 +53,7 @@ Notes:
 - `deploy-helm.sh`: checks the placeholders and the chart, substitutes the placeholders and installs
   each release.
 - `reference/`: the Terraform and procedures of `aws/openshift/rosa-hcp-single-region` and what they use,
-  copied from camunda-deployment-references at `1397dfbe4432f1d47007821004c4fd92842f1188`.
+  copied from camunda-deployment-references at `6be1319f1d2aebef2e40230011dd7d857950b722`.
 
 ## 1. Fill in the placeholders
 
@@ -71,6 +71,8 @@ The values reference these Kubernetes Secrets and contain no credential:
 
 | Secret | Keys | Created by |
 |---|---|---|
+| `camunda-platform-internal-service-certificate` | `tls.crt`, `tls.key` | the OpenShift service CA, from the `service.beta.openshift.io/serving-cert-secret-name` annotation of the gateway Service. |
+| `camunda-platform-router-tls` | `tls.crt`, `tls.key` | generic/openshift/single-region/procedure/copy-router-tls-secret.sh. The router's default certificate, copied into the namespace; the Zeebe gRPC Route carries it. |
 | `camunda-platform-service-ca` | `ca.crt` | generic/openshift/single-region/procedure/create-service-ca-secret.sh. |
 | `elasticsearch-es-elastic-user` | `elastic` | the ECK operator, deployed by generic/kubernetes/operator-based/elasticsearch/deploy.sh. |
 | `identity-secret-for-components` | `hub-pusher-app-key`, `hub-pusher-app-secret`, `identity-connectors-client-token`, `identity-first-user-password`, `identity-optimize-client-token`, `identity-orchestration-client-token` | you. The reference procedures do not create it (only a CI test script does). Create it from your secret manager: `identity-first-user-password` is the first user's password, the `*-client-token` keys the secrets of the Keycloak clients Management Identity registers. Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across upgrades. |

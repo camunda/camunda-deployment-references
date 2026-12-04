@@ -5,7 +5,7 @@
   "generator": {
     "name": "generic/kubernetes/production-bundles/tools/bundle.py",
     "catalogVersion": "0.2.0",
-    "catalogSha256": "e3435cc8d6cde17a1441c09a125314fdf1f415230fe9c98ca8f89c14e66392a0"
+    "catalogSha256": "88f9e6149de6ca3d8de95c6566c070fe48e78fab0cc5bef1d53f53a5f0492a25"
   },
   "graph": {
     "version": 2,
@@ -117,7 +117,7 @@
     },
     "notes": [
       "Elasticsearch, PostgreSQL (CloudNativePG) and Keycloak run in the cluster, deployed by their operators (generic/kubernetes/operator-based). The OpenShift security context constraints apply: the chart adapts the pod security contexts (`global.compatibility.openshift.adaptSecurityContext: force`, as the reference CI deploys it).",
-      "Exposure through OpenShift Routes, TLS at the router. Before installing, copy the router certificate into the namespace (generic/openshift/single-region/procedure/copy-router-tls-secret.sh, Secret `camunda-platform-router-tls`) so the router serves HTTP/2 to Zeebe gRPC on ROSA HCP, and create the service CA Secret (create-service-ca-secret.sh). OpenShift creates `camunda-platform-internal-service-certificate` from the gateway Service annotation."
+      "Exposure through OpenShift Routes, TLS at the router. Before installing, in the order of the reference CI (generic/openshift/single-region/procedure): source get-ingress-http2-status.sh and run enable-ingress-http2.sh, which turns on HTTP/2 on the IngressController; run copy-router-tls-secret.sh, which copies the router certificate into the namespace as `camunda-platform-router-tls` (on ROSA HCP the router advertises HTTP/2 to Zeebe gRPC only for a Route that carries its own certificate, in addition to the annotation); and run create-service-ca-secret.sh. OpenShift creates `camunda-platform-internal-service-certificate` from the gateway Service annotation."
     ],
     "securityNotes": [
       "The ROSA API endpoint and the application routes are public: aws/openshift/rosa-hcp-single-region/terraform/cluster/cluster.tf sets `rosa_private_cluster = false`. Set it to `true` to reach both only through the VPC, with the VPN of aws/openshift/rosa-hcp-single-region/terraform/vpn.",
@@ -211,6 +211,23 @@
   ],
   "secrets": [
     {
+      "name": "camunda-platform-internal-service-certificate",
+      "keys": [
+        "tls.crt",
+        "tls.key"
+      ],
+      "createdBy": "the OpenShift service CA, from the `service.beta.openshift.io/serving-cert-secret-name` annotation of the gateway Service"
+    },
+    {
+      "name": "camunda-platform-router-tls",
+      "keys": [
+        "tls.crt",
+        "tls.key"
+      ],
+      "createdBy": "generic/openshift/single-region/procedure/copy-router-tls-secret.sh",
+      "note": "The router's default certificate, copied into the namespace; the Zeebe gRPC Route carries it."
+    },
+    {
       "name": "camunda-platform-service-ca",
       "keys": [
         "ca.crt"
@@ -268,7 +285,7 @@
   ],
   "reference": {
     "repository": "https://github.com/camunda/camunda-deployment-references",
-    "commit": "1397dfbe4432f1d47007821004c4fd92842f1188",
+    "commit": "6be1319f1d2aebef2e40230011dd7d857950b722",
     "path": "aws/openshift/rosa-hcp-single-region",
     "terraform": [
       "aws/openshift/rosa-hcp-single-region/terraform/cluster"
@@ -293,7 +310,7 @@
     }
   ],
   "files": {
-    "README.md": "ee82c24cbb43dce9090cec9ff2b000771ecf1954a302577d1ea829f058a1dd52",
+    "README.md": "541d33f404b82ed25d15df53fd4812b44202fd4518c11b48a7bc542e3910c34c",
     "deploy-helm.sh": "46e0e551efaa0171f47462b11ee7e9579511c89e8de7ca722123037d70c0fee7",
     "helm/camunda.values.yml": "f2b9d3ba6493c5ef3ff41e2c66d4546f8875f9101415d8e9a4479079fe9a75e3",
     "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",

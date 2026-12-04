@@ -5,7 +5,7 @@
   "generator": {
     "name": "generic/kubernetes/production-bundles/tools/bundle.py",
     "catalogVersion": "0.2.0",
-    "catalogSha256": "e3435cc8d6cde17a1441c09a125314fdf1f415230fe9c98ca8f89c14e66392a0"
+    "catalogSha256": "88f9e6149de6ca3d8de95c6566c070fe48e78fab0cc5bef1d53f53a5f0492a25"
   },
   "graph": {
     "version": 2,
@@ -262,6 +262,14 @@
   ],
   "secrets": [
     {
+      "name": "camunda-c8-tls",
+      "keys": [
+        "tls.crt",
+        "tls.key"
+      ],
+      "createdBy": "cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)"
+    },
+    {
       "name": "elasticsearch-es-elastic-user",
       "keys": [
         "elastic"
@@ -308,11 +316,19 @@
         "smtp-password"
       ],
       "createdBy": "gcp/kubernetes/gke-single-region/procedure/create-webmodeler-secret.sh"
+    },
+    {
+      "name": "zeebe-c8-tls-grpc",
+      "keys": [
+        "tls.crt",
+        "tls.key"
+      ],
+      "createdBy": "cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)"
     }
   ],
   "reference": {
     "repository": "https://github.com/camunda/camunda-deployment-references",
-    "commit": "1397dfbe4432f1d47007821004c4fd92842f1188",
+    "commit": "6be1319f1d2aebef2e40230011dd7d857950b722",
     "path": "gcp/kubernetes/gke-single-region",
     "terraform": [
       "gcp/kubernetes/gke-single-region/terraform/cluster"
@@ -323,7 +339,7 @@
   },
   "thirdParty": [],
   "files": {
-    "README.md": "0957396de8d53af6d69cd5f3dbd0b9de4d7f0665ffde9b73126dbf9d5de022c3",
+    "README.md": "86ebe661855e8bf0e609edf2bfc073c876b346b0ffb36ec359f70adcbebc41f9",
     "deploy-helm.sh": "cb4cf0eecb3a649e99835ca5ee09982f02d817ea3d795c35f1876ee5f05efe22",
     "helm/camunda.values.yml": "ae0ddf0c5b42b6036d05b9fc94e11b7db2c7ac356f3209791fe28c5a925b5d78",
     "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",
@@ -353,7 +369,7 @@
     "reference/gcp/kubernetes/gke-single-region/terraform/cluster/network.tf": "10384d18aa5a7f82767b9837a39dd3cd60dca6d51badc09e67021561b62ca5fd",
     "reference/gcp/kubernetes/gke-single-region/terraform/cluster/outputs.tf": "c130971d4fb49dc453726bea57abd6953b4aa8c3f0bcef7e81243e68c34fa6be",
     "reference/gcp/kubernetes/gke-single-region/terraform/cluster/providers.tf": "2ad535b4334f0c831852215552d4a23904b49d6504e5fdf7ec4aec371dbdb4eb",
-    "reference/gcp/kubernetes/gke-single-region/terraform/cluster/services.tf": "5ac7cd3b847ec8ed96e070c183a30736cb86ff312aedfad6e5d11e59e6797442",
+    "reference/gcp/kubernetes/gke-single-region/terraform/cluster/services.tf": "e6a0e4cee2f0763239842296cc8197c0ee2f87b08b48e6626bcd0f45b0881b9a",
     "reference/gcp/kubernetes/gke-single-region/terraform/cluster/variables.tf": "5209be0edcea3e96cb90bcab3efd65c7171f54567d1c753b552f30a52498e8b0",
     "reference/gcp/modules/gke/README.md": "724a1b1617a0d244254428b8211092c583b7ae24456ac656a956b97c477dbd0d",
     "reference/gcp/modules/gke/cluster.tf": "f3880ce98734a6bb69a1d5b643fc5ba8295ba4a71e1911b425ae3d10e6e12bcf",
