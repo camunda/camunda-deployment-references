@@ -1,0 +1,114 @@
+---
+# Dual-region Orchestration Cluster on two ROSA HCP clusters connected by Submariner: 8 brokers
+# across two regions, one release per region, each exporting to the Elasticsearch of both regions
+# through their ClusterSetIP services. Apply with the region overlay (rosa-dual-region-0.yml or
+# -1.yml), storage/eck-elasticsearch and platform/openshift-scc.
+#
+# The clusters and namespaces are the reference defaults: cluster-region-0 and cluster-region-1
+# (terraform/clusters), namespaces camunda-<cluster> (generic/openshift/dual-region/procedure/chart-env.sh).
+#
+# WARNING: get a dual-region configuration and its runbooks reviewed by Camunda before
+# production. The placeholders below come from
+# generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh.
+
+orchestration:
+    clusterSize: '8'
+    exporters:
+        zeebe:
+            enabled: false
+    env:
+        - name: CAMUNDA_CLUSTER_PARTITIONCOUNT
+          value: '8'
+        - name: CAMUNDA_CLUSTER_REPLICATIONFACTOR
+          value: '4'
+        - name: ZEEBE_LOG_LEVEL
+          value: ERROR
+        - name: CAMUNDA_DATA_BACKUP_REPOSITORYNAME
+          value: camunda_backup
+        - name: CAMUNDA_PERSISTENT_SESSIONS_ENABLED
+          value: 'true'
+        - name: CAMUNDA_CLUSTER_INITIALCONTACTPOINTS
+          value: ${CAMUNDA_CLUSTER_INITIALCONTACTPOINTS}
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION0_CLASSNAME
+          value: io.camunda.exporter.CamundaExporter
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION0_ARGS_CONNECT_URL
+          value: ${ELASTICSEARCH_URL_REGION_0}
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION0_ARGS_CONNECT_USERNAME
+          value: elastic
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION0_ARGS_CONNECT_PASSWORD
+          valueFrom:
+              secretKeyRef:
+                  name: elasticsearch-es-password-region-0
+                  key: elastic
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION1_CLASSNAME
+          value: io.camunda.exporter.CamundaExporter
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION1_ARGS_CONNECT_URL
+          value: ${ELASTICSEARCH_URL_REGION_1}
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION1_ARGS_CONNECT_USERNAME
+          value: elastic
+        - name: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION1_ARGS_CONNECT_PASSWORD
+          valueFrom:
+              secretKeyRef:
+                  name: elasticsearch-es-password-region-1
+                  key: elastic
+        - name: CAMUNDA_DATA_SNAPSHOTPERIOD
+          value: 5m
+        # Cross-region SWIM membership tuning.
+        - name: CAMUNDA_CLUSTER_MEMBERSHIP_PROBETIMEOUT
+          value: 1000ms
+        - name: CAMUNDA_CLUSTER_MEMBERSHIP_PROBEINTERVAL
+          value: 2s
+        - name: CAMUNDA_CLUSTER_MEMBERSHIP_FAILURETIMEOUT
+          value: 10000ms
+        - name: CAMUNDA_CLUSTER_RAFT_SNAPSHOTREQUESTTIMEOUT
+          value: 10s
+        - name: CAMUNDA_CLUSTER_COMPRESSIONALGORITHM
+          value: GZIP
+
+    # A broker resolves its contact points once at startup and hangs on an NXDOMAIN: wait until
+    # every broker pod of both regions resolves through Submariner (camunda/camunda#55038). The
+    # image is the Orchestration Cluster image the catalog pins, rendered by the chart.
+    initContainers:
+        - name: wait-clusterset-dns
+          image: '{{ include "camundaPlatform.imageByParams" (dict "base" .Values.global "overlay" .Values.orchestration) }}'
+          command:
+              - /bin/sh
+              - -c
+              - |
+                set -eu
+                command -v getent >/dev/null 2>&1 || { echo "getent unavailable; skipping cross-region DNS gate."; exit 0; }
+                # Bounded total wait (12 minutes), then start anyway (fail-open).
+                deadline=$(( $(date +%s) + 720 ))
+                # clusterSize 8 over two regions.
+                brokers_per_region=4
+                hosts=""
+                for ep in $(echo "${CAMUNDA_CLUSTER_INITIALCONTACTPOINTS}" | tr ',' ' '); do
+                  cp_host=$(echo "$ep" | cut -d: -f1)
+                  svc=$(echo "$cp_host" | cut -d. -f2)
+                  n=0
+                  while [ "$n" -lt "$brokers_per_region" ]; do
+                    hosts="$hosts $svc-$n.$cp_host"
+                    n=$((n + 1))
+                  done
+                done
+                echo "Waiting for cross-region clusterset DNS to resolve all Zeebe broker pods..."
+                for host in $hosts; do
+                  until getent hosts "$host" >/dev/null 2>&1; do
+                    if [ "$(date +%s)" -ge "$deadline" ]; then
+                      echo "  giving up on $host (DNS budget exhausted); starting broker anyway (fail-open)."
+                      break
+                    fi
+                    echo "  waiting for $host ..."
+                    sleep 5
+                  done
+                done
+                echo "Cross-region DNS gate complete; starting broker."
+    pvcSize: 32Gi
+
+    resources:
+        requests:
+            cpu: 200m
+            memory: 2Gi
+        limits:
+            cpu: 1512m
+            memory: 5Gi
