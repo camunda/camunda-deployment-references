@@ -147,15 +147,15 @@ def module_closure(tree, directory, seen=None):
 
 
 def declared_variables(tree, stage):
-    return set(re.findall(r'^variable\s+"([^"]+)"', tf_text(tree, stage_dir(stage)), re.M))
+    return set(re.findall(r'^variable\s+"([^"]+)"', tf_text(tree, stage_dir(stage)), re.MULTILINE))
 
 
 def variable_default(tree, stage, name):
     text = tf_text(tree, stage_dir(stage))
-    block = re.search(r'^variable\s+"%s"\s*\{(.*?)^\}' % re.escape(name), text, re.M | re.S)
+    block = re.search(rf'^variable\s+"{re.escape(name)}"\s*\{{(.*?)^\}}', text, re.MULTILINE | re.DOTALL)
     if not block:
         return None
-    default = re.search(r'^\s*default\s*=\s*"([^"]*)"', block.group(1), re.M)
+    default = re.search(r'^\s*default\s*=\s*"([^"]*)"', block.group(1), re.MULTILINE)
     return default.group(1) if default else None
 
 
@@ -207,8 +207,7 @@ def resolve_value(entry, contract, image_map):
 
         def fill(v):
             if isinstance(v, str):
-                for name in re.findall(r"\{([A-Z0-9_]+)\}", v):
-                    found.append(name)
+                found.extend(re.findall(r"\{([A-Z0-9_]+)\}", v))
                 return {"__tpl__": v}
             if isinstance(v, dict):
                 return {k: fill(x) for k, x in v.items()}
@@ -550,7 +549,7 @@ def check(contract, wiring=False, ref=None):
         for d in module_closure(tree, stage_dir(s)):
             required |= set(re.findall(r'source\s*=\s*"(hashicorp/[a-z0-9-]+)"', tf_text(tree, d)))
         problems += [f"{s}: lock misses {p}" for p in sorted(required - locked)]
-        for block in re.findall(r'provider "[^"]+" \{.*?\n\}', text, re.S):
+        for block in re.findall(r'provider "[^"]+" \{.*?\n\}', text, re.DOTALL):
             if block.count("h1:") < 5:
                 problems.append(f"{s}: {block.splitlines()[0]} has fewer than 5 platform hashes")
     for source, versions in provider_versions(tree, all_stages).items():
@@ -565,7 +564,7 @@ def check(contract, wiring=False, ref=None):
             continue
         supported += 1
         try:
-            items, placeholders = contributions(contract, choices, images(contract, tree))
+            items, _ = contributions(contract, choices, images(contract, tree))
         except Exception as e:  # noqa: BLE001 - reported as a problem of this choice set
             problems.append(f"{choices}: {e}")
             continue
@@ -621,7 +620,7 @@ def run_wiring(contract, choices, step, config_dir, scratch, compose=GUIDED / "p
     for f in fixtures.glob("*.outputs.json"):
         shutil.copy(f, work / "stages" / f.name)
     env = wiring_env(contract, choices, step, fixtures, work)
-    r = subprocess.run(["bash", str(compose), "wiring", str(config_dir)], env=env, capture_output=True, text=True)
+    r = subprocess.run(["bash", str(compose), "wiring", str(config_dir)], check=False, env=env, capture_output=True, text=True)
     if r.returncode != 0:
         raise RuntimeError(f"compose.sh wiring failed: {r.stderr.strip()}")
     return {p.name.split(".")[0]: json.loads(p.read_text()) for p in (work / "stages").glob("*.wiring.tfvars.json")}
@@ -751,7 +750,7 @@ def typecheck(bundle, contract, log=print):
                 args += ["-var-file", str(filled / f"{stage}.tfvars")]
             for cmd in (["init", "-backend=false", "-input=false", "-lockfile=readonly"],
                         ["test", "-no-color", "-test-directory=typecheck", *args]):
-                r = subprocess.run(["terraform", f"-chdir={d}", *cmd], capture_output=True, text=True)
+                r = subprocess.run(["terraform", f"-chdir={d}", *cmd], check=False, capture_output=True, text=True)
                 if r.returncode != 0:
                     problems.append(f"{step['config']}/{stage}: terraform {cmd[0]} failed\n{r.stdout[-3000:]}{r.stderr[-3000:]}")
                     break
