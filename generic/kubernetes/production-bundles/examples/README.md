@@ -24,6 +24,15 @@ P=generic/kubernetes/production-bundles
 "$P/tools/regenerate-examples.sh" "$(jq -r .reference.commit "$P/examples/eks-single-region/bundle/camunda-bundle.lock.json")" debug/examples
 ```
 
-The same reference commit and catalog give the same bytes. Move the reference commit to a newer commit of
-`main` when the reference Terraform or procedures change; the files under `reference/` are read from git
-at that commit, never from the working tree.
+The same reference commit and catalog give the same bytes. The files under `reference/` are read from git
+at that commit, never from the working tree, and the lock names it: it must be a commit users can fetch.
+The script refuses a commit that is on no remote branch (`CAMUNDA_BUNDLE_ALLOW_LOCAL_REFERENCE=true`
+overrides it for a local try), and the test skips, rather than fails, when the commit is not in the clone.
+
+Publishing a change that touches the references or the examples takes two steps, because pushing re-signs
+local commits and so changes their ids:
+
+1. Push the branch, then regenerate the examples against the pushed commit that holds the reference
+   changes (the last commit before the examples), commit the result and push again.
+2. After the pull request is merged, move the pin to the merge commit on `main` in a follow-up: a merged
+   branch can be deleted, `main` stays. Do the same when the reference Terraform or procedures change.
