@@ -19,6 +19,7 @@ GUIDED = HERE.parent
 COMPOSE = GUIDED / "procedure" / "compose.sh"
 FIXTURES = HERE / "fixtures" / "outputs"
 EXAMPLES = GUIDED / "examples"
+TOOL_VERSIONS = GUIDED.parents[2] / ".tool-versions"
 
 CLUSTER_STAGES = ["network", "compute", "object-storage", "storage", "exposure", "identity", "camunda"]
 MANAGEMENT_STAGES = ["network", "compute", "storage", "exposure", "oidc-provider", "management-identity", "hub"]
@@ -46,6 +47,9 @@ class ComposeCase(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="compose-test-", dir=os.environ.get("TEST_TMPDIR")))
         self.addCleanup(shutil.rmtree, self.tmp)
         self.work = self.tmp / "work"
+        # compose.sh runs in self.tmp: asdf shims resolve the pinned jq from .tool-versions in the working directory.
+        if TOOL_VERSIONS.is_file():
+            shutil.copy(TOOL_VERSIONS, self.tmp / ".tool-versions")
 
     def seed_outputs(self, stages, work=None):
         out = (work or self.work) / "stages"
