@@ -34,6 +34,7 @@ from pathlib import Path
 GUIDED = Path(__file__).resolve().parent.parent
 REPO = GUIDED.parents[2]
 CONTRACT = GUIDED / "bundle" / "contract.json"
+CONTRACT_REL = CONTRACT.relative_to(REPO).as_posix()
 FIXTURES = GUIDED / "test" / "fixtures" / "outputs"
 GUIDED_REL = GUIDED.relative_to(REPO).as_posix()
 STAGES_REL = f"{GUIDED_REL}/terraform"
@@ -401,12 +402,16 @@ objects.
 """
 
 
-def render(contract, choices, ref=None):
-    """Returns {relative path: (mode, bytes)} of the bundle, or raises Refused."""
+def render(contract, choices, ref=None, tree=None):
+    """Returns {relative path: (mode, bytes)} of the bundle, or raises Refused.
+
+    `tree` replaces the git or working tree as the source of the reference files: the reference
+    snapshot (scripts/reference-snapshot) passes its tree, with the third-party modules vendored,
+    and the lock then records them and the patches that point the module calls at them."""
     reasons = refusals(contract, choices)
     if reasons:
         raise Refused(reasons)
-    tree = Tree(ref)
+    tree = tree or Tree(ref)
     image_map = images(contract, tree)
     configs = configs_of(contract, choices)
     layout = layout_of(contract, choices)
@@ -425,7 +430,7 @@ def render(contract, choices, ref=None):
             files[f"reference/{p}"] = (tree.mode(p), tree.read(p))
     compose = f"{GUIDED_REL}/procedure/compose.sh"
     files[f"reference/{compose}"] = (0o755, tree.read(compose))
-    files["reference/LICENSE"] = (0o644, tree.read("LICENSE") if ref else (REPO / "LICENSE").read_bytes())
+    files["reference/LICENSE"] = (0o644, tree.read("LICENSE"))
 
     items, placeholders = contributions(contract, choices, image_map)
     for config, by_stage in items.items():
@@ -436,7 +441,7 @@ def render(contract, choices, ref=None):
 
     lock = {
         "schema": LOCK_SCHEMA,
-        "contract": {"schema": contract["schema"], "sha256": hashlib.sha256(CONTRACT.read_bytes()).hexdigest()},
+        "contract": {"schema": contract["schema"], "sha256": hashlib.sha256(tree.read(CONTRACT_REL)).hexdigest()},
         "name": name,
         "layout": layout,
         "support": contract["support"],
@@ -460,6 +465,8 @@ def render(contract, choices, ref=None):
         ],
         "files": [],
     }
+    if hasattr(tree, "provenance"):
+        lock["third_party"], lock["patches"] = tree.provenance(sorted(p[len("reference/"):] for p in files if p.startswith("reference/")))
     files["README.md"] = (0o644, readme(contract, name, choices, lock).encode())
     # A list of {path, sha256} rather than a map: a digest on the same line as a path such as
     # secrets.tf reads as a leaked key to secret scanners.
