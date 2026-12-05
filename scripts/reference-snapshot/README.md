@@ -99,8 +99,8 @@ Read from git at the commit (`git ls-tree`, `git cat-file`), never from the work
   (`bundle.py`, `test_bundle.py`, `tools/`, the Kubernetes `examples/`);
 - **vendored modules** under `vendor/terraform/<namespace>/<name>/<provider>/<version>/`: the
   upstream repository at its tag, checked against the pinned commit and against the sha256 of the
-  vendored file set. Upstream `examples/`, `tests/`, `docs/`, `wrappers/`, dotfiles and Markdown
-  stay out; `LICENSE` (Apache-2.0 for all of them) stays in. Today: `terraform-aws-modules/vpc/aws`
+  vendored file set. Upstream `examples/`, `tests/`, `docs/`, `wrappers/` (at any depth), dotfiles and
+  Markdown stay out; `LICENSE` (Apache-2.0 for all of them) stays in. Today: `terraform-aws-modules/vpc/aws`
   6.7.3 (ECS network) and 6.9.0, `eks/aws` 21.30.2, `kms/aws` 4.0.0 (called by EKS), `iam/aws`
   6.12.0 (Kubernetes EKS roots), and `terraform-redhat/rosa-hcp/rhcs` 1.7.7 (ROSA roots);
 - **patches**: every registry module call is rewritten to the relative path of its vendored copy,
