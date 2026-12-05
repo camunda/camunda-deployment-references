@@ -86,6 +86,15 @@
         "commit": "b14e67d712ffe778cee3e6861b39e6a9c0502fe7",
         "license": "Apache-2.0",
         "sha256": "a70097fb89971becd4709e27d1a71e48bb2209baf757907fd869f8ea797152fb"
+      },
+      {
+        "source": "terraform-redhat/rosa-hcp/rhcs",
+        "version": "1.7.7",
+        "repository": "https://github.com/terraform-redhat/terraform-rhcs-rosa-hcp",
+        "tag": "v1.7.7",
+        "commit": "ad21b9f8600c82775ef731eda2f1631473c71551",
+        "license": "Apache-2.0",
+        "sha256": "6c6568cd29d1b3837253c17b9120d2dd2a0ccd544e874011fc4792a497490145"
       }
     ]
   }
