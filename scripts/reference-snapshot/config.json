@@ -27,7 +27,15 @@
     "aws/kubernetes/eks-single-region/terraform/cluster",
     "aws/kubernetes/eks-single-region-rdbms/terraform/cluster",
     "aws/kubernetes/eks-dual-region/terraform/clusters",
-    "azure/kubernetes/aks-single-region"
+    "aws/kubernetes/eks-multi-region-rdbms/terraform/clusters",
+    "aws/openshift/rosa-hcp-single-region/terraform/cluster",
+    "aws/openshift/rosa-hcp-dual-region/terraform/clusters",
+    "aws/openshift/rosa-hcp-dual-region/terraform/peering",
+    "aws/openshift/rosa-hcp-dual-region/terraform/backup_bucket",
+    "azure/kubernetes/aks-single-region",
+    "azure/kubernetes/aks-single-region-rdbms",
+    "gcp/kubernetes/gke-single-region/terraform/cluster",
+    "gcp/kubernetes/gke-single-region-rdbms/terraform/cluster"
   ],
   "lockOverlays": "scripts/reference-snapshot/locks",
   "vendor": {
