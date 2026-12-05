@@ -120,7 +120,7 @@ for target in matrix["targets"]:
     in_manifest = sum(1 for e in manifest["families"]["kubernetes-production-bundles"]["targets"][target["id"]]["entries"].values() if "refused" in e)
     if refused != in_manifest:
         problems.append(f"kube {target['id']}: {in_manifest} refused in the manifest, the matrix refuses {refused}")
-for choices in ({"platform": "gke", "regions": "1", "storage": "search"}, {"platform": "ecs", "regions": "1", "storage": "rdbms"}):
+for choices in ({"platform": "ec2", "regions": "1", "storage": "search"}, {"platform": "ecs", "regions": "1", "storage": "rdbms"}):
     if "refused" not in snapshot.lookup(manifest, "kubernetes-production-bundles", choices):
         problems.append(f"kube {choices} is not refused")
 for p in problems:
