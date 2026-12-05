@@ -49,7 +49,7 @@ Notes:
 - `deploy-helm.sh`: checks the placeholders and the chart, substitutes the placeholders and installs
   each release.
 - `reference/`: the Terraform and procedures of `azure/kubernetes/aks-single-region-rdbms` and what they use,
-  copied from camunda-deployment-references at `6be1319f1d2aebef2e40230011dd7d857950b722`.
+  copied from camunda-deployment-references at `1fd6513db0d92fcc485127d395f1a4f3a8a3a55d`.
 
 ## 1. Fill in the placeholders
 
