@@ -1,0 +1,32 @@
+{
+  "private_route_table_ids": {
+    "sensitive": false,
+    "value": [
+      "rtb-0fixture000000001"
+    ]
+  },
+  "private_subnet_ids": {
+    "sensitive": false,
+    "value": [
+      "subnet-0fixture0000000a1",
+      "subnet-0fixture0000000b2",
+      "subnet-0fixture0000000c3"
+    ]
+  },
+  "public_subnet_ids": {
+    "sensitive": false,
+    "value": [
+      "subnet-0fixture0000000d4",
+      "subnet-0fixture0000000e5",
+      "subnet-0fixture0000000f6"
+    ]
+  },
+  "vpc_cidr": {
+    "sensitive": false,
+    "value": "10.190.0.0/16"
+  },
+  "vpc_id": {
+    "sensitive": false,
+    "value": "vpc-0fixture000000001"
+  }
+}

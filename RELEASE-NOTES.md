@@ -4,6 +4,17 @@
 
 Changes will appear here during the development cycle.
 
+### AWS ECS Fargate
+
+- Added a guided, composable reference architecture for Amazon ECS under `aws/containers/ecs-guided`: separate Terraform roots for the network, compute, secondary storage, object storage, exposure, identity, and Camunda stages, each taking the outputs of the stages before it as variables. The network stage accepts an existing VPC.
+- Added the management plane as stages: Management Identity and one Camunda Hub that connects to several Orchestration Clusters, plus the OIDC provider that they and the clusters sign in against.
+- Added a runbook and Terraform roots (`interconnect`, `global-database`) to grow a single-region deployment into two regions by adding a zone to the running cluster.
+- Added the `network` and `s3-bucket` modules. The `orchestration-cluster` module takes optional `zone`, `zones`, `lease_bucket_name`, and `lease_access_policy_arn` inputs, and the `aurora` module an optional `global_cluster_identifier`. The existing references keep their behavior.
+- The guided ECS stages can run without a backup bucket (`create_backup_bucket = false`) and on Aurora Serverless v2 (`db_instance_class = "db.serverless"` with `db_serverless_capacity`). The `aurora` and `aurora-global-member` modules take an optional `serverlessv2_scaling_configuration`; without it the existing references keep their behavior.
+- `compose.sh` connects a guided ECS cluster to the management plane: it wires the cluster's OIDC clients and registers the cluster with Camunda Hub (`CLUSTER_ID`, `OIDC_PROVIDER_OUTPUTS_FILE`, `CLUSTER_REGISTRATIONS_DIR`). Only clusters in the management plane's VPC are covered.
+- The guided ECS stages expose their images, default to the 8.11.0-alpha2 pre-release images, and commit their provider locks. `limit_access_to_cidrs` of the exposure stage is required.
+- Added `bundle/contract.json`, the supported and refused choices of a Terraform bundle of the guided ECS reference, with `bundle.py` and an offline validation (`just ecs-guided-validate`) that CI runs in the Terraform test workflow.
+
 ### AWS ECS Fargate and AWS EKS
 
 - ECS and EKS `aurora_settled_global()` waits until a global cluster member reports `IsWriter` before the failover reads the topology. Before, it could read a topology with no writer right after a global cluster membership change. Tune it with `AURORA_WRITER_TRIES` (default 12) and `AURORA_WRITER_POLL_SECONDS` (default 15) ([#3971](https://github.com/camunda/camunda-deployment-references/pull/3971)).
