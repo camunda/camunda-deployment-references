@@ -206,7 +206,9 @@ def fetch_vendored(config, cache, verify_digest=True):
         files = {}
         for path, (mode, blob) in git_files(head, cwd=clone).items():
             parts = path.split("/")
-            if parts[0] in vendor["exclude"] or any(p.startswith(".") for p in parts):
+            # Upstream tests and examples stay out at any depth: nested module tests carry fixture
+            # credentials that secret scanners flag in every bundle.
+            if set(parts[:-1]) & set(vendor["exclude"]) or any(p.startswith(".") for p in parts):
                 continue
             if path.endswith(".md"):
                 # Upstream documentation stays upstream; the LICENSE stays with the code.
