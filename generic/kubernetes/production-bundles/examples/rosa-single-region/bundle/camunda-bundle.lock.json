@@ -285,7 +285,7 @@
   ],
   "reference": {
     "repository": "https://github.com/camunda/camunda-deployment-references",
-    "commit": "6be1319f1d2aebef2e40230011dd7d857950b722",
+    "commit": "1fd6513db0d92fcc485127d395f1a4f3a8a3a55d",
     "path": "aws/openshift/rosa-hcp-single-region",
     "terraform": [
       "aws/openshift/rosa-hcp-single-region/terraform/cluster"
@@ -310,7 +310,7 @@
     }
   ],
   "files": {
-    "README.md": "541d33f404b82ed25d15df53fd4812b44202fd4518c11b48a7bc542e3910c34c",
+    "README.md": "68a902d26257193517393921b44ba5414bbd789b99ca06f88e0cd31f9ebab565",
     "deploy-helm.sh": "46e0e551efaa0171f47462b11ee7e9579511c89e8de7ca722123037d70c0fee7",
     "helm/camunda.values.yml": "f2b9d3ba6493c5ef3ff41e2c66d4546f8875f9101415d8e9a4479079fe9a75e3",
     "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",
