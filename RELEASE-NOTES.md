@@ -16,6 +16,7 @@ Changes will appear here during the development cycle.
 
 ### Generic Kubernetes and local Kind
 
+- Added `generic/kubernetes/production-bundles` (`v1alpha1`): a catalog that maps Find Your Architecture answers to final merged Helm values for the EKS single-region, EKS single-region RDBMS, EKS dual-region and AKS single-region references, and a generator that bundles them with the reference Terraform, procedures, pinned chart and image digests, checksums and instructions. Application settings go into component `extraConfiguration`, and the generator refuses list merges that Helm would silently drop. The values are rendered by `helm template`, not deployed by CI yet. Example: `examples/eks-single-region`.
 - Added `keycloak-grant-identity-admin-api.sh` to the operator-based Keycloak, run after the Camunda Helm install by the Kind deploy procedures and the AKS, EKS, ROSA and operator-based test workflows. It assigns the `kc-admin-api` client scope to Identity's `camunda-identity` client. Keycloak 26.8.2 requires it on the Admin REST API (CVE-2026-19688), and without it Management Identity stops at startup with HTTP 401 ([camunda/camunda#69230](https://github.com/camunda/camunda/issues/69230)).
 
 ### CI

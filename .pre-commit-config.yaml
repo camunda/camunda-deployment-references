@@ -121,6 +121,18 @@ repos:
             files: ^\.github/actions/internal-helm-deprecation-check/.*\.py$
             pass_filenames: false
 
+          - id: production-bundles-check
+            name: Production bundles catalog check and unit tests
+            # yamllint disable-line rule:line-length
+            entry: bash -c 'cd generic/kubernetes/production-bundles && python3 tools/bundle.py check && python3 -m unittest discover -s tools -p "test_*.py"'
+            # A virtualenv with PyYAML: the CI lint job installs no pip package for `system` hooks.
+            language: python
+            additional_dependencies: [pyyaml==6.0.4]
+            # The catalog reads the reference files its layers derive from and the chart pin.
+            # yamllint disable-line rule:line-length
+            files: ^(generic/kubernetes/production-bundles/|generic/kubernetes/single-region/procedure/build-camunda-chart\.sh$|(aws|azure|generic)/.*/helm-values/)
+            pass_filenames: false
+
           - id: port-forward-selftest
             name: Port-forward script self-test
             # yamllint disable-line rule:line-length
@@ -361,5 +373,7 @@ repos:
             # around '${VAR}' placeholders, which turns the Camunda chart's
             # string-typed clusterSize/partitionCount/replicationFactor into
             # integers and fails the chart JSON schema validation.
+            # generic/kubernetes/production-bundles: yamlfmt unquotes 'yes'/'no' (booleans to the
+            # generator) and drops the header comment of generated values, which must stay byte-exact.
             # yamllint disable-line rule:line-length
-            exclude: (generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.*\.yml|local/kubernetes/kind-single-region/configs/elasticsearch-cluster.yml|aws/kubernetes/eks-multi-region-rdbms/helm-values/camunda-values.yml|aws/kubernetes/eks-multi-region-rdbms/procedure/manifests/load-generator\.job\.yml)
+            exclude: (generic/kubernetes/production-bundles/|generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.*\.yml|local/kubernetes/kind-single-region/configs/elasticsearch-cluster.yml|aws/kubernetes/eks-multi-region-rdbms/helm-values/camunda-values.yml|aws/kubernetes/eks-multi-region-rdbms/procedure/manifests/load-generator\.job\.yml)

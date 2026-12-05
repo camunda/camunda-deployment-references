@@ -1,0 +1,12 @@
+---
+# orchestration-oidc-audiences.yml with the Camunda Hub API audience the chart adds when Hub
+# is deployed. Spring replaces a list as a whole: keep the two files in step.
+camunda:
+    security:
+        authentication:
+            oidc:
+                audiences:
+                    - ${CONNECTORS_CLIENT_ID}
+                    - ${ORCHESTRATION_CLIENT_ID}
+                    - ${RESOURCE_SERVER_IDENTIFIER}
+                    - ${WEBMODELER_API_CLIENT_ID}
