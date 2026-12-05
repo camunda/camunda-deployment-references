@@ -52,7 +52,7 @@ Notes:
 - `deploy-helm.sh`: checks the placeholders and the chart, substitutes the placeholders and installs
   each release.
 - `reference/`: the Terraform and procedures of `gcp/kubernetes/gke-single-region` and what they use,
-  copied from camunda-deployment-references at `1fd6513db0d92fcc485127d395f1a4f3a8a3a55d`.
+  copied from camunda-deployment-references at `620ca3073bd7b9b48502fac2c0fb9b10710562f7`.
 
 ## 1. Fill in the placeholders
 
