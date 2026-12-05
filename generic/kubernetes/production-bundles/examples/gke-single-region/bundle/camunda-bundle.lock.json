@@ -328,7 +328,7 @@
   ],
   "reference": {
     "repository": "https://github.com/camunda/camunda-deployment-references",
-    "commit": "1fd6513db0d92fcc485127d395f1a4f3a8a3a55d",
+    "commit": "620ca3073bd7b9b48502fac2c0fb9b10710562f7",
     "path": "gcp/kubernetes/gke-single-region",
     "terraform": [
       "gcp/kubernetes/gke-single-region/terraform/cluster"
@@ -339,7 +339,7 @@
   },
   "thirdParty": [],
   "files": {
-    "README.md": "548411e17e13ec41142110e5d22335593f3d3ffd53f43705e770f8dd3ad71581",
+    "README.md": "904fa1af8a770ac054f32b62cca499179344ab3ea4550c6b3e8df575ebacff19",
     "deploy-helm.sh": "cb4cf0eecb3a649e99835ca5ee09982f02d817ea3d795c35f1876ee5f05efe22",
     "helm/camunda.values.yml": "ae0ddf0c5b42b6036d05b9fc94e11b7db2c7ac356f3209791fe28c5a925b5d78",
     "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",
