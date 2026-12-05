@@ -100,6 +100,18 @@ jobs:
                   VALIDATE_DIR: ${{ runner.temp }}/ecs-guided-validate
               run: ./aws/containers/ecs-guided/test/validate.sh
 
+            # The reference snapshot of this commit, built twice and byte-compared, every bundle
+            # assembled as the docs do, then init and validate of every root with the network cut.
+            # Builds only: nothing is published.
+            - name: Validate the reference snapshot
+              env:
+                  VALIDATE_DIR: ${{ runner.temp }}/reference-snapshot-validate
+                  VENDOR_CACHE: ${{ runner.temp }}/reference-snapshot-vendor
+              run: |
+                  python3 -m venv "$RUNNER_TEMP/reference-snapshot-venv"
+                  "$RUNNER_TEMP/reference-snapshot-venv/bin/pip" install --quiet pyyaml==6.0.4
+                  PATH="$RUNNER_TEMP/reference-snapshot-venv/bin:$PATH" ./scripts/reference-snapshot/validate.sh
+
             - name: Submit build status
               if: always()
               continue-on-error: true

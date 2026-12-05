@@ -19,6 +19,10 @@ Changes will appear here during the development cycle.
 
 - ECS and EKS `aurora_settled_global()` waits until a global cluster member reports `IsWriter` before the failover reads the topology. Before, it could read a topology with no writer right after a global cluster membership change. Tune it with `AURORA_WRITER_TRIES` (default 12) and `AURORA_WRITER_POLL_SECONDS` (default 15) ([#3971](https://github.com/camunda/camunda-deployment-references/pull/3971)).
 
+### Reference snapshot
+
+- Added `scripts/reference-snapshot`: one deterministic snapshot per reference commit, the pinned input of the Find Your Architecture bundle generator in the docs. Its `manifest.json` lists every choice set of the guided ECS bundles and the Kubernetes production bundles, either resolved by their own generators into files by sha256 with the zip's sha256, or refused with the reasons. The reference tree vendors the third-party Terraform modules (VPC, EKS, KMS, IAM) at pinned upstream commits and adds provider locks to the Kubernetes roots, so a bundle needs no GitHub or registry module download. `SHA256SUMS` covers the artifacts, for checksum checks and a build attestation. `bundle.mjs` is the reference implementation for the docs. CI builds the snapshot twice, compares the bytes and validates every root offline; nothing is published yet. A Renovate bump of a vendored module (VPC, EKS, IAM, KMS) fails that CI step until the new version is pinned in `scripts/reference-snapshot/config.json` (`snapshot.py pin-vendor`).
+
 ### AWS ROSA HCP
 
 - The `rhcs` provider constraint skips version 1.7.11, which was published without its provider binary. `terraform init` failed with `provider binary not found` ([#3818](https://github.com/camunda/camunda-deployment-references/pull/3818)).
@@ -27,6 +31,7 @@ Changes will appear here during the development cycle.
 
 ### Generic Kubernetes and local Kind
 
+- Added `generic/kubernetes/production-bundles` (`v1alpha1`): a catalog that maps Find Your Architecture answers to final merged Helm values for the EKS single-region, EKS single-region RDBMS, EKS dual-region and AKS single-region references, and a generator that bundles them with the reference Terraform, procedures, pinned chart and image digests, checksums and instructions. Application settings go into component `extraConfiguration`, and the generator refuses list merges that Helm would silently drop. The values are rendered by `helm template`, not deployed by CI yet. Example: `examples/eks-single-region`.
 - Added `keycloak-grant-identity-admin-api.sh` to the operator-based Keycloak, run after the Camunda Helm install by the Kind deploy procedures and the AKS, EKS, ROSA and operator-based test workflows. It assigns the `kc-admin-api` client scope to Identity's `camunda-identity` client. Keycloak 26.8.2 requires it on the Admin REST API (CVE-2026-19688), and without it Management Identity stops at startup with HTTP 401 ([camunda/camunda#69230](https://github.com/camunda/camunda/issues/69230)).
 
 ### CI

@@ -220,9 +220,12 @@ provider locks, `config/<plan>/<stage>.tfvars` generated from the choices, a `de
 `compose.sh` in the right order and refuses to start while a `REPLACE_ME_` placeholder is left,
 a README, and `camunda-bundle.lock.json` with the choices, images, provider versions, warnings,
 placeholders and the sha256 of every file. The zip is store-only, sorted, with fixed dates: the
-same contract, reference tree and choices give the same bytes. The VPC module of the network stage
-still comes from the Terraform registry at `init`; vendoring it is the job of the snapshot that
-publishes the contract on a tag.
+same contract, reference tree and choices give the same bytes. Rendered from git, the VPC module
+of the network stage still comes from the Terraform registry at `init`. The documentation does not
+render bundles itself: it serves them from the
+[reference snapshot](../../../scripts/reference-snapshot/README.md), which renders every supported
+choice set with `bundle.py` at a pinned commit. In the snapshot the VPC module is vendored, and the
+lock records it and the patch that points the network module at it.
 
 ## Validation
 

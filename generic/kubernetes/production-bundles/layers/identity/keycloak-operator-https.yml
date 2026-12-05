@@ -1,0 +1,8 @@
+---
+# Keycloak issuer behind the ingress (exposure/contour-https).
+
+global:
+    identity:
+        auth:
+            issuer: https://${CAMUNDA_DOMAIN}/auth/realms/camunda-platform
+            publicIssuerUrl: https://${CAMUNDA_DOMAIN}/auth/realms/camunda-platform

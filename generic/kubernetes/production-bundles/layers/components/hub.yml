@@ -1,0 +1,20 @@
+---
+# Camunda Hub settings that hold whatever the exposure and the identity provider.
+# The sender address comes from the hub/mail-sender application fragment.
+
+camundaHub:
+    restapi:
+        # Without them the chart generates new pusher keys on every upgrade and the
+        # WebSocket authentication of open sessions fails.
+        pusher:
+            secret:
+                existingSecret: identity-secret-for-components
+                existingSecretKey: hub-pusher-app-secret
+            client:
+                secret:
+                    existingSecret: identity-secret-for-components
+                    existingSecretKey: hub-pusher-app-key
+        mail:
+            secret:
+                existingSecret: webmodeler-secret
+                existingSecretKey: smtp-password

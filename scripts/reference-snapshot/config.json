@@ -1,0 +1,84 @@
+{
+  "schema": "camunda-reference-snapshot-config/v1",
+  "description": "What the reference snapshot holds: the bundle families, the Terraform roots it validates, the third-party modules it vendors and the provider locks it adds. snapshot.py reads this file from the reference commit it snapshots.",
+  "repository": "https://github.com/camunda/camunda-deployment-references",
+  "families": {
+    "aws-ecs-guided": {
+      "kind": "terraform",
+      "title": "Amazon ECS on Fargate, guided stages (Terraform)",
+      "generator": "aws/containers/ecs-guided/bundle/bundle.py",
+      "rules": "aws/containers/ecs-guided/bundle/contract.json",
+      "target": { "id": "ecs-single-region", "title": "Amazon ECS on Fargate, one region", "graphReferences": ["aws-ecs-single-region"] },
+      "include": ["aws/containers/ecs-guided"],
+      "exclude": ["aws/containers/ecs-guided/bundle/bundle.py", "aws/containers/ecs-guided/bundle/test_bundle.py"]
+    },
+    "kubernetes-production-bundles": {
+      "kind": "helm",
+      "title": "Kubernetes production bundles (Helm values, reference Terraform and procedures)",
+      "generator": "generic/kubernetes/production-bundles/tools/bundle.py",
+      "rules": "generic/kubernetes/production-bundles/catalog.yml",
+      "selector": ["platform", "regions", "storage"],
+      "include": ["generic/kubernetes/production-bundles"],
+      "exclude": ["generic/kubernetes/production-bundles/tools", "generic/kubernetes/production-bundles/examples"]
+    }
+  },
+  "terraformRoots": [
+    "aws/containers/ecs-guided/terraform/*",
+    "aws/kubernetes/eks-single-region/terraform/cluster",
+    "aws/kubernetes/eks-single-region-rdbms/terraform/cluster",
+    "aws/kubernetes/eks-dual-region/terraform/clusters",
+    "azure/kubernetes/aks-single-region"
+  ],
+  "lockOverlays": "scripts/reference-snapshot/locks",
+  "vendor": {
+    "path": "vendor/terraform",
+    "exclude": ["examples", "test", "tests", "docs", "wrappers"],
+    "modules": [
+      {
+        "source": "terraform-aws-modules/vpc/aws",
+        "version": "6.7.3",
+        "repository": "https://github.com/terraform-aws-modules/terraform-aws-vpc",
+        "tag": "v6.7.3",
+        "commit": "b3abd6df2ecf052451a361ed55b8f06f8742a795",
+        "license": "Apache-2.0",
+        "sha256": "2e4c8fc9d0c1db19ce19485712cdf0eea652f03a9dc0064b6fa6570c3ea7353e"
+      },
+      {
+        "source": "terraform-aws-modules/vpc/aws",
+        "version": "6.9.0",
+        "repository": "https://github.com/terraform-aws-modules/terraform-aws-vpc",
+        "tag": "v6.9.0",
+        "commit": "de96717ffa9ef9315ea14687055c0d53f85db5c6",
+        "license": "Apache-2.0",
+        "sha256": "198c3431ba1d840b6984cf29999fa411f2a4fe9e58e27656cf787c8369c4c35c"
+      },
+      {
+        "source": "terraform-aws-modules/eks/aws",
+        "version": "21.30.2",
+        "repository": "https://github.com/terraform-aws-modules/terraform-aws-eks",
+        "tag": "v21.30.2",
+        "commit": "25c846a384bc66d16cc801d2f851431deb38de5d",
+        "license": "Apache-2.0",
+        "sha256": "baccbb30e496fab6ad97809a81688948760cfa599f6161ba2420c0e6f79fa911"
+      },
+      {
+        "source": "terraform-aws-modules/kms/aws",
+        "version": "4.0.0",
+        "repository": "https://github.com/terraform-aws-modules/terraform-aws-kms",
+        "tag": "v4.0.0",
+        "commit": "28846a0d9ba83629f006847f25f0e69bd05116b1",
+        "license": "Apache-2.0",
+        "sha256": "5f24d880490edb32698b8cacd408121f3bcef2920e0129530671f39311e873f8"
+      },
+      {
+        "source": "terraform-aws-modules/iam/aws",
+        "version": "6.12.0",
+        "repository": "https://github.com/terraform-aws-modules/terraform-aws-iam",
+        "tag": "v6.12.0",
+        "commit": "b14e67d712ffe778cee3e6861b39e6a9c0502fe7",
+        "license": "Apache-2.0",
+        "sha256": "a70097fb89971becd4709e27d1a71e48bb2209baf757907fd869f8ea797152fb"
+      }
+    ]
+  }
+}
