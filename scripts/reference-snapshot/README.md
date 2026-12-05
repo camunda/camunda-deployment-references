@@ -101,8 +101,8 @@ Read from git at the commit (`git ls-tree`, `git cat-file`), never from the work
   upstream repository at its tag, checked against the pinned commit and against the sha256 of the
   vendored file set. Upstream `examples/`, `tests/`, `docs/`, `wrappers/`, dotfiles and Markdown
   stay out; `LICENSE` (Apache-2.0 for all of them) stays in. Today: `terraform-aws-modules/vpc/aws`
-  6.7.3 (ECS network) and 6.9.0, `eks/aws` 21.30.2, `kms/aws` 4.0.0 (called by EKS), and `iam/aws`
-  6.12.0 (Kubernetes EKS roots);
+  6.7.3 (ECS network) and 6.9.0, `eks/aws` 21.30.2, `kms/aws` 4.0.0 (called by EKS), `iam/aws`
+  6.12.0 (Kubernetes EKS roots), and `terraform-redhat/rosa-hcp/rhcs` 1.7.7 (ROSA roots);
 - **patches**: every registry module call is rewritten to the relative path of its vendored copy,
   and its `version` line is removed. Terraform refuses a version on a local source. The `=` signs
   of the remaining group are re-padded as `terraform fmt` would. A registry call without a pin,
@@ -139,8 +139,9 @@ in axis order. In Python that is `json.dumps(..., separators=(",", ":"))`. A mis
 string `"1"`, and `internal_load_balancer` the boolean `true`. A value is never coerced to another
 type.
 
-Current size: 1.17 MB raw, 104 KB gzip; 302 bundles (ECS 120 of 864 combinations; Kubernetes
-72 + 36 + 2 + 72 of 4 × 576), 6 reference sets, 40 refusal texts, about 1,170 blobs (16 MB).
+Current size (catalog 0.2.0): 2.30 MB raw, 214 KB gzip; 558 bundles (ECS 120 of 864 combinations;
+Kubernetes 438 over 11 targets of 576 combinations each: EKS 72 + 36 + 2 + 2, ROSA 72 + 36 + 2,
+AKS 72 + 36, GKE 72 + 36), 13 reference sets, 58 refusal texts, about 2,090 blobs (29 MB).
 
 ### snapshot.json
 
@@ -189,11 +190,11 @@ sorted by path.
 
 **In the browser**, on click:
 
-1. Fetch `manifest.json` (1.17 MB, 104 KB gzipped) and check it with
+1. Fetch `manifest.json` (2.30 MB, 214 KB gzipped) and check it with
    `loadManifest(bytes, pinnedSha256)`.
 2. Map the reader's answers to the family's `choices`. For Kubernetes the axes are the graph
    question ids and the values are strings. For ECS the axes are the contract's choices.
-3. Call `bundle(choices, manifest, { family, fetchBlob })`. It looks the choices up, fetches 94
+3. Call `bundle(choices, manifest, { family, fetchBlob })`. It looks the choices up, fetches 89
    to 181 blobs (0.2 to 1.1 MB), checks each sha256, writes the zip and checks its sha256 and size
    against the manifest.
 4. Offer `result.zip` for download as `<result.name>.zip`.
@@ -225,8 +226,8 @@ await bundle({ platform: "eks", regions: "1", storage: "search", signIn: "oidc",
              manifest, { family: "kubernetes-production-bundles", fetchBlob });
 // → { name: "camunda-8.11-eks-single-region-<8 hex>", zip, sha256, status: "product" }
 
-await bundle({ platform: "gke", regions: "1", storage: "search" }, manifest, { family: "kubernetes-production-bundles", fetchBlob });
-// → { refused: ["gcp-gke: No reference architecture for Google Cloud: …"] }
+await bundle({ platform: "ec2", regions: "1", storage: "search" }, manifest, { family: "kubernetes-production-bundles", fetchBlob });
+// → { refused: ["aws-ec2-single-region: Amazon EC2 is not Kubernetes."] }
 ```
 
 The docs own the choice model, the mapping of graph answers to each family's axes, the UI and the
