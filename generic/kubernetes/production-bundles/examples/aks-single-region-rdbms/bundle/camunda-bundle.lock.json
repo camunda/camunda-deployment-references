@@ -341,7 +341,7 @@
   ],
   "reference": {
     "repository": "https://github.com/camunda/camunda-deployment-references",
-    "commit": "1fd6513db0d92fcc485127d395f1a4f3a8a3a55d",
+    "commit": "620ca3073bd7b9b48502fac2c0fb9b10710562f7",
     "path": "azure/kubernetes/aks-single-region-rdbms",
     "terraform": [
       "azure/kubernetes/aks-single-region-rdbms"
@@ -373,7 +373,7 @@
   },
   "thirdParty": [],
   "files": {
-    "README.md": "4a328b051259a1d207822136d7ca8e432ed78de3387efe99a0906ffb0f0ab654",
+    "README.md": "a5a6193f2866223a8246cf8ca972673770a62cc565a9a936f3fec0440a4554f5",
     "deploy-helm.sh": "09d3923c841f64327253f53c15d1118e61abddf33b8326d8883dee66d583a8d4",
     "helm/camunda.values.yml": "f1fc294f2e6c429aba1c83cbb36d2eed289c0efe3d9d7c6da9fd233a1e01bff1",
     "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",

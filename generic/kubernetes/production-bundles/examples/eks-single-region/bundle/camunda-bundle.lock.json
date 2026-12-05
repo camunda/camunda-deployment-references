@@ -330,7 +330,7 @@
   ],
   "reference": {
     "repository": "https://github.com/camunda/camunda-deployment-references",
-    "commit": "1fd6513db0d92fcc485127d395f1a4f3a8a3a55d",
+    "commit": "620ca3073bd7b9b48502fac2c0fb9b10710562f7",
     "path": "aws/kubernetes/eks-single-region",
     "terraform": [
       "aws/kubernetes/eks-single-region/terraform/cluster"
@@ -359,7 +359,7 @@
     }
   ],
   "files": {
-    "README.md": "885f53f1c5e84ae1f5b907308335998c420f787d7dc7dca1f94dea79b2cb86b1",
+    "README.md": "eba68ca2cae14b951d27ba80b991ff2c151a6916c549998978f6268aa2af539a",
     "deploy-helm.sh": "30b013114231a0459dbf6ed4c5e2ed1072713e5a99a35bae9bf1b25212922b5b",
     "helm/camunda.values.yml": "96d3d72b883ba7229f879c8fbca3ad73a3e06baaa3c17bbf6329f1ec2ac23538",
     "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",
