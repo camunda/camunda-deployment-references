@@ -4,8 +4,8 @@
   "name": "camunda-8.11-eks-single-region-2712c77e",
   "generator": {
     "name": "generic/kubernetes/production-bundles/tools/bundle.py",
-    "catalogVersion": "0.1.0",
-    "catalogSha256": "a0dae1578f39cfb85bc41c11208683b7455eb1699ed59b2b2f635678274df2c3"
+    "catalogVersion": "0.2.0",
+    "catalogSha256": "88f9e6149de6ca3d8de95c6566c070fe48e78fab0cc5bef1d53f53a5f0492a25"
   },
   "graph": {
     "version": 2,
@@ -271,6 +271,14 @@
   ],
   "secrets": [
     {
+      "name": "camunda-c8-tls",
+      "keys": [
+        "tls.crt",
+        "tls.key"
+      ],
+      "createdBy": "cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)"
+    },
+    {
       "name": "identity-postgres-secret",
       "keys": [
         "password"
@@ -310,11 +318,19 @@
         "smtp-password"
       ],
       "createdBy": "generic/kubernetes/single-region/procedure/create-webmodeler-secret.sh"
+    },
+    {
+      "name": "zeebe-c8-tls-grpc",
+      "keys": [
+        "tls.crt",
+        "tls.key"
+      ],
+      "createdBy": "cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)"
     }
   ],
   "reference": {
     "repository": "https://github.com/camunda/camunda-deployment-references",
-    "commit": "1a8009d3dddcd3e2b7c5dfb492ca7bb377d7329c",
+    "commit": "620ca3073bd7b9b48502fac2c0fb9b10710562f7",
     "path": "aws/kubernetes/eks-single-region",
     "terraform": [
       "aws/kubernetes/eks-single-region/terraform/cluster"
@@ -343,7 +359,7 @@
     }
   ],
   "files": {
-    "README.md": "01269b9c96dceacc75908239cf43c3b45567d5dd06764963f544159da41f912c",
+    "README.md": "eba68ca2cae14b951d27ba80b991ff2c151a6916c549998978f6268aa2af539a",
     "deploy-helm.sh": "30b013114231a0459dbf6ed4c5e2ed1072713e5a99a35bae9bf1b25212922b5b",
     "helm/camunda.values.yml": "96d3d72b883ba7229f879c8fbca3ad73a3e06baaa3c17bbf6329f1ec2ac23538",
     "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",

@@ -15,7 +15,7 @@
 
 apiVersion: production-bundles.camunda.io/v1alpha1
 kind: Catalog
-catalogVersion: 0.1.0
+catalogVersion: 0.2.0
 
 camunda:
     minor: '8.11'
@@ -225,6 +225,60 @@ layers:
     - id: topology/eks-dual-region-1
       file: layers/topology/eks-dual-region-1.yml
       derivedFrom: [aws/kubernetes/eks-dual-region/helm-values/region1/camunda-values.yml]
+    - id: storage/azure-postgresql-rdbms
+      file: layers/storage/azure-postgresql-rdbms.yml
+      derivedFrom: [azure/kubernetes/aks-single-region-rdbms/helm-values/values-domain.yml]
+    - id: storage/cnpg-rdbms
+      file: layers/storage/cnpg-rdbms.yml
+      derivedFrom: [generic/kubernetes/operator-based/postgresql/camunda-rdbms-values.yml]
+    - id: storage/aws-aurora-global-rdbms
+      file: layers/storage/aws-aurora-global-rdbms.yml
+      derivedFrom: [aws/kubernetes/eks-multi-region-rdbms/helm-values/camunda-values.yml]
+    - id: storage/gcp-cloudsql-rdbms
+      file: layers/storage/gcp-cloudsql-rdbms.yml
+      derivedFrom: [gcp/kubernetes/gke-single-region-rdbms/helm-values/values-domain.yml]
+    - id: database/cnpg-management
+      file: layers/database/cnpg-management.yml
+      derivedFrom:
+          - generic/kubernetes/operator-based/postgresql/camunda-identity-values.yml
+          - generic/kubernetes/operator-based/postgresql/camunda-hub-values.yml
+    - id: database/gcp-cloudsql-management
+      file: layers/database/gcp-cloudsql-management.yml
+      derivedFrom: [gcp/kubernetes/gke-single-region/helm-values/values-domain.yml]
+    - id: exposure/openshift-routes-https
+      file: layers/exposure/openshift-routes-https.yml
+      derivedFrom:
+          - generic/openshift/single-region/helm-values/domain.yml
+          - generic/openshift/single-region/helm-values/orchestration-route.yml
+          - generic/openshift/single-region/helm-values/connectors-route.yml
+    - id: platform/openshift-scc
+      file: layers/platform/openshift-scc.yml
+      derivedFrom:
+          - generic/openshift/single-region/helm-values/scc.yml
+          - generic/openshift/dual-region/helm-values/values-base.yml
+    - id: topology/rosa-dual-region
+      file: layers/topology/rosa-dual-region.yml
+      derivedFrom: [generic/openshift/dual-region/helm-values/values-base.yml]
+    - id: topology/rosa-dual-region-0
+      file: layers/topology/rosa-dual-region-0.yml
+      derivedFrom: [generic/openshift/dual-region/helm-values/values-region-0.yml]
+    - id: topology/rosa-dual-region-1
+      file: layers/topology/rosa-dual-region-1.yml
+      derivedFrom: [generic/openshift/dual-region/helm-values/values-region-1.yml]
+    - id: topology/eks-multi-region
+      file: layers/topology/eks-multi-region.yml
+      derivedFrom:
+          - aws/kubernetes/eks-multi-region-rdbms/helm-values/camunda-values.yml
+          - aws/kubernetes/eks-multi-region-rdbms/procedure/export_environment_prerequisites.sh
+    - id: topology/eks-multi-region-0
+      file: layers/topology/eks-multi-region-0.yml
+      derivedFrom: [aws/kubernetes/eks-multi-region-rdbms/procedure/generate-zeebe-helm-values.sh]
+    - id: topology/eks-multi-region-1
+      file: layers/topology/eks-multi-region-1.yml
+      derivedFrom: [aws/kubernetes/eks-multi-region-rdbms/procedure/generate-zeebe-helm-values.sh]
+    - id: topology/eks-multi-region-2
+      file: layers/topology/eks-multi-region-2.yml
+      derivedFrom: [aws/kubernetes/eks-multi-region-rdbms/procedure/generate-zeebe-helm-values.sh]
 
 # Application behaviour, delivered as component extraConfiguration. Each fragment is the
 # content of one file the component loads (Spring additional config). Fragments that target
@@ -344,7 +398,7 @@ placeholders:
             user's opaque ID in your OIDC provider, not an e-mail address
         example: 00000000-0000-0000-0000-000000000001
     CAMUNDA_CLUSTER_INITIALCONTACTPOINTS:
-        description: Zeebe brokers of both regions
+        description: Zeebe brokers of every region
         example: camunda-zeebe.camunda-london.svc.cluster.local.:26502,camunda-zeebe.camunda-paris.svc.cluster.local.:26502
     ELASTICSEARCH_URL_REGION_0:
         description: Elasticsearch of region 0, reachable from both regions
@@ -352,6 +406,12 @@ placeholders:
     ELASTICSEARCH_URL_REGION_1:
         description: Elasticsearch of region 1, reachable from both regions
         example: http://elasticsearch-es-masters.camunda-paris.svc.cluster.local:9200
+    CAMUNDA_RDBMS_URL:
+        description: >-
+            JDBC URL of the Aurora Global Database, shared by every region, with the AWS Advanced JDBC Wrapper
+            failover plugin (Terraform output camunda_rdbms_url)
+        example: jdbc:aws-wrapper:postgresql://camunda.cluster-abc.eu-west-2.rds.amazonaws.com:5432/camunda?wrapperPlugins=initialConnection,failover
+    CAMUNDA_RDBMS_USERNAME: {description: Database user of the Orchestration Cluster on the Aurora Global Database, example: camunda}
 
 targets:
     - id: eks-single-region
@@ -483,6 +543,14 @@ targets:
                 Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
                 upgrades.
           - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-c8-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+          - name: zeebe-c8-tls-grpc
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
       bundle:
           terraform: [aws/kubernetes/eks-single-region/terraform/cluster]
           files:
@@ -611,6 +679,14 @@ targets:
                 Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
                 upgrades.
           - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-c8-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+          - name: zeebe-c8-tls-grpc
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
       bundle:
           terraform: [aws/kubernetes/eks-single-region-rdbms/terraform/cluster]
           files:
@@ -657,6 +733,11 @@ targets:
               restrict them, add `endpoint_public_access_cidrs` to the `module "eks"` call in
               aws/modules/eks-cluster/cluster.tf: aws/modules/eks-cluster has no variable for it. To make them
               private, set `private_vpc = true` in both module calls and reach the APIs through a VPN or bastion.
+          - >-
+              Elasticsearch, deployed by the ECK operator, serves plain HTTP inside the cluster
+              (generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.yml disables its TLS): the
+              Camunda components send its `elastic` credentials and the process data unencrypted. Restrict the
+              namespace with a NetworkPolicy, or enable ECK's TLS and switch the URLs to https.
       topology: multi-cluster
       releases:
           - id: region-0
@@ -723,6 +804,11 @@ targets:
           - >-
               The AKS API server is public (azure/modules/aks `private_cluster_enabled = false`, no authorized IP
               ranges). Enable a private cluster or restrict `api_server_access_profile.authorized_ip_ranges`.
+          - >-
+              Elasticsearch, deployed by the ECK operator, serves plain HTTP inside the cluster
+              (generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.yml disables its TLS): the
+              Camunda components send its `elastic` credentials and the process data unencrypted. Restrict the
+              namespace with a NetworkPolicy, or enable ECK's TLS and switch the URLs to https.
       topology: combined
       releases:
           - id: camunda
@@ -800,6 +886,14 @@ targets:
                 Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
                 upgrades.
           - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-c8-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+          - name: zeebe-c8-tls-grpc
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
       bundle:
           terraform: [azure/kubernetes/aks-single-region]
           files:
@@ -809,26 +903,912 @@ targets:
               - generic/kubernetes/operator-based/keycloak
               - generic/kubernetes/operator-based/postgresql
 
+    - id: aks-single-region-rdbms
+      title: AKS, single region, with Azure Database for PostgreSQL
+      reference: azure/kubernetes/aks-single-region-rdbms
+      graphReference: azure-aks-single-region-rdbms
+      provider: azure
+      status: reference
+      match: {platform: [aks], regions: ['1'], storage: [rdbms]}
+      ciMatrix: .github/workflows-config/azure-kubernetes-aks-single-region/test_matrix.yml
+      options:
+          signIn: {keycloak: validated, oidc: reference}
+          tls: {https: validated, http: validated}
+          connect: {'yes': validated, 'no': reference}
+          analyze: {'no': validated}
+          design: {'yes': validated, 'no': validated}
+          managementPlane: {hub: validated, identity: reference}
+          retention: {weeks: product, years: product}
+          backup: {none: validated}
+      refusals:
+          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
+          analyze: Optimize needs Elasticsearch or OpenSearch, which this reference does not provision.
+          managementPlane: The reference always deploys Management Identity.
+          backup: The reference creates no backup bucket.
+      notes:
+          - >-
+              One Azure Database for PostgreSQL Flexible Server holds the secondary storage and the Management Identity
+              and Camunda Hub databases (azure/kubernetes/aks-single-region-rdbms/db.tf).
+      securityNotes:
+          - >-
+              The AKS API server is public (azure/modules/aks `private_cluster_enabled = false`, no authorized IP
+              ranges). Enable a private cluster or restrict `api_server_access_profile.authorized_ip_ranges`.
+      topology: combined
+      releases:
+          - id: camunda
+            release: camunda
+            namespace: camunda
+            layers:
+                - {layer: storage/azure-postgresql-rdbms}
+                - {layer: database/azure-postgresql-management}
+                - {layer: exposure/contour-https, when: {tls: [https]}}
+                - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
+                - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
+                - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}
+                - {layer: identity/oidc, when: {signIn: [oidc]}}
+                - {layer: components/hub}
+            appConfig:
+                - {fragment: orchestration/no-camunda-exporter}
+                - {fragment: orchestration/oidc-redirects, when: {tls: [https]}}
+                - {fragment: orchestration/oidc-audiences, when: {signIn: [oidc], managementPlane: [identity]}}
+                - {fragment: orchestration/oidc-audiences-hub, when: {signIn: [oidc], managementPlane: [hub]}}
+                - {fragment: orchestration/oidc-username-claim, when: {signIn: [oidc]}}
+                - {fragment: hub/oidc-username-claim, when: {signIn: [oidc]}}
+                - {fragment: orchestration/retention-rdbms}
+                - {fragment: hub/mail-sender}
+      placeholders:
+          CAMUNDA_DOMAIN: {kind: input}
+          DB_HOST: {kind: terraform-output, output: postgres_fqdn, script: azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_PORT: {kind: terraform-output, script: azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_IDENTITY_NAME: {kind: terraform-output, script: azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_IDENTITY_USERNAME: {kind: terraform-output, script: azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_WEBMODELER_NAME: {kind: terraform-output, script: azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_WEBMODELER_USERNAME: {kind: terraform-output, script: azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_ORCHESTRATION_NAME: {kind: terraform-output, script: azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_ORCHESTRATION_USERNAME: {kind: terraform-output, script: azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh}
+          HUB_MAIL_FROM_ADDRESS: {kind: input}
+          HISTORY_RETENTION_TTL: {kind: input}
+          OIDC_ISSUER_URL: {kind: input}
+          OIDC_TOKEN_URL: {kind: input}
+          OIDC_AUTHORIZATION_URL: {kind: input}
+          OIDC_JWKS_URL: {kind: input}
+          IDENTITY_CLIENT_ID: {kind: input}
+          OPTIMIZE_CLIENT_ID: {kind: input}
+          ORCHESTRATION_CLIENT_ID: {kind: input}
+          CONNECTORS_CLIENT_ID: {kind: input}
+          CONNECTORS_TOKEN_SCOPE: {kind: input}
+          RESOURCE_SERVER_IDENTIFIER: {kind: input}
+          WEBMODELER_UI_CLIENT_ID: {kind: input}
+          WEBMODELER_API_CLIENT_ID: {kind: input}
+          IDENTITY_INITIAL_USER_EMAIL: {kind: input}
+          OIDC_USERNAME_CLAIM: {kind: input}
+          OIDC_ADMIN_USERNAME: {kind: input}
+      secrets:
+          - {name: orchestration-postgres-secret, keys: [password], createdBy: azure/kubernetes/aks-single-region-rdbms/procedure/create-external-db-secrets.sh}
+          - {name: identity-postgres-secret, keys: [password], createdBy: azure/kubernetes/aks-single-region-rdbms/procedure/create-external-db-secrets.sh}
+          - {name: webmodeler-postgres-secret, keys: [password], createdBy: azure/kubernetes/aks-single-region-rdbms/procedure/create-external-db-secrets.sh}
+          - {name: webmodeler-secret, keys: [smtp-password], createdBy: azure/kubernetes/aks-single-region/procedure/create-webmodeler-secret.sh}
+          - name: identity-secret-for-components
+            when: {signIn: [keycloak]}
+            keys:
+                - identity-first-user-password
+                - identity-optimize-client-token
+                - identity-connectors-client-token
+                - identity-orchestration-client-token
+            createdBy: you
+            note: >-
+                The reference procedures do not create it (only a CI test script does). Create it from your secret
+                manager: `identity-first-user-password` is the first user's password, the `*-client-token` keys the
+                secrets of the Keycloak clients Management Identity registers.
+          - name: identity-secret-for-components
+            when: {signIn: [oidc]}
+            keys: [identity-client-secret, optimize-client-secret, orchestration-client-secret, connectors-client-secret]
+            createdBy: generic/kubernetes/single-region/procedure/create-oidc-secrets.sh
+          - name: identity-secret-for-components
+            when: {managementPlane: [hub]}
+            keys: [hub-pusher-app-key, hub-pusher-app-secret]
+            createdBy: you
+            note: >-
+                Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
+                upgrades.
+          - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-c8-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+          - name: zeebe-c8-tls-grpc
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+      bundle:
+          terraform: [azure/kubernetes/aks-single-region-rdbms]
+          files:
+              - azure/kubernetes/aks-single-region-rdbms/procedure
+              - azure/kubernetes/aks-single-region-rdbms/manifests
+              - azure/kubernetes/aks-single-region/procedure
+              - generic/kubernetes/single-region/procedure
+              - generic/kubernetes/operator-based/keycloak
+              - generic/kubernetes/operator-based/postgresql
+
+    - id: rosa-single-region
+      title: ROSA, single region, with Elasticsearch
+      reference: aws/openshift/rosa-hcp-single-region
+      graphReference: aws-rosa-single-region
+      provider: aws
+      status: reference
+      match: {platform: [rosa], regions: ['1'], storage: [search]}
+      ciMatrix: .github/workflows-config/aws-openshift-rosa-hcp-single-region/test_matrix.yml
+      options:
+          signIn: {keycloak: validated, oidc: reference}
+          tls: {https: validated, http: validated}
+          connect: {'yes': validated, 'no': reference}
+          analyze: {'yes': validated, 'no': reference}
+          design: {'yes': validated, 'no': validated}
+          managementPlane: {hub: validated, identity: reference}
+          retention: {weeks: product, years: product}
+          backup: {none: validated}
+      refusals:
+          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
+          managementPlane: The reference always deploys Management Identity.
+          backup: The reference creates no backup bucket.
+      notes:
+          - >-
+              Elasticsearch, PostgreSQL (CloudNativePG) and Keycloak run in the cluster, deployed by their operators
+              (generic/kubernetes/operator-based). The OpenShift security context constraints apply: the chart adapts
+              the pod security contexts (`global.compatibility.openshift.adaptSecurityContext: force`, as the
+              reference CI deploys it).
+          - when: {tls: [https]}
+            text: >-
+              Exposure through OpenShift Routes, TLS at the router. Before installing, in the order of the reference
+              CI (generic/openshift/single-region/procedure): source get-ingress-http2-status.sh and run
+              enable-ingress-http2.sh, which turns on HTTP/2 on the IngressController; run copy-router-tls-secret.sh,
+              which copies the router certificate into the namespace as `camunda-platform-router-tls` (on ROSA HCP the
+              router advertises HTTP/2 to Zeebe gRPC only for a Route that carries its own certificate, in addition
+              to the annotation); and run create-service-ca-secret.sh. OpenShift creates
+              `camunda-platform-internal-service-certificate` from the gateway Service annotation.
+      securityNotes:
+          - >-
+              The ROSA API endpoint and the application routes are public: aws/openshift/rosa-hcp-single-region/terraform/cluster/cluster.tf
+              sets `rosa_private_cluster = false`. Set it to `true` to reach both only through the VPC, with the VPN of
+              aws/openshift/rosa-hcp-single-region/terraform/vpn.
+          - >-
+              The reference creates a `kubeadmin` cluster administrator with a password in the Terraform state
+              (`terraform output -raw rosa_admin_password`). Connect an identity provider, then remove it.
+          - >-
+              Elasticsearch, deployed by the ECK operator, serves plain HTTP inside the cluster
+              (generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.yml disables its TLS): the
+              Camunda components send its `elastic` credentials and the process data unencrypted. Restrict the
+              namespace with a NetworkPolicy, or enable ECK's TLS and switch the URLs to https.
+          - when: {tls: [https]}
+            text: >-
+              With Routes, the chart trusts the OpenShift service CA (`global.tls.caBundle`) and warns at render that
+              the Elasticsearch URLs are plain http: the CA bundle does not encrypt that traffic. The reference CI
+              renders the same warning.
+      topology: combined
+      releases:
+          - id: camunda
+            release: camunda
+            namespace: camunda
+            layers:
+                - {layer: storage/eck-elasticsearch}
+                - {layer: database/cnpg-management}
+                - {layer: platform/openshift-scc}
+                - {layer: exposure/openshift-routes-https, when: {tls: [https]}}
+                - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
+                - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
+                - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}
+                - {layer: identity/oidc, when: {signIn: [oidc]}}
+                - {layer: components/hub}
+            appConfig:
+                - {fragment: orchestration/oidc-redirects, when: {tls: [https]}}
+                - {fragment: orchestration/oidc-audiences, when: {signIn: [oidc], managementPlane: [identity]}}
+                - {fragment: orchestration/oidc-audiences-hub, when: {signIn: [oidc], managementPlane: [hub]}}
+                - {fragment: orchestration/oidc-username-claim, when: {signIn: [oidc]}}
+                - {fragment: hub/oidc-username-claim, when: {signIn: [oidc]}}
+                - {fragment: orchestration/retention-search}
+                - {fragment: hub/mail-sender}
+      placeholders:
+          CAMUNDA_DOMAIN: {kind: script-output, output: CAMUNDA_DOMAIN, script: generic/openshift/single-region/procedure/setup-application-domain.sh}
+          HUB_MAIL_FROM_ADDRESS: {kind: input}
+          HISTORY_RETENTION_MINIMUM_AGE: {kind: input}
+          OIDC_ISSUER_URL: {kind: input}
+          OIDC_TOKEN_URL: {kind: input}
+          OIDC_AUTHORIZATION_URL: {kind: input}
+          OIDC_JWKS_URL: {kind: input}
+          IDENTITY_CLIENT_ID: {kind: input}
+          OPTIMIZE_CLIENT_ID: {kind: input}
+          ORCHESTRATION_CLIENT_ID: {kind: input}
+          CONNECTORS_CLIENT_ID: {kind: input}
+          CONNECTORS_TOKEN_SCOPE: {kind: input}
+          RESOURCE_SERVER_IDENTIFIER: {kind: input}
+          WEBMODELER_UI_CLIENT_ID: {kind: input}
+          WEBMODELER_API_CLIENT_ID: {kind: input}
+          IDENTITY_INITIAL_USER_EMAIL: {kind: input}
+          OIDC_USERNAME_CLAIM: {kind: input}
+          OIDC_ADMIN_USERNAME: {kind: input}
+      secrets:
+          - {name: elasticsearch-es-elastic-user, keys: [elastic], createdBy: 'the ECK operator, deployed by generic/kubernetes/operator-based/elasticsearch/deploy.sh'}
+          - {name: pg-identity-secret, keys: [password], createdBy: generic/kubernetes/operator-based/postgresql/set-secrets.sh}
+          - {name: pg-hub-secret, keys: [password], createdBy: generic/kubernetes/operator-based/postgresql/set-secrets.sh}
+          - {name: webmodeler-secret, keys: [smtp-password], createdBy: generic/openshift/single-region/procedure/create-webmodeler-secret.sh}
+          - {name: camunda-platform-service-ca, keys: [ca.crt], createdBy: generic/openshift/single-region/procedure/create-service-ca-secret.sh}
+          - name: camunda-platform-router-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: generic/openshift/single-region/procedure/copy-router-tls-secret.sh
+            note: The router's default certificate, copied into the namespace; the Zeebe gRPC Route carries it.
+          - name: identity-secret-for-components
+            when: {signIn: [keycloak]}
+            keys:
+                - identity-first-user-password
+                - identity-optimize-client-token
+                - identity-connectors-client-token
+                - identity-orchestration-client-token
+            createdBy: you
+            note: >-
+                The reference procedures do not create it (only a CI test script does). Create it from your secret
+                manager: `identity-first-user-password` is the first user's password, the `*-client-token` keys the
+                secrets of the Keycloak clients Management Identity registers.
+          - name: identity-secret-for-components
+            when: {signIn: [oidc]}
+            keys: [identity-client-secret, optimize-client-secret, orchestration-client-secret, connectors-client-secret]
+            createdBy: generic/kubernetes/single-region/procedure/create-oidc-secrets.sh
+          - name: identity-secret-for-components
+            when: {managementPlane: [hub]}
+            keys: [hub-pusher-app-key, hub-pusher-app-secret]
+            createdBy: you
+            note: >-
+                Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
+                upgrades.
+          - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-platform-internal-service-certificate
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: the OpenShift service CA, from the `service.beta.openshift.io/serving-cert-secret-name` annotation of the gateway Service
+      bundle:
+          terraform: [aws/openshift/rosa-hcp-single-region/terraform/cluster]
+          files:
+              - aws/openshift/rosa-hcp-single-region/procedure
+              - generic/openshift/single-region/procedure
+              - generic/kubernetes/single-region/procedure
+              - generic/kubernetes/operator-based/elasticsearch
+              - generic/kubernetes/operator-based/keycloak
+              - generic/kubernetes/operator-based/postgresql
+
+    - id: rosa-single-region-rdbms
+      title: ROSA, single region, with PostgreSQL (CloudNativePG)
+      reference: aws/openshift/rosa-hcp-single-region
+      graphReference: aws-rosa-single-region
+      provider: aws
+      status: reference
+      match: {platform: [rosa], regions: ['1'], storage: [rdbms]}
+      ciMatrix: .github/workflows-config/aws-openshift-rosa-hcp-single-region/test_matrix.yml
+      options:
+          signIn: {keycloak: validated, oidc: reference}
+          # CI deploys the RDBMS declination without a domain only (no-domain-rdbms).
+          tls: {https: reference, http: validated}
+          connect: {'yes': validated, 'no': reference}
+          analyze: {'no': validated}
+          design: {'yes': validated, 'no': validated}
+          managementPlane: {hub: validated, identity: reference}
+          retention: {weeks: product, years: product}
+          backup: {none: validated}
+      refusals:
+          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
+          analyze: Optimize needs Elasticsearch or OpenSearch, which the RDBMS declination of this reference does not deploy.
+          managementPlane: The reference always deploys Management Identity.
+          backup: The reference creates no backup bucket.
+      notes:
+          - >-
+              PostgreSQL (CloudNativePG: pg-camunda for the secondary storage, pg-identity, pg-hub) and Keycloak run
+              in the cluster, deployed by their operators (generic/kubernetes/operator-based). Without a filter,
+              generic/kubernetes/operator-based/postgresql/deploy.sh creates pg-identity, pg-keycloak and pg-hub but not
+              pg-camunda: run it with `CLUSTER_FILTER=pg-camunda,pg-identity,pg-keycloak,pg-hub`. The graph lists the
+              ROSA reference with Elasticsearch only; this is the reference's RDBMS declination (CI: no-domain-rdbms).
+              The OpenShift security context constraints apply: the chart adapts
+              the pod security contexts (`global.compatibility.openshift.adaptSecurityContext: force`, as the
+              reference CI deploys it).
+          - when: {tls: [https]}
+            text: >-
+              Exposure through OpenShift Routes, TLS at the router. Before installing, in the order of the reference
+              CI (generic/openshift/single-region/procedure): source get-ingress-http2-status.sh and run
+              enable-ingress-http2.sh, which turns on HTTP/2 on the IngressController; run copy-router-tls-secret.sh,
+              which copies the router certificate into the namespace as `camunda-platform-router-tls` (on ROSA HCP the
+              router advertises HTTP/2 to Zeebe gRPC only for a Route that carries its own certificate, in addition
+              to the annotation); and run create-service-ca-secret.sh. OpenShift creates
+              `camunda-platform-internal-service-certificate` from the gateway Service annotation.
+      securityNotes:
+          - >-
+              The ROSA API endpoint and the application routes are public: aws/openshift/rosa-hcp-single-region/terraform/cluster/cluster.tf
+              sets `rosa_private_cluster = false`. Set it to `true` to reach both only through the VPC, with the VPN of
+              aws/openshift/rosa-hcp-single-region/terraform/vpn.
+          - >-
+              The reference creates a `kubeadmin` cluster administrator with a password in the Terraform state
+              (`terraform output -raw rosa_admin_password`). Connect an identity provider, then remove it.
+      topology: combined
+      releases:
+          - id: camunda
+            release: camunda
+            namespace: camunda
+            layers:
+                - {layer: storage/cnpg-rdbms}
+                - {layer: database/cnpg-management}
+                - {layer: platform/openshift-scc}
+                - {layer: exposure/openshift-routes-https, when: {tls: [https]}}
+                - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
+                - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
+                - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}
+                - {layer: identity/oidc, when: {signIn: [oidc]}}
+                - {layer: components/hub}
+            appConfig:
+                - {fragment: orchestration/no-camunda-exporter}
+                - {fragment: orchestration/oidc-redirects, when: {tls: [https]}}
+                - {fragment: orchestration/oidc-audiences, when: {signIn: [oidc], managementPlane: [identity]}}
+                - {fragment: orchestration/oidc-audiences-hub, when: {signIn: [oidc], managementPlane: [hub]}}
+                - {fragment: orchestration/oidc-username-claim, when: {signIn: [oidc]}}
+                - {fragment: hub/oidc-username-claim, when: {signIn: [oidc]}}
+                - {fragment: orchestration/retention-rdbms}
+                - {fragment: hub/mail-sender}
+      placeholders:
+          CAMUNDA_DOMAIN: {kind: script-output, output: CAMUNDA_DOMAIN, script: generic/openshift/single-region/procedure/setup-application-domain.sh}
+          HUB_MAIL_FROM_ADDRESS: {kind: input}
+          HISTORY_RETENTION_TTL: {kind: input}
+          OIDC_ISSUER_URL: {kind: input}
+          OIDC_TOKEN_URL: {kind: input}
+          OIDC_AUTHORIZATION_URL: {kind: input}
+          OIDC_JWKS_URL: {kind: input}
+          IDENTITY_CLIENT_ID: {kind: input}
+          OPTIMIZE_CLIENT_ID: {kind: input}
+          ORCHESTRATION_CLIENT_ID: {kind: input}
+          CONNECTORS_CLIENT_ID: {kind: input}
+          CONNECTORS_TOKEN_SCOPE: {kind: input}
+          RESOURCE_SERVER_IDENTIFIER: {kind: input}
+          WEBMODELER_UI_CLIENT_ID: {kind: input}
+          WEBMODELER_API_CLIENT_ID: {kind: input}
+          IDENTITY_INITIAL_USER_EMAIL: {kind: input}
+          OIDC_USERNAME_CLAIM: {kind: input}
+          OIDC_ADMIN_USERNAME: {kind: input}
+      secrets:
+          - {name: pg-camunda-secret, keys: [password], createdBy: generic/kubernetes/operator-based/postgresql/set-secrets.sh}
+          - {name: pg-identity-secret, keys: [password], createdBy: generic/kubernetes/operator-based/postgresql/set-secrets.sh}
+          - {name: pg-hub-secret, keys: [password], createdBy: generic/kubernetes/operator-based/postgresql/set-secrets.sh}
+          - {name: webmodeler-secret, keys: [smtp-password], createdBy: generic/openshift/single-region/procedure/create-webmodeler-secret.sh}
+          - {name: camunda-platform-service-ca, keys: [ca.crt], createdBy: generic/openshift/single-region/procedure/create-service-ca-secret.sh}
+          - name: camunda-platform-router-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: generic/openshift/single-region/procedure/copy-router-tls-secret.sh
+            note: The router's default certificate, copied into the namespace; the Zeebe gRPC Route carries it.
+          - name: identity-secret-for-components
+            when: {signIn: [keycloak]}
+            keys:
+                - identity-first-user-password
+                - identity-optimize-client-token
+                - identity-connectors-client-token
+                - identity-orchestration-client-token
+            createdBy: you
+            note: >-
+                The reference procedures do not create it (only a CI test script does). Create it from your secret
+                manager: `identity-first-user-password` is the first user's password, the `*-client-token` keys the
+                secrets of the Keycloak clients Management Identity registers.
+          - name: identity-secret-for-components
+            when: {signIn: [oidc]}
+            keys: [identity-client-secret, optimize-client-secret, orchestration-client-secret, connectors-client-secret]
+            createdBy: generic/kubernetes/single-region/procedure/create-oidc-secrets.sh
+          - name: identity-secret-for-components
+            when: {managementPlane: [hub]}
+            keys: [hub-pusher-app-key, hub-pusher-app-secret]
+            createdBy: you
+            note: >-
+                Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
+                upgrades.
+          - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-platform-internal-service-certificate
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: the OpenShift service CA, from the `service.beta.openshift.io/serving-cert-secret-name` annotation of the gateway Service
+      bundle:
+          terraform: [aws/openshift/rosa-hcp-single-region/terraform/cluster]
+          files:
+              - aws/openshift/rosa-hcp-single-region/procedure
+              - generic/openshift/single-region/procedure
+              - generic/kubernetes/single-region/procedure
+              - generic/kubernetes/operator-based/keycloak
+              - generic/kubernetes/operator-based/postgresql
+
+    - id: rosa-dual-region
+      title: ROSA, dual-region, with Elasticsearch
+      reference: aws/openshift/rosa-hcp-dual-region
+      graphReference: aws-rosa-dual-region
+      provider: aws
+      status: reference
+      match: {platform: [rosa], regions: ['2'], storage: [search]}
+      ciMatrix: .github/workflows-config/aws-openshift-rosa-hcp-dual-region/test_matrix.yml
+      options:
+          signIn: {builtin: validated}
+          tls: {http: validated}
+          connect: {'yes': validated}
+          analyze: {'no': validated}
+          design: {'no': validated}
+          managementPlane: {none: validated}
+          retention: {weeks: product, years: product}
+          backup: {create: validated}
+      refusals:
+          signIn: The dual-region reference runs the Orchestration Cluster with basic authentication only.
+          tls: The dual-region reference exposes no route; reach it through port-forward.
+          connect: The dual-region reference always deploys Connectors.
+          analyze: Optimize is not supported in a dual-region deployment.
+          design: Camunda Hub is not part of the dual-region reference.
+          managementPlane: Management Identity is not part of the dual-region reference.
+          backup: The dual-region reference always creates the Elasticsearch snapshot bucket.
+      notes:
+          - >-
+              Each region has its own release and Elasticsearch; both Camunda exporters write to both Elasticsearch
+              clusters through Submariner. Failover is manual: see the dual-region operational procedure.
+          - >-
+              The releases use the reference defaults: clusters and kube contexts `cluster-region-0` and
+              `cluster-region-1`, namespaces `camunda-cluster-region-0` and `camunda-cluster-region-1`. The Submariner
+              cluster IDs are `local-cluster` (region 0 is the ACM hub, a name ACM fixes) and `cluster-region-1`: run
+              generate-zeebe-helm-values.sh with `CLUSTER_0='local-cluster'`, as the reference does. With other names,
+              change `deploy-helm.sh` and the advertised hosts in the values.
+      securityNotes:
+          - >-
+              The ROSA API endpoints and application routes are public: the `rosa_cluster_0` and `rosa_cluster_1`
+              module calls of aws/openshift/rosa-hcp-dual-region/terraform/clusters leave `private` at its default,
+              `false` (aws/modules/rosa-hcp/vars.tf). Set `private = true` to reach them only through the VPCs.
+          - >-
+              The clusters get a cluster administrator whose password is in the Terraform state. Connect an
+              identity provider, then remove it.
+          - >-
+              The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+              (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
+              Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
+              exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+              administrator after the first start, remove `demo`, and restrict who can read the namespace.
+          - >-
+              Elasticsearch, deployed by the ECK operator, serves plain HTTP inside the cluster
+              (generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.yml disables its TLS): the
+              Camunda components send its `elastic` credentials and the process data unencrypted. Restrict the
+              namespace with a NetworkPolicy, or enable ECK's TLS and switch the URLs to https.
+      topology: multi-cluster
+      releases:
+          - id: region-0
+            release: camunda
+            namespace: camunda-cluster-region-0
+            kubeContext: cluster-region-0
+            layers:
+                - {layer: identity/builtin}
+                - {layer: storage/eck-elasticsearch}
+                - {layer: platform/openshift-scc}
+                - {layer: topology/rosa-dual-region}
+                - {layer: topology/rosa-dual-region-0}
+            appConfig:
+                - {fragment: orchestration/no-camunda-exporter}
+                - {fragment: orchestration/retention-search-dual-region}
+          - id: region-1
+            release: camunda
+            namespace: camunda-cluster-region-1
+            kubeContext: cluster-region-1
+            layers:
+                - {layer: identity/builtin}
+                - {layer: storage/eck-elasticsearch}
+                - {layer: platform/openshift-scc}
+                - {layer: topology/rosa-dual-region}
+                - {layer: topology/rosa-dual-region-1}
+            appConfig:
+                - {fragment: orchestration/no-camunda-exporter}
+                - {fragment: orchestration/retention-search-dual-region}
+      placeholders:
+          CAMUNDA_CLUSTER_INITIALCONTACTPOINTS:
+              kind: script-output
+              output: CAMUNDA_CLUSTER_INITIALCONTACTPOINTS
+              script: generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh
+          ELASTICSEARCH_URL_REGION_0:
+              kind: script-output
+              output: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION0_ARGS_CONNECT_URL
+              script: generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh
+          ELASTICSEARCH_URL_REGION_1:
+              kind: script-output
+              output: CAMUNDA_DATA_EXPORTERS_CAMUNDAREGION1_ARGS_CONNECT_URL
+              script: generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh
+          HISTORY_RETENTION_MINIMUM_AGE: {kind: input}
+      secrets:
+          - {name: elasticsearch-es-elastic-user, keys: [elastic], createdBy: 'the ECK operator, deployed by generic/kubernetes/operator-based/elasticsearch/deploy.sh'}
+          - {name: elasticsearch-es-password-region-0, keys: [elastic], createdBy: generic/openshift/dual-region/procedure/sync-elasticsearch-passwords.sh}
+          - {name: elasticsearch-es-password-region-1, keys: [elastic], createdBy: generic/openshift/dual-region/procedure/sync-elasticsearch-passwords.sh}
+      bundle:
+          terraform:
+              - aws/openshift/rosa-hcp-dual-region/terraform/clusters
+              - aws/openshift/rosa-hcp-dual-region/terraform/peering
+              - aws/openshift/rosa-hcp-dual-region/terraform/backup_bucket
+          files:
+              - aws/openshift/rosa-hcp-dual-region/procedure
+              - generic/openshift/dual-region/procedure
+              - generic/kubernetes/operator-based/elasticsearch
+
+    - id: eks-multi-region-rdbms
+      title: Amazon EKS, three regions, with Aurora Global Database
+      reference: aws/kubernetes/eks-multi-region-rdbms
+      graphReference: aws-eks-multi-region-rdbms
+      provider: aws
+      status: reference
+      match: {platform: [eks], regions: ['3'], storage: [rdbms]}
+      ciMatrix: .github/workflows-config/aws-kubernetes-eks-multi-region-rdbms/test_matrix.yml
+      options:
+          signIn: {builtin: validated}
+          tls: {http: validated}
+          connect: {'yes': validated}
+          analyze: {'no': validated}
+          design: {'no': validated}
+          managementPlane: {none: validated}
+          retention: {weeks: product, years: product}
+          backup: {none: validated}
+      refusals:
+          signIn: The multi-region reference runs the Orchestration Cluster with basic authentication only.
+          tls: The multi-region reference exposes no ingress; reach it through port-forward.
+          connect: The multi-region reference always deploys Connectors.
+          analyze: Optimize needs Elasticsearch or OpenSearch and cannot run on the relational secondary storage.
+          design: Camunda Hub is not part of the multi-region reference; deploy it as a separate release in one region.
+          managementPlane: Management Identity is not part of the multi-region reference.
+          backup: The multi-region reference creates no backup bucket; the Aurora Global Database keeps its own backups.
+      notes:
+          - >-
+              EXPERIMENTAL reference: for learning, evaluation and design review, not production-ready as published.
+              The product documents and supports two regions.
+          - >-
+              Three releases, one per region, form one Orchestration Cluster (zone-aware partitioning, replicas 2-2-1);
+              every broker writes to one Aurora Global Database and losing a region keeps the quorum. The releases
+              use the reference defaults: zones, Submariner cluster IDs and kube contexts `london`, `paris` and
+              `zurich` (`cluster-<zone>`), namespace `camunda`. With other names, change `deploy-helm.sh` and the
+              zone names and advertised hosts in the values.
+          - >-
+              Create the namespaces, the Submariner connectivity and the `camunda-rdbms-secret` with the reference
+              procedures before `deploy-helm.sh`. Adding a region to a running cluster goes through
+              procedure/activate-region.sh, not through these values.
+      securityNotes:
+          - >-
+              The EKS API endpoints are public, open to any address: the cluster module calls of
+              aws/kubernetes/eks-multi-region-rdbms/terraform/clusters/clusters.tf leave `private_vpc` at `false`, so
+              aws/modules/eks-cluster/cluster.tf enables `endpoint_public_access` and leaves
+              `endpoint_public_access_cidrs` at the terraform-aws-modules/eks default, `0.0.0.0/0`. To restrict them,
+              add `endpoint_public_access_cidrs` to the `module "eks"` call in aws/modules/eks-cluster/cluster.tf:
+              aws/modules/eks-cluster has no variable for it.
+          - >-
+              The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+              (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
+              Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
+              exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+              administrator after the first start, remove `demo`, and restrict who can read the namespace.
+      topology: multi-cluster
+      releases:
+          - id: region-0
+            release: camunda
+            namespace: camunda
+            kubeContext: cluster-london
+            layers:
+                - {layer: identity/builtin}
+                - {layer: storage/aws-aurora-global-rdbms}
+                - {layer: topology/eks-multi-region}
+                - {layer: topology/eks-multi-region-0}
+            appConfig:
+                - {fragment: orchestration/no-camunda-exporter}
+                - {fragment: orchestration/retention-rdbms}
+          - id: region-1
+            release: camunda
+            namespace: camunda
+            kubeContext: cluster-paris
+            layers:
+                - {layer: identity/builtin}
+                - {layer: storage/aws-aurora-global-rdbms}
+                - {layer: topology/eks-multi-region}
+                - {layer: topology/eks-multi-region-1}
+            appConfig:
+                - {fragment: orchestration/no-camunda-exporter}
+                - {fragment: orchestration/retention-rdbms}
+          - id: region-2
+            release: camunda
+            namespace: camunda
+            kubeContext: cluster-zurich
+            layers:
+                - {layer: identity/builtin}
+                - {layer: storage/aws-aurora-global-rdbms}
+                - {layer: topology/eks-multi-region}
+                - {layer: topology/eks-multi-region-2}
+            appConfig:
+                - {fragment: orchestration/no-camunda-exporter}
+                - {fragment: orchestration/retention-rdbms}
+      placeholders:
+          CAMUNDA_CLUSTER_INITIALCONTACTPOINTS:
+              kind: script-output
+              output: CAMUNDA_CLUSTER_INITIALCONTACTPOINTS
+              script: aws/kubernetes/eks-multi-region-rdbms/procedure/generate-zeebe-helm-values.sh
+          CAMUNDA_RDBMS_URL: {kind: terraform-output, output: camunda_rdbms_url, script: aws/kubernetes/eks-multi-region-rdbms/procedure/export-terraform-outputs.sh}
+          CAMUNDA_RDBMS_USERNAME: {kind: terraform-output, output: database_username, script: aws/kubernetes/eks-multi-region-rdbms/procedure/export-terraform-outputs.sh}
+          HISTORY_RETENTION_TTL: {kind: input}
+      secrets:
+          - {name: camunda-rdbms-secret, keys: [password], createdBy: aws/kubernetes/eks-multi-region-rdbms/procedure/create-rdbms-secret.sh}
+      bundle:
+          terraform: [aws/kubernetes/eks-multi-region-rdbms/terraform/clusters]
+          files: [aws/kubernetes/eks-multi-region-rdbms/procedure]
+
+    - id: gke-single-region
+      title: Google GKE, single region, with Elasticsearch
+      reference: gcp/kubernetes/gke-single-region
+      graphReference: gcp-gke
+      provider: gcp
+      status: reference
+      match: {platform: [gke], regions: ['1'], storage: [search]}
+      options:
+          signIn: {keycloak: reference, oidc: reference}
+          tls: {https: reference, http: reference}
+          connect: {'yes': reference, 'no': reference}
+          analyze: {'yes': reference, 'no': reference}
+          design: {'yes': reference, 'no': reference}
+          managementPlane: {hub: reference, identity: reference}
+          retention: {weeks: product, years: product}
+          backup: {none: reference}
+      refusals:
+          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
+          managementPlane: The reference always deploys Management Identity.
+          backup: The reference creates no backup bucket.
+      notes:
+          - >-
+              New reference architecture: no CI job deploys it yet, and its Terraform is validated offline only
+              (`terraform validate`, tflint, trivy, checkov). Every option is therefore `reference` at best: the
+              reference's values cover it, nothing has deployed it. The Find Your Architecture graph still lists
+              Google GKE as guidance without Terraform.
+          - Elasticsearch runs in the cluster, deployed with the ECK operator (generic/kubernetes/operator-based/elasticsearch).
+      securityNotes:
+          - >-
+              The GKE control plane keeps a public endpoint, reachable only from the CIDR blocks of
+              `master_authorized_networks` (empty by default: no client outside Google Cloud). Add the address of your
+              workstation, VPN or CI runners, or set `private_endpoint = true` to reach it only from the VPC
+              (gcp/kubernetes/gke-single-region/terraform/cluster/variables.tf).
+          - >-
+              The Cloud SQL admin password and the component database passwords are generated by Terraform and kept in
+              its state: protect the state bucket (encryption, access) like a secret.
+          - >-
+              Elasticsearch, deployed by the ECK operator, serves plain HTTP inside the cluster
+              (generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.yml disables its TLS): the
+              Camunda components send its `elastic` credentials and the process data unencrypted. Restrict the
+              namespace with a NetworkPolicy, or enable ECK's TLS and switch the URLs to https.
+      topology: combined
+      releases:
+          - id: camunda
+            release: camunda
+            namespace: camunda
+            layers:
+                - {layer: storage/eck-elasticsearch}
+                - {layer: database/gcp-cloudsql-management}
+                - {layer: exposure/contour-https, when: {tls: [https]}}
+                - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
+                - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
+                - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}
+                - {layer: identity/oidc, when: {signIn: [oidc]}}
+                - {layer: components/hub}
+            appConfig:
+                - {fragment: orchestration/oidc-redirects, when: {tls: [https]}}
+                - {fragment: orchestration/oidc-audiences, when: {signIn: [oidc], managementPlane: [identity]}}
+                - {fragment: orchestration/oidc-audiences-hub, when: {signIn: [oidc], managementPlane: [hub]}}
+                - {fragment: orchestration/oidc-username-claim, when: {signIn: [oidc]}}
+                - {fragment: hub/oidc-username-claim, when: {signIn: [oidc]}}
+                - {fragment: orchestration/retention-search}
+                - {fragment: hub/mail-sender}
+      placeholders:
+          CAMUNDA_DOMAIN: {kind: input}
+          DB_HOST: {kind: terraform-output, output: postgres_private_ip, script: gcp/kubernetes/gke-single-region/procedure/vars-create-db.sh}
+          DB_PORT: {kind: terraform-output, script: gcp/kubernetes/gke-single-region/procedure/vars-create-db.sh}
+          DB_IDENTITY_NAME: {kind: terraform-output, script: gcp/kubernetes/gke-single-region/procedure/vars-create-db.sh}
+          DB_IDENTITY_USERNAME: {kind: terraform-output, script: gcp/kubernetes/gke-single-region/procedure/vars-create-db.sh}
+          DB_WEBMODELER_NAME: {kind: terraform-output, script: gcp/kubernetes/gke-single-region/procedure/vars-create-db.sh}
+          DB_WEBMODELER_USERNAME: {kind: terraform-output, script: gcp/kubernetes/gke-single-region/procedure/vars-create-db.sh}
+          HUB_MAIL_FROM_ADDRESS: {kind: input}
+          HISTORY_RETENTION_MINIMUM_AGE: {kind: input}
+          OIDC_ISSUER_URL: {kind: input}
+          OIDC_TOKEN_URL: {kind: input}
+          OIDC_AUTHORIZATION_URL: {kind: input}
+          OIDC_JWKS_URL: {kind: input}
+          IDENTITY_CLIENT_ID: {kind: input}
+          OPTIMIZE_CLIENT_ID: {kind: input}
+          ORCHESTRATION_CLIENT_ID: {kind: input}
+          CONNECTORS_CLIENT_ID: {kind: input}
+          CONNECTORS_TOKEN_SCOPE: {kind: input}
+          RESOURCE_SERVER_IDENTIFIER: {kind: input}
+          WEBMODELER_UI_CLIENT_ID: {kind: input}
+          WEBMODELER_API_CLIENT_ID: {kind: input}
+          IDENTITY_INITIAL_USER_EMAIL: {kind: input}
+          OIDC_USERNAME_CLAIM: {kind: input}
+          OIDC_ADMIN_USERNAME: {kind: input}
+      secrets:
+          - {name: elasticsearch-es-elastic-user, keys: [elastic], createdBy: 'the ECK operator, deployed by generic/kubernetes/operator-based/elasticsearch/deploy.sh'}
+          - {name: identity-postgres-secret, keys: [password], createdBy: gcp/kubernetes/gke-single-region/procedure/create-external-db-secrets.sh}
+          - {name: webmodeler-postgres-secret, keys: [password], createdBy: gcp/kubernetes/gke-single-region/procedure/create-external-db-secrets.sh}
+          - {name: webmodeler-secret, keys: [smtp-password], createdBy: gcp/kubernetes/gke-single-region/procedure/create-webmodeler-secret.sh}
+          - name: identity-secret-for-components
+            when: {signIn: [keycloak]}
+            keys:
+                - identity-first-user-password
+                - identity-optimize-client-token
+                - identity-connectors-client-token
+                - identity-orchestration-client-token
+            createdBy: you
+            note: >-
+                The reference procedures do not create it (only a CI test script does). Create it from your secret
+                manager: `identity-first-user-password` is the first user's password, the `*-client-token` keys the
+                secrets of the Keycloak clients Management Identity registers.
+          - name: identity-secret-for-components
+            when: {signIn: [oidc]}
+            keys: [identity-client-secret, optimize-client-secret, orchestration-client-secret, connectors-client-secret]
+            createdBy: generic/kubernetes/single-region/procedure/create-oidc-secrets.sh
+          - name: identity-secret-for-components
+            when: {managementPlane: [hub]}
+            keys: [hub-pusher-app-key, hub-pusher-app-secret]
+            createdBy: you
+            note: >-
+                Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
+                upgrades.
+          - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-c8-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+          - name: zeebe-c8-tls-grpc
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+      bundle:
+          terraform: [gcp/kubernetes/gke-single-region/terraform/cluster]
+          files:
+              - gcp/kubernetes/gke-single-region/procedure
+              - gcp/kubernetes/gke-single-region/manifests
+              - generic/kubernetes/single-region/procedure
+              - generic/kubernetes/operator-based/elasticsearch
+              - generic/kubernetes/operator-based/keycloak
+              - generic/kubernetes/operator-based/postgresql
+
+    - id: gke-single-region-rdbms
+      title: Google GKE, single region, with Cloud SQL for PostgreSQL
+      reference: gcp/kubernetes/gke-single-region-rdbms
+      graphReference: gcp-gke
+      provider: gcp
+      status: reference
+      match: {platform: [gke], regions: ['1'], storage: [rdbms]}
+      options:
+          signIn: {keycloak: reference, oidc: reference}
+          tls: {https: reference, http: reference}
+          connect: {'yes': reference, 'no': reference}
+          analyze: {'no': reference}
+          design: {'yes': reference, 'no': reference}
+          managementPlane: {hub: reference, identity: reference}
+          retention: {weeks: product, years: product}
+          backup: {none: reference}
+      refusals:
+          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
+          analyze: Optimize needs Elasticsearch or OpenSearch, which this reference does not provision.
+          managementPlane: The reference always deploys Management Identity.
+          backup: The reference creates no backup bucket.
+      notes:
+          - >-
+              New reference architecture: no CI job deploys it yet, and its Terraform is validated offline only
+              (`terraform validate`, tflint, trivy, checkov). Every option is therefore `reference` at best: the
+              reference's values cover it, nothing has deployed it. The Find Your Architecture graph still lists
+              Google GKE as guidance without Terraform.
+          - >-
+              One Cloud SQL for PostgreSQL instance holds the secondary storage and the Management Identity and Camunda
+              Hub databases (gcp/kubernetes/gke-single-region-rdbms/terraform/cluster/db.tf).
+      securityNotes:
+          - >-
+              The GKE control plane keeps a public endpoint, reachable only from the CIDR blocks of
+              `master_authorized_networks` (empty by default: no client outside Google Cloud). Add the address of your
+              workstation, VPN or CI runners, or set `private_endpoint = true` to reach it only from the VPC
+              (gcp/kubernetes/gke-single-region/terraform/cluster/variables.tf).
+          - >-
+              The Cloud SQL admin password and the component database passwords are generated by Terraform and kept in
+              its state: protect the state bucket (encryption, access) like a secret.
+      topology: combined
+      releases:
+          - id: camunda
+            release: camunda
+            namespace: camunda
+            layers:
+                - {layer: storage/gcp-cloudsql-rdbms}
+                - {layer: database/gcp-cloudsql-management}
+                - {layer: exposure/contour-https, when: {tls: [https]}}
+                - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
+                - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
+                - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}
+                - {layer: identity/oidc, when: {signIn: [oidc]}}
+                - {layer: components/hub}
+            appConfig:
+                - {fragment: orchestration/no-camunda-exporter}
+                - {fragment: orchestration/oidc-redirects, when: {tls: [https]}}
+                - {fragment: orchestration/oidc-audiences, when: {signIn: [oidc], managementPlane: [identity]}}
+                - {fragment: orchestration/oidc-audiences-hub, when: {signIn: [oidc], managementPlane: [hub]}}
+                - {fragment: orchestration/oidc-username-claim, when: {signIn: [oidc]}}
+                - {fragment: hub/oidc-username-claim, when: {signIn: [oidc]}}
+                - {fragment: orchestration/retention-rdbms}
+                - {fragment: hub/mail-sender}
+      placeholders:
+          CAMUNDA_DOMAIN: {kind: input}
+          DB_HOST: {kind: terraform-output, output: postgres_private_ip, script: gcp/kubernetes/gke-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_PORT: {kind: terraform-output, script: gcp/kubernetes/gke-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_IDENTITY_NAME: {kind: terraform-output, script: gcp/kubernetes/gke-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_IDENTITY_USERNAME: {kind: terraform-output, script: gcp/kubernetes/gke-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_WEBMODELER_NAME: {kind: terraform-output, script: gcp/kubernetes/gke-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_WEBMODELER_USERNAME: {kind: terraform-output, script: gcp/kubernetes/gke-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_ORCHESTRATION_NAME: {kind: terraform-output, script: gcp/kubernetes/gke-single-region-rdbms/procedure/vars-create-db.sh}
+          DB_ORCHESTRATION_USERNAME: {kind: terraform-output, script: gcp/kubernetes/gke-single-region-rdbms/procedure/vars-create-db.sh}
+          HUB_MAIL_FROM_ADDRESS: {kind: input}
+          HISTORY_RETENTION_TTL: {kind: input}
+          OIDC_ISSUER_URL: {kind: input}
+          OIDC_TOKEN_URL: {kind: input}
+          OIDC_AUTHORIZATION_URL: {kind: input}
+          OIDC_JWKS_URL: {kind: input}
+          IDENTITY_CLIENT_ID: {kind: input}
+          OPTIMIZE_CLIENT_ID: {kind: input}
+          ORCHESTRATION_CLIENT_ID: {kind: input}
+          CONNECTORS_CLIENT_ID: {kind: input}
+          CONNECTORS_TOKEN_SCOPE: {kind: input}
+          RESOURCE_SERVER_IDENTIFIER: {kind: input}
+          WEBMODELER_UI_CLIENT_ID: {kind: input}
+          WEBMODELER_API_CLIENT_ID: {kind: input}
+          IDENTITY_INITIAL_USER_EMAIL: {kind: input}
+          OIDC_USERNAME_CLAIM: {kind: input}
+          OIDC_ADMIN_USERNAME: {kind: input}
+      secrets:
+          - {name: orchestration-postgres-secret, keys: [password], createdBy: gcp/kubernetes/gke-single-region-rdbms/procedure/create-external-db-secrets.sh}
+          - {name: identity-postgres-secret, keys: [password], createdBy: gcp/kubernetes/gke-single-region-rdbms/procedure/create-external-db-secrets.sh}
+          - {name: webmodeler-postgres-secret, keys: [password], createdBy: gcp/kubernetes/gke-single-region-rdbms/procedure/create-external-db-secrets.sh}
+          - {name: webmodeler-secret, keys: [smtp-password], createdBy: gcp/kubernetes/gke-single-region/procedure/create-webmodeler-secret.sh}
+          - name: identity-secret-for-components
+            when: {signIn: [keycloak]}
+            keys:
+                - identity-first-user-password
+                - identity-optimize-client-token
+                - identity-connectors-client-token
+                - identity-orchestration-client-token
+            createdBy: you
+            note: >-
+                The reference procedures do not create it (only a CI test script does). Create it from your secret
+                manager: `identity-first-user-password` is the first user's password, the `*-client-token` keys the
+                secrets of the Keycloak clients Management Identity registers.
+          - name: identity-secret-for-components
+            when: {signIn: [oidc]}
+            keys: [identity-client-secret, optimize-client-secret, orchestration-client-secret, connectors-client-secret]
+            createdBy: generic/kubernetes/single-region/procedure/create-oidc-secrets.sh
+          - name: identity-secret-for-components
+            when: {managementPlane: [hub]}
+            keys: [hub-pusher-app-key, hub-pusher-app-secret]
+            createdBy: you
+            note: >-
+                Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across
+                upgrades.
+          - {name: keycloak-initial-admin, keys: [password], createdBy: generic/kubernetes/operator-based/keycloak/deploy.sh}
+          - name: camunda-c8-tls
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+          - name: zeebe-c8-tls-grpc
+            when: {tls: [https]}
+            keys: [tls.crt, tls.key]
+            createdBy: cert-manager, from the `kubernetes.io/tls-acme` annotation of the Ingress (the ClusterIssuer of the reference procedure)
+      bundle:
+          terraform: [gcp/kubernetes/gke-single-region-rdbms/terraform/cluster]
+          files:
+              - gcp/kubernetes/gke-single-region-rdbms/procedure
+              - gcp/kubernetes/gke-single-region-rdbms/manifests
+              - gcp/kubernetes/gke-single-region/procedure
+              - generic/kubernetes/single-region/procedure
+              - generic/kubernetes/operator-based/keycloak
+              - generic/kubernetes/operator-based/postgresql
+
 # Graph references this catalog does not generate yet, with the reason the generator gives.
 notGenerated:
-    - graphReference: aws-eks-multi-region-rdbms
-      match: {platform: [eks], regions: ['3']}
-      reason: >-
-          Experimental reference (three regions, Aurora Global Database). Its values are not curated into
-          layers yet; follow aws/kubernetes/eks-multi-region-rdbms directly.
-    - graphReference: aws-rosa-single-region
-      match: {platform: [rosa], regions: ['1']}
-      reason: >-
-          OpenShift Routes, SCC and service-CA layers (generic/openshift/single-region/helm-values) are not
-          curated yet.
-    - graphReference: aws-rosa-dual-region
-      match: {platform: [rosa], regions: ['2']}
-      reason: OpenShift dual-region layers are not curated yet.
-    - graphReference: gcp-gke
-      match: {platform: [gke]}
-      reason: >-
-          No reference architecture for Google Cloud: there is no Terraform to bundle, and the documentation
-          only gives load balancer settings for the Helm chart.
     - graphReference: aws-ecs-single-region
       match: {platform: [ecs], regions: ['1']}
       reason: Amazon ECS is not Kubernetes; its bundles are Terraform-only.
@@ -838,6 +1818,23 @@ notGenerated:
     - graphReference: aws-ec2-single-region
       match: {platform: [ec2]}
       reason: Amazon EC2 is not Kubernetes.
-    - graphReference: azure-aks-single-region-rdbms
-      match: {platform: [aks], regions: ['1'], storage: [rdbms]}
-      reason: Not curated in this catalog version; same layers as aks-single-region with an Azure PostgreSQL storage layer.
+    - graphReference: aws-eks-dual-region
+      match: {platform: [eks, rosa], regions: ['2'], storage: [rdbms]}
+      reason: >-
+          Dual-region deployments support Elasticsearch only: each region populates its own secondary storage
+          through the Camunda exporter, which a relational database cannot serve
+          (docs: concepts/multi-region/dual-region, limitations). Use three regions with RDBMS on Amazon EKS.
+    - graphReference: aws-eks-multi-region-rdbms
+      match: {platform: [eks], regions: ['3'], storage: [search]}
+      reason: >-
+          The three-region topology shares one relational database between the regions; no reference deploys
+          three regions with Elasticsearch or OpenSearch.
+    - graphReference: aws-rosa-dual-region
+      match: {platform: [rosa], regions: ['3']}
+      reason: No OpenShift reference spans three regions; the three-region topology is referenced on Amazon EKS only.
+    - graphReference: azure-aks-single-region
+      match: {platform: [aks], regions: ['2', '3']}
+      reason: No Azure reference spans several regions; the multi-region topologies are referenced on Amazon EKS and ROSA.
+    - graphReference: gcp-gke
+      match: {platform: [gke], regions: ['2', '3']}
+      reason: No Google Cloud reference spans several regions; the multi-region topologies are referenced on Amazon EKS and ROSA.

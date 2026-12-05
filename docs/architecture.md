@@ -30,6 +30,7 @@ The official Camunda docs for these references live at:
 |-----------|----------|
 | `aws/`    | EKS (single/dual/multi region, IRSA and RDBMS variants), ROSA HCP (single/dual region, RDBMS declination), ECS Fargate, EC2. Modules: `eks-cluster`, `aurora`, `aurora-global`, `aurora-global-member`, `opensearch`, `rosa-hcp`, `ecs`, `vpn`, `transit-gateway`, `transit-gateway-hub`, `transit-gateway-peering` |
 | `azure/`  | AKS (single region, with RDBMS variant). Modules: `aks`, `network`, `kms`, `postgres-db` |
+| `gcp/`    | GKE (single region, with RDBMS variant; validated offline, not deployed by CI yet). Modules: `gke`, `network`, `kms`, `postgres-db` |
 | `generic/`| Cloud-agnostic Kubernetes (single/dual region), OpenShift, operator-based (CNPG, ECK, Keycloak), Debian bare metal |
 | `local/`  | Kind (Kubernetes in Docker) for local development |
 
@@ -60,6 +61,7 @@ RDBMS secondary storage is available since 8.9 for the Orchestration Cluster (Op
 | Reference architecture | RDBMS backend |
 |------------------------|---------------|
 | `azure/kubernetes/aks-single-region-rdbms` | Azure Database for PostgreSQL Flexible Server |
+| `gcp/kubernetes/gke-single-region-rdbms` | Cloud SQL for PostgreSQL (private IP) |
 | `aws/kubernetes/eks-single-region-rdbms` | Amazon Aurora PostgreSQL |
 | `aws/openshift/rosa-hcp-single-region` (`no-domain-rdbms` declination) | CloudNativePG in-cluster PostgreSQL |
 | `local/kubernetes/kind-single-region` (`SECONDARY_STORAGE=postgres`) | CloudNativePG in-cluster PostgreSQL |

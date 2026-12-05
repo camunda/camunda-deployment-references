@@ -1,0 +1,1 @@
+../../gke-single-region/procedure/get-cluster-credentials.sh

@@ -17,7 +17,12 @@ Changes will appear here during the development cycle.
 ### Generic Kubernetes and local Kind
 
 - Added `generic/kubernetes/production-bundles` (`v1alpha1`): a catalog that maps Find Your Architecture answers to final merged Helm values for the EKS single-region, EKS single-region RDBMS, EKS dual-region and AKS single-region references, and a generator that bundles them with the reference Terraform, procedures, pinned chart and image digests, checksums and instructions. Application settings go into component `extraConfiguration`, and the generator refuses list merges that Helm would silently drop. The values are rendered by `helm template`, not deployed by CI yet. Example: `examples/eks-single-region`.
+- The production bundles cover every supported provider path: AKS RDBMS, ROSA single region (Elasticsearch and the CloudNativePG RDBMS declination, OpenShift Routes, SCC and service CA), ROSA dual-region (Submariner), EKS multi-region RDBMS (three releases, zone-aware partitioning, experimental) and the new GKE references. Choice sets no reference covers are refused with the product or reference constraint. One example per provider under `examples/`, regenerated with `tools/regenerate-examples.sh`. Still render-validated only.
 - Added `keycloak-grant-identity-admin-api.sh` to the operator-based Keycloak, run after the Camunda Helm install by the Kind deploy procedures and the AKS, EKS, ROSA and operator-based test workflows. It assigns the `kc-admin-api` client scope to Identity's `camunda-identity` client. Keycloak 26.8.2 requires it on the Admin REST API (CVE-2026-19688), and without it Management Identity stops at startup with HTTP 401 ([camunda/camunda#69230](https://github.com/camunda/camunda/issues/69230)).
+
+### Google Cloud
+
+- Added the Google GKE reference architectures `gcp/kubernetes/gke-single-region` (Elasticsearch in the cluster) and `gcp/kubernetes/gke-single-region-rdbms` (Cloud SQL for PostgreSQL as secondary storage), with the modules `gcp/modules/{network,gke,kms,postgres-db}`: a regional GKE cluster with private nodes, Workload Identity, Kubernetes Secrets encrypted with Cloud KMS and a control plane restricted to authorized networks, Cloud SQL with a private IP only, and Contour, cert-manager and external-dns on Cloud DNS. They are validated offline (`terraform validate`, tflint, trivy, checkov); no CI job deploys them yet.
 
 ### CI
 
