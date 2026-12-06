@@ -1,0 +1,22 @@
+{
+  "authorization": {
+    "sensitive": false,
+    "value": {}
+  },
+  "hub_authorization_enabled": {
+    "sensitive": false,
+    "value": true
+  },
+  "identity_service_connect": {
+    "sensitive": false,
+    "value": "management-identity"
+  },
+  "internal_url": {
+    "sensitive": false,
+    "value": "http://management-identity:8084"
+  },
+  "public_url": {
+    "sensitive": false,
+    "value": "https://camunda.example.com/identity"
+  }
+}

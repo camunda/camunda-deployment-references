@@ -10,7 +10,21 @@ resource "aws_rds_cluster" "aurora_cluster" {
   master_username = var.username
   database_name   = var.default_database_name
 
+  # Set to attach this cluster to an Aurora Global Database that was created from it
+  # (aws_rds_global_cluster with source_db_cluster_identifier). Without it, a plan after
+  # the attach shows the attribute going back to null, which would detach the cluster.
+  global_cluster_identifier = var.global_cluster_identifier
+
   iam_database_authentication_enabled = var.iam_auth_enabled
+
+  # Only for db.serverless instances. Without it the cluster stays provisioned.
+  dynamic "serverlessv2_scaling_configuration" {
+    for_each = var.serverlessv2_scaling_configuration == null ? [] : [var.serverlessv2_scaling_configuration]
+    content {
+      min_capacity = serverlessv2_scaling_configuration.value.min_capacity
+      max_capacity = serverlessv2_scaling_configuration.value.max_capacity
+    }
+  }
 
   # don't assign twice the roles, otherwise you may encounter conflicts
   iam_roles = var.iam_roles # only needed if wanted to grant access from Aurora to e.g. S3
@@ -27,6 +41,11 @@ resource "aws_rds_cluster" "aurora_cluster" {
 
   lifecycle {
     prevent_destroy = false
+
+    precondition {
+      condition     = var.instance_class != "db.serverless" || var.serverlessv2_scaling_configuration != null
+      error_message = "instance_class = db.serverless requires serverlessv2_scaling_configuration."
+    }
   }
 }
 

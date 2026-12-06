@@ -93,6 +93,13 @@ jobs:
                   done <<< "${{ steps.discover.outputs.dirs }}"
                   exit "$fail"
 
+            # Offline: fmt, init -lockfile=readonly, validate, test and tflint of every guided ECS
+            # stage, then its bundle contract and golden bundles. Mocked providers, no AWS.
+            - name: Validate the guided ECS reference and its bundle contract
+              env:
+                  VALIDATE_DIR: ${{ runner.temp }}/ecs-guided-validate
+              run: ./aws/containers/ecs-guided/test/validate.sh
+
             - name: Submit build status
               if: always()
               continue-on-error: true
