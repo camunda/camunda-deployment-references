@@ -117,6 +117,7 @@ class BuildTest(ReleaseTestCase):
         with self.assertRaisesRegex(release.ReleaseError, "two builds of 8.11.0 differ"):
             self.build()
         self.assertFalse(self.dist.exists())
+        self.assertTrue((self.tmp / "work" / "b").exists(), "the differing builds are kept for comparison")
 
     def test_tag_on_another_commit_is_refused(self):
         self.refs[TAG] = OTHER
@@ -137,6 +138,8 @@ class BuildTest(ReleaseTestCase):
     def test_bundle_count_must_match(self):
         with self.assertRaisesRegex(release.ReleaseError, "1 bundles, expected 558"):
             self.build(expect_bundles=558)
+        self.assertFalse(self.dist.exists())
+        self.assertFalse((self.tmp / "work").exists(), "a failed check removes the scratch builds")
 
     def test_expected_hashes_must_match(self):
         with self.assertRaisesRegex(release.ReleaseError, "expected " + "0" * 64):
