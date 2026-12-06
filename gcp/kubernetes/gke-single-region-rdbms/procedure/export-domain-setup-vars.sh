@@ -1,0 +1,1 @@
+../../gke-single-region/procedure/export-domain-setup-vars.sh

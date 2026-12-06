@@ -22,7 +22,8 @@ instructions into one bundle.
 | [`tools/bundle.py`](tools/bundle.py) | Reference implementation: check, resolve, merge, bundle, verify |
 | [`tools/validate-bundle.sh`](tools/validate-bundle.sh) | `helm lint`, `helm template` and render checks of a generated bundle |
 | [`tools/test_bundle.py`](tools/test_bundle.py) | Unit and regression tests (no Helm needed) |
-| [`examples/eks-single-region/`](examples/eks-single-region) | Example choices and the bundle generated from them |
+| [`tools/regenerate-examples.sh`](tools/regenerate-examples.sh) | Regenerate every example bundle and its zip from one reference commit |
+| [`examples/`](examples) | One example per provider: choices and the bundle generated from them |
 
 ## Quick start
 
@@ -49,15 +50,16 @@ The catalog is curated from these files. Source paths are relative to the reposi
 | Reference | Values files | Secondary storage | Sign-in | Exposure | Management databases | Notes |
 |---|---|---|---|---|---|---|
 | EKS single region | `aws/kubernetes/eks-single-region/helm-values/values-{domain,no-domain}.yml` | Amazon OpenSearch (anonymous from the VPC, 443) | Keycloak operator (`generic/kubernetes/operator-based/keycloak/camunda-keycloak-{domain,no-domain}-values.yml`) or external OIDC (`generic/kubernetes/single-region/helm-values/values-oidc*.yml`) | Contour + cert-manager + external-dns, or port-forward | Aurora PostgreSQL, Hub through the AWS JDBC wrapper | Hub disabled in the published values, enabled by CI |
-| EKS single region, IRSA | `aws/kubernetes/eks-single-region-irsa/helm-values/values-{domain,no-domain}.yml` | OpenSearch with IRSA (`aws.enabled: true`) | Keycloak / OIDC | Contour | Aurora with IAM auth, service accounts annotated | No graph option selects IRSA: not in the catalog |
+| EKS single region, IRSA | `aws/kubernetes/eks-single-region-irsa/helm-values/values-{domain,no-domain}.yml` | OpenSearch with IRSA (`aws.enabled: true`) | Keycloak / OIDC | Contour | Aurora with IAM auth, service accounts annotated | Not a target: no graph question tells it from `eks-single-region` (same platform, regions and storage). The `eks-single-region` bundles name it as the way to close the anonymous OpenSearch access |
 | EKS single region, RDBMS | `aws/kubernetes/eks-single-region-rdbms/helm-values/values-{domain,no-domain}.yml` | Aurora PostgreSQL (RDBMS exporter, Camunda exporter off) | Keycloak / OIDC | Contour or port-forward | Aurora | No Optimize |
 | EKS dual-region | `aws/kubernetes/eks-dual-region/helm-values/camunda-values.yml`, `region{0,1}/camunda-values.yml` | ECK Elasticsearch per region (`generic/kubernetes/operator-based/elasticsearch/camunda-elastic-values.yml`) | Basic only | Port-forward | None | One release per region; exporters in `env`; Optimize, Identity, Hub off |
-| EKS multi-region RDBMS | `aws/kubernetes/eks-multi-region-rdbms/helm-values/camunda-values.yml` | Aurora Global Database | Basic only | Port-forward | None | Experimental; excluded from yamlfmt; not curated |
+| EKS multi-region RDBMS | `aws/kubernetes/eks-multi-region-rdbms/helm-values/camunda-values.yml` | Aurora Global Database | Basic only | Port-forward | None | Experimental. Target `eks-multi-region-rdbms`: three releases, zone-aware partitioning with the reference's default zones (`london`, `paris`, `zurich`), replicas 2-2-1 |
 | AKS single region | `azure/kubernetes/aks-single-region/helm-values/values-{domain,no-domain}.yml` | ECK Elasticsearch in the cluster | Keycloak / OIDC | Contour | Azure PostgreSQL Flexible Server (`sslmode=require`) | |
-| AKS single region, RDBMS | `azure/kubernetes/aks-single-region-rdbms/helm-values/values-{domain,no-domain}.yml` | Azure PostgreSQL | Keycloak / OIDC | Contour | Azure PostgreSQL | Optimize off; not curated yet |
-| ROSA HCP single region | `generic/openshift/single-region/helm-values/{base,domain,no-domain,scc,no-scc,orchestration-route,connectors-route}.yml`; RDBMS through `generic/kubernetes/operator-based/postgresql/camunda-*-values.yml` (CloudNativePG) | ECK Elasticsearch, or CNPG PostgreSQL | Keycloak / OIDC | OpenShift Routes (`openshift-default` ingress class), service CA | CNPG | SCC on/off and Route layers have no graph question yet: not curated |
-| ROSA HCP dual-region | `generic/openshift/dual-region/helm-values/values-{base,region-0,region-1}.yml` | ECK per region | Basic | Submariner, no ingress | None | Exporters in `extraConfiguration` (not `env` as on EKS): not curated |
-| GKE | none | — | — | — | — | The graph lists `gcp-gke`, but the repository has no GKE Terraform or values; the product docs only give chart load balancer settings |
+| AKS single region, RDBMS | `azure/kubernetes/aks-single-region-rdbms/helm-values/values-{domain,no-domain}.yml` | Azure PostgreSQL | Keycloak / OIDC | Contour | Azure PostgreSQL | Optimize off. Target `aks-single-region-rdbms` |
+| ROSA HCP single region | `generic/openshift/single-region/helm-values/{base,domain,no-domain,scc,no-scc,orchestration-route,connectors-route}.yml`; RDBMS through `generic/kubernetes/operator-based/postgresql/camunda-*-values.yml` (CloudNativePG) | ECK Elasticsearch, or CNPG PostgreSQL | Keycloak / OIDC | OpenShift Routes (`openshift-default` ingress class), service CA | CNPG | Targets `rosa-single-region` and `rosa-single-region-rdbms` (the CI's `no-domain-rdbms` declination). SCC: always `force`, as CI deploys it (`no-scc.yml` is the chart default and not deployed by CI). Routes when `tls: https`, port-forward otherwise |
+| ROSA HCP dual-region | `generic/openshift/dual-region/helm-values/values-{base,region-0,region-1}.yml` | ECK per region | Basic | Submariner, no ingress | None | Target `rosa-dual-region`: exporters in `env` as on EKS, `adaptSecurityContext: force`, brokers advertise their clusterset names, a DNS gate init container |
+| GKE single region | `gcp/kubernetes/gke-single-region/helm-values/values-{domain,no-domain}.yml` (new) | ECK Elasticsearch in the cluster | Keycloak / OIDC | Contour | Cloud SQL for PostgreSQL, private IP (`sslmode=require`) | New reference, validated offline only (no CI deploys it). Target `gke-single-region` |
+| GKE single region, RDBMS | `gcp/kubernetes/gke-single-region-rdbms/helm-values/values-{domain,no-domain}.yml` (new) | Cloud SQL for PostgreSQL | Keycloak / OIDC | Contour | Cloud SQL | Optimize off. Target `gke-single-region-rdbms` |
 | Kind (local) | `local/kubernetes/kind-single-region/helm-values/values-{domain,no-domain,mkcert}.yml` | ECK or CNPG | Keycloak | mkcert TLS | CNPG | Development only, not a production target |
 
 Differences that shaped the layers:
@@ -66,7 +68,8 @@ Differences that shaped the layers:
   ROSA dual-region through `orchestration.extraConfiguration`; EKS/AKS put the Hub mail sender in
   `camundaHub.restapi.extraConfiguration` next to infrastructure values. The catalog moves every
   application setting into an `app-config/` fragment. The dual-region exporters stay in `env` because
-  they carry a `secretKeyRef`, which `extraConfiguration` (a ConfigMap) cannot.
+  they carry a `secretKeyRef`, which `extraConfiguration` (a ConfigMap) cannot; ROSA dual-region is
+  generated the same way.
 - **Overlays are combined three different ways today.** The procedures use `yq '. *+ load(...)'`
   (lists appended), CI uses `helm -f a -f b` (lists replaced), deploy-camunda appends unique items. The
   same pair of files gives three results. Bundles therefore ship merged values only.
@@ -74,8 +77,9 @@ Differences that shaped the layers:
   Keycloak `identity-secret-for-components` is only created by a CI script
   (`generic/kubernetes/single-region/tests/procedure/create-keycloak-identity-secret.sh`). The bundle
   README says so and asks the user to create it.
-- **Gaps:** no RDBMS variant on dual-region (by design); no Google Cloud reference; IRSA and OpenShift
-  SCC/Route choices have no graph question; the published EKS/AKS values disable Hub while CI enables it.
+- **Gaps:** no RDBMS variant on dual-region (by design); no multi-region reference outside AWS; IRSA and
+  OpenShift SCC have no graph question (SCC is always `force`, as CI deploys it; IRSA is not generated);
+  the published EKS/AKS values disable Hub while CI enables it.
 
 ## The contract (`catalog.yml`)
 
@@ -95,7 +99,7 @@ cannot express.
 | `appConfig` | Application configuration fragments: component, `extraConfiguration` values path, file name, source |
 | `placeholders` | `${NAME}` placeholders with a description and an example used only for validation |
 | `targets` | One per reference architecture: graph match, options with support status, refusal reasons, notes and `securityNotes` (shown in the bundle README; a `{when, text}` note only when its condition holds), releases (ordered layers and fragments, each with an optional `when`), where each placeholder comes from, which Secrets the values reference and who creates them, which reference paths go into the bundle |
-| `notGenerated` | Graph references with no target yet, and the reason |
+| `notGenerated` | Choice sets no reference architecture covers (a platform, region count and storage the graph allows), with the product or reference constraint that refuses them |
 
 ### Rules `check` enforces
 
@@ -103,8 +107,18 @@ cannot express.
   **no** `image` of a component (the catalog pins them), **no** `global.topology`, **no** credential in
   clear (a key or env name ending in password, secret, token, credentials or private key must be an
   `existingSecret`/`secretKeyRef`).
+  - One image is allowed: an `orchestration.initContainers[*].image` that is exactly the chart's
+    `camundaPlatform.imageByParams` template for the Orchestration Cluster. The chart renders init
+    containers through `tpl`, so the container runs the image the catalog pins, digest included (the
+    cross-region DNS gate of the multi-region targets).
+  - Not a credential: an env value that is the `mountPath` of a volume in the same values (a key file
+    mounted from a Secret, as the OpenShift gRPC TLS key), and the Route annotation
+    `route.openshift.io/destination-ca-certificate-secret`, which names a Secret.
 - Fragments are mappings targeting a `*.extraConfiguration` values path of a known component.
-- Placeholders are `${NAME}` and declared; a bare `$` is refused because `envsubst` would expand it.
+- Placeholders are `${NAME}` and declared; any other `$` is refused because `envsubst` would expand it,
+  except the forms `envsubst` with an explicit variable list leaves alone and the container needs at
+  runtime: `$(` (a Kubernetes dependent variable such as `$(K8S_NAME)`, or a shell command substitution)
+  and `$name` in lower case (a shell variable of an init container script). `${name:-default}` is refused.
 - Every id a target names exists; every `when` uses known choices and options; every `derivedFrom`,
   reference and bundle path exists; a `combined` target has exactly one release.
 - A release that turns off the built-in Camunda exporter (`autoconfigure-camunda-exporter: false`)
@@ -189,10 +203,20 @@ share one implementation later, the semantics above are what it has to keep.
 | Topology | Generated | Releases |
 |---|---|---|
 | `combined` | yes | One release (`camunda`) holding every enabled component |
-| `multi-cluster` | yes (EKS dual-region) | One combined release per region, each with its namespace and kube context; per-region layers add the zone index |
+| `multi-cluster` | yes (EKS and ROSA dual-region, EKS multi-region RDBMS) | One combined release per region, each with its namespace and kube context, all forming one Orchestration Cluster; per-region layers add the zone (index on dual-region, name on the zone-aware multi-region) and the advertised host |
 | `split` (separate Hub, Orchestration, Optimize releases, `global.topology`) | **no** | Refused: documented for the product, but no reference architecture here deploys or tests it |
 
 A choices file may set `topology:`; it must equal the target's, otherwise the generation fails.
+
+The namespaces, kube contexts, zone names and cluster IDs of the multi-cluster targets are the defaults
+of the reference procedures, written into the values (advertised hosts) and into `deploy-helm.sh`. A
+bundle README says so; with other names, the user edits both.
+
+| Target | Releases (namespace, kube context) | Cross-cluster |
+|---|---|---|
+| `eks-dual-region` | `camunda-london` on `cluster-london`, `camunda-paris` on `cluster-paris` | CoreDNS forwarding between the VPCs |
+| `rosa-dual-region` | `camunda-cluster-region-0` on `cluster-region-0`, `camunda-cluster-region-1` on `cluster-region-1` | Submariner (`*.svc.clusterset.local`) |
+| `eks-multi-region-rdbms` | `camunda` on `cluster-london`, `cluster-paris`, `cluster-zurich` | Submariner, Transit Gateway; one Aurora Global Database |
 
 ## Bundle layout
 
@@ -249,18 +273,25 @@ version equals `graph.version`; a mismatch means the catalog has not been mapped
 
 Refused with a reason, never generated: `split` topology; built-in sign-in with Management Identity or
 Hub; external OIDC without HTTPS; Optimize without Management Identity or with RDBMS storage; browser
-design without Hub; dual-region with any sign-in but basic, TLS ingress, Optimize, Identity, Hub or
-without Connectors; backups on single-region targets (no backup bucket in those references); ROSA,
-GKE, ECS, EC2, EKS multi-region and AKS RDBMS (`notGenerated`). Run `matrix` for the full list.
+design without Hub; dual- and multi-region with any sign-in but basic, TLS ingress, Optimize, Identity,
+Hub or without Connectors; backups where the reference creates no backup bucket; RDBMS on two regions
+(dual-region supports Elasticsearch only); Elasticsearch or OpenSearch on three regions; more than one
+region on AKS, GKE, and three on ROSA (no reference); ECS and EC2 (not Kubernetes). Run `matrix` for the
+full list of each target.
 
 ## Follow-ups
 
 - A CI job that deploys a generated bundle, so a target can become `validated` (today: `reference`).
 - Retention: the fragments set the minimum age or TTL, but `weeks` and `years` render the same values;
   the user picks the duration. Long retention with Optimize needs sizing guidance.
-- Curate AKS RDBMS, ROSA single/dual-region (Routes, SCC, service CA) and EKS multi-region RDBMS.
-- Graph questions for IRSA and OpenShift SCC, or a documented default.
+- Graph questions for IRSA and OpenShift SCC; until then SCC is always `force` and IRSA is not generated.
+- The basic-authentication targets (dual- and multi-region) keep the chart's initial users, whose
+  passwords the chart writes into ConfigMaps: the bundle README says to replace them. A chart option to
+  read them from a Secret would close it.
 - Create `identity-secret-for-components` for Keycloak outside CI (today only a CI script does).
 - Terraform inputs (region, names, backend) are copied as the reference has them; generating them from
   the graph is the later Terraform-generation task.
-- A Google Cloud reference architecture before `gcp-gke` can be generated.
+- Deploy the new GKE reference in CI (`gcp/kubernetes/gke-single-region`): it is validated offline only.
+- The Find Your Architecture graph lists `gcp-gke` as guidance without Terraform, and ROSA with
+  Elasticsearch only; its references can name the GKE reference and the ROSA RDBMS declination. That does
+  not change option ids or the graph version this catalog maps.

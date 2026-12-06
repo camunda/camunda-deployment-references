@@ -1,0 +1,10 @@
+---
+# Region 2 of the multi-region Orchestration Cluster: zone zurich. Brokers advertise the
+# clusterset name Submariner publishes, <pod>.<cluster ID>.<service>.<namespace>.svc.clusterset.local.
+
+orchestration:
+    partitioning:
+        zone: zurich
+    env:
+        - name: CAMUNDA_CLUSTER_NETWORK_ADVERTISEDHOST
+          value: $(K8S_NAME).zurich.camunda-zeebe-zurich.camunda.svc.clusterset.local.
