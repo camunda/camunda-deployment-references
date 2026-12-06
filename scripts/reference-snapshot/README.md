@@ -246,7 +246,17 @@ echo "<zip sha256>  camunda-reference-8.11-8.11.0.zip" | sha256sum -c
 node src/components/GuidedDeployment/snapshot.js pin --from camunda-reference-8.11-8.11.0.zip \
   --url https://github.com/camunda/camunda-deployment-references/releases/download/8.11.0/camunda-reference-8.11-8.11.0.zip
 node src/components/GuidedDeployment/snapshot.js fetch --require
+node src/components/GuidedDeployment/generate.js      # the coverage partial, _generated/_downloads.md
+# record the new goldens in snapshot-golden.json (DOWNLOADS.md, step 4)
+GUIDED_REQUIRE_SNAPSHOT=1 npx jest src/components/GuidedDeployment
 ```
+
+The docs build runs only `snapshot.js fetch`: the coverage partial
+(`docs/self-managed/reference-architecture/guided/_generated/_downloads.md`) and
+`snapshot-golden.json` are committed, and only these steps move them to the new snapshot. For the
+goldens, run the reference generators of the released tag for the choice sets that
+`snapshot-golden.json` names and compare their zips with the docs' zips byte for byte. Commit
+`snapshot.pin.json`, the partial and `snapshot-golden.json` together.
 
 Then check the diff of `snapshot.pin.json`:
 
