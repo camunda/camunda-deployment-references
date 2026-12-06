@@ -200,11 +200,14 @@ def build_release(dist, tag, commit, expect_bundles, expect_zip=None, expect_man
         print(f"== build {variant}", flush=True)
         run_build(out, tag, commit, vendor_cache, variant)
     if tree_bytes(a) != tree_bytes(b):
+        # Kept for the comparison; every other outcome removes the scratch builds.
         raise ReleaseError(f"two builds of {tag} differ: compare {a} and {b}")
-    print("== two builds identical; verify", flush=True)
-    facts = check_snapshot(a, tag, commit, expect_bundles, expect_zip, expect_manifest)
-    assets = package(a, dist, tag, commit, facts)
-    shutil.rmtree(work)
+    try:
+        print("== two builds identical; verify", flush=True)
+        facts = check_snapshot(a, tag, commit, expect_bundles, expect_zip, expect_manifest)
+        assets = package(a, dist, tag, commit, facts)
+    finally:
+        shutil.rmtree(work)
     return facts, assets
 
 
@@ -272,8 +275,9 @@ def publish(dist, tag, commit, expect_zip, expect_manifest, really=False):
         check, create = publish_commands(dist, release, notes)
         if not really:
             print("dry run, nothing sent. With --publish, release.py would run:")
-            for cmd in (check, create):
+            for cmd in (check, create[:-1] + ["<release notes>"]):
                 print("  " + " ".join(cmd))
+            print("Release notes:\n" + release_notes(release))
             return release
         r = subprocess.run(check, capture_output=True, text=True, check=False)
         if r.returncode != 0:
