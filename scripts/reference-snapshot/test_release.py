@@ -173,6 +173,26 @@ class BuildTest(ReleaseTestCase):
             self.build()
         self.assertTrue((self.dist / "keep.txt").exists())
 
+    def test_refuses_to_replace_a_snapshot_build_output(self):
+        # snapshot.py build writes a SHA256SUMS too: that alone does not make a directory a release.
+        name, _, _ = fixture_snapshot(self.dist)
+        with self.assertRaisesRegex(release.ReleaseError, "holds no release assets"):
+            self.build()
+        self.assertTrue((self.dist / name / "manifest.json").exists())
+
+    def test_replaces_a_previous_release(self):
+        self.build()
+        self.build()
+        self.assertTrue(release.is_release_dir(self.dist))
+
+    def test_failed_build_removes_the_scratch(self):
+        def failing(out, tag, commit, vendor_cache, variant):
+            raise release.ReleaseError(f"snapshot.py build ({variant}) failed with exit 1")
+        release.run_build = failing
+        with self.assertRaisesRegex(release.ReleaseError, "failed with exit 1"):
+            self.build()
+        self.assertFalse((self.tmp / "work").exists())
+
 
 class PublishTest(ReleaseTestCase):
     def setUp(self):
@@ -246,6 +266,15 @@ class PublishTest(ReleaseTestCase):
         (self.dist / f"{self.name}-reference.zip").write_bytes(b"tampered")
         with self.assertRaisesRegex(release.ReleaseError, "does not match SHA256SUMS"):
             self.publish(really=True)
+        self.assertEqual(self.gh_calls(), [])
+
+    def test_malformed_checksums_stop_before_any_gh_call(self):
+        sums = self.dist / "SHA256SUMS"
+        good = sums.read_text()
+        for bad in (good + "\n", good + "deadbeef x\n", good.replace("  ", " ", 1)):
+            sums.write_text(bad)
+            with self.subTest(bad=bad[-40:]), self.assertRaisesRegex(release.ReleaseError, "malformed line"):
+                self.publish(really=True)
         self.assertEqual(self.gh_calls(), [])
 
     def test_extra_file_stops_before_any_gh_call(self):
