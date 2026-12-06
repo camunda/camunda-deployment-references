@@ -34,6 +34,9 @@ done
 
 mkdir -p "$SCRATCH"
 SCRATCH="$(cd "$SCRATCH" && pwd)"
+# The second render runs in $SCRATCH, which CI puts outside the checkout: asdf shims resolve
+# the pinned tools from .tool-versions in the working directory.
+cp "$REPO/.tool-versions" "$SCRATCH/.tool-versions"
 export TEST_TMPDIR="$SCRATCH/tmp" BUNDLE_SCRATCH="$SCRATCH/wiring"
 mkdir -p "$TEST_TMPDIR"
 
