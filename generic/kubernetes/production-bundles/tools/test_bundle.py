@@ -18,11 +18,17 @@ import bundle
 import yaml
 
 EXAMPLE = bundle.CATALOG_DIR / "examples" / "eks-single-region"
+EXAMPLES = sorted(p.parent for p in (bundle.CATALOG_DIR / "examples").glob("*/choices.yml"))
 
 # The choices of the EKS example; tests change one answer at a time.
 BASE = {
     "platform": "eks", "regions": "1", "storage": "search", "signIn": "keycloak", "tls": "https",
     "connect": "yes", "analyze": "yes", "design": "yes", "managementPlane": "hub",
+    "retention": "weeks", "backup": "none",
+}
+MULTI = {
+    "platform": "eks", "regions": "3", "storage": "rdbms", "signIn": "builtin", "tls": "http",
+    "connect": "yes", "analyze": "no", "design": "no", "managementPlane": "none",
     "retention": "weeks", "backup": "none",
 }
 DUAL = {
@@ -78,6 +84,28 @@ class CatalogTest(unittest.TestCase):
         self.assertIn("component enablement comes from the `components` rules", errors)
         self.assertIn("credential in clear", errors)
         self.assertIn("split topologies are not generated", errors)
+
+    def test_runtime_dollars_and_mounted_key_files(self):
+        # `$(` and lower-case shell variables reach the container untouched by envsubst; any other `$` is refused.
+        self.assertEqual(bundle.bare_dollars({"a": "$(K8S_NAME).x", "b": "$(( $(date +%s) + 1 ))", "c": 'echo "$host"', "d": "${CAMUNDA_DOMAIN}"}), [])
+        for text in ("${timeout:-720}", "$HOME", "${X:-1}", "cost: 5$"):
+            self.assertEqual(bundle.bare_dollars({"a": text}), [text])
+        # An env value that is the mountPath of a volume names a key file mounted from a Secret.
+        mounted = {"env": [{"name": "SSL_CERTIFICATEPRIVATEKEY", "value": "/certs/tls.key"}],
+                   "extraVolumeMounts": [{"name": "key", "mountPath": "/certs/tls.key"}]}
+        self.assertEqual(bundle.literal_secrets(mounted), [])
+        self.assertEqual(bundle.literal_secrets({"env": [{"name": "SSL_CERTIFICATEPRIVATEKEY", "value": "/certs/tls.key"}]}), ["env[name=SSL_CERTIFICATEPRIVATEKEY]"])
+        # The Route annotation names a Secret; any other annotation ending in `secret` is a credential.
+        self.assertEqual(bundle.literal_secrets({"annotations": {"route.openshift.io/destination-ca-certificate-secret": "cert"}}), [])
+        self.assertEqual(bundle.literal_secrets({"annotations": {"example.com/client-secret": "s3cr3t"}}), ["annotations.example.com/client-secret"])
+
+    def test_only_the_pinned_image_runs_in_init_containers(self):
+        catalog = copy.deepcopy(self.catalog)
+        layer = catalog.layers["topology/eks-multi-region"]["content"]
+        self.assertEqual(layer["orchestration"]["initContainers"][0]["image"], bundle.ORCHESTRATION_IMAGE_TEMPLATE)
+        self.assertEqual(bundle.check_catalog(catalog), [])
+        layer["orchestration"]["initContainers"][0]["image"] = "busybox:latest"
+        self.assertTrue(any("images are pinned by the catalog" in e for e in bundle.check_catalog(catalog)))
 
     def test_chart_pin_drift_in_the_working_tree_is_a_warning(self):
         # Renovate bumps build-camunda-chart.sh on its own: that must not fail every pull request.
@@ -196,9 +224,15 @@ class ResolveTest(unittest.TestCase):
     def test_target_refusals(self):
         self.refused({**BASE, "backup": "create"}, "creates no backup bucket")
         self.refused({**DUAL, "tls": "https"}, "exposes no ingress")
-        self.refused({**BASE, "platform": "rosa"}, "OpenShift Routes")
-        self.refused({**BASE, "platform": "gke"}, "No reference architecture for Google Cloud")
-        self.refused({**BASE, "platform": "aks", "storage": "rdbms"}, "Not curated")
+        self.refused({**BASE, "platform": "rosa", "regions": "3"}, "No OpenShift reference spans three regions")
+        self.refused({**BASE, "platform": "gke", "regions": "2"}, "No Google Cloud reference spans several regions")
+        self.refused({**BASE, "platform": "aks", "regions": "3"}, "No Azure reference spans several regions")
+        self.refused({**DUAL, "storage": "rdbms"}, "Dual-region deployments support Elasticsearch only")
+        self.refused({**DUAL, "platform": "rosa", "storage": "rdbms"}, "Dual-region deployments support Elasticsearch only")
+        self.refused({**MULTI, "storage": "search"}, "shares one relational database")
+        self.refused({**BASE, "platform": "ecs"}, "not Kubernetes")
+        self.refused({**MULTI, "signIn": "keycloak"}, "basic authentication only")
+        self.refused({**BASE, "platform": "rosa", "storage": "rdbms"}, "optimize-needs-search")
         self.refused({k: v for k, v in BASE.items() if k != "retention"}, "missing choices: retention")
 
     def test_topologies(self):
@@ -308,7 +342,14 @@ class ResolveTest(unittest.TestCase):
     def test_every_accepted_combination_resolves_cleanly(self):
         result = bundle.matrix(self.catalog)
         counts = {t["id"]: len(t["accepted"]) for t in result["targets"]}
-        self.assertEqual(counts, {"eks-single-region": 72, "eks-single-region-rdbms": 36, "eks-dual-region": 2, "aks-single-region": 72})
+        self.assertEqual(counts, {
+            "eks-single-region": 72, "eks-single-region-rdbms": 36, "eks-dual-region": 2, "eks-multi-region-rdbms": 2,
+            "aks-single-region": 72, "aks-single-region-rdbms": 36,
+            "rosa-single-region": 72, "rosa-single-region-rdbms": 36, "rosa-dual-region": 2,
+            "gke-single-region": 72, "gke-single-region-rdbms": 36,
+        })
+        # Every target names its provider, and every provider of the graph has at least one target.
+        self.assertEqual({t["provider"] for t in self.catalog.data["targets"]}, {"aws", "azure", "gcp"})
         for target in result["targets"]:
             for item in target["accepted"]:
                 plan = bundle.resolve(self.catalog, item["choices"])
@@ -319,6 +360,118 @@ class ResolveTest(unittest.TestCase):
                         if key == "extraConfiguration":
                             names = [i["file"] for i in child]
                             self.assertEqual(len(names), len(set(names)), (item["choices"], path))
+
+
+class ProviderTargetTest(unittest.TestCase):
+    """What each provider's targets add on top of the EKS layers."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog = bundle.load_catalog()
+
+    def resolve(self, **changes):
+        return bundle.resolve(self.catalog, {**BASE, **changes})
+
+    def test_multi_region_releases_form_one_zone_aware_cluster(self):
+        plan = bundle.resolve(self.catalog, MULTI)
+        self.assertEqual(plan.target["id"], "eks-multi-region-rdbms")
+        self.assertEqual([(r["id"], r["namespace"], r["kubeContext"]) for r in plan.releases],
+                         [("region-0", "camunda", "cluster-london"), ("region-1", "camunda", "cluster-paris"), ("region-2", "camunda", "cluster-zurich")])
+        partitioning = [r["values"]["orchestration"]["partitioning"] for r in plan.releases]
+        self.assertEqual([p["zone"] for p in partitioning], ["london", "paris", "zurich"])
+        # One topology, described identically in every region; no zone holds half the replicas.
+        self.assertEqual(len({json.dumps(p["zones"]) for p in partitioning}), 1)
+        replicas = [z["numberOfReplicas"] for z in partitioning[0]["zones"]]
+        self.assertEqual(sum(replicas), int(plan.releases[0]["values"]["orchestration"]["replicationFactor"]))
+        self.assertTrue(all(2 * r < sum(replicas) for r in replicas))
+        for release, zone in zip(plan.releases, ["london", "paris", "zurich"]):
+            orchestration = release["values"]["orchestration"]
+            env = {e["name"]: e.get("value") for e in orchestration["env"]}
+            self.assertEqual(env["CAMUNDA_CLUSTER_NETWORK_ADVERTISEDHOST"], f"$(K8S_NAME).{zone}.camunda-zeebe-{zone}.camunda.svc.clusterset.local.")
+            self.assertEqual(orchestration["initContainers"][0]["image"], bundle.ORCHESTRATION_IMAGE_TEMPLATE)
+            self.assertNotIn("logLevel", orchestration)
+            self.assertEqual(orchestration["data"]["secondaryStorage"]["rdbms"]["url"], "${CAMUNDA_RDBMS_URL}")
+            self.assertEqual(release["values"]["global"]["security"]["authentication"]["method"], "basic")
+        self.assertEqual([s["name"] for s in plan.secrets], ["camunda-rdbms-secret"])
+        self.assertIn("demo", " ".join(plan.support["securityNotes"]))
+        self.assertTrue(any("EXPERIMENTAL" in n for n in plan.support["notes"]))
+
+    def test_rosa_dual_region_follows_the_openshift_reference(self):
+        plan = bundle.resolve(self.catalog, {**DUAL, "platform": "rosa"})
+        self.assertEqual([(r["namespace"], r["kubeContext"]) for r in plan.releases],
+                         [("camunda-cluster-region-0", "cluster-region-0"), ("camunda-cluster-region-1", "cluster-region-1")])
+        for i, release in enumerate(plan.releases):
+            values = release["values"]
+            self.assertEqual(values["global"]["compatibility"]["openshift"]["adaptSecurityContext"], "force")
+            self.assertEqual(values["orchestration"]["partitioning"], {"numberOfZones": 2, "zoneIndex": i})
+            env = {e["name"]: e.get("value") for e in values["orchestration"]["env"]}
+            # Region 0 is the ACM hub: Submariner knows it as `local-cluster`, whatever the cluster is called.
+            cluster_id = "local-cluster" if i == 0 else "cluster-region-1"
+            self.assertEqual(env["CAMUNDA_CLUSTER_NETWORK_ADVERTISEDHOST"],
+                             f"$(K8S_NAME).{cluster_id}.camunda-zeebe.camunda-cluster-region-{i}.svc.clusterset.local")
+        self.assertTrue(any("CLUSTER_0='local-cluster'" in n for n in plan.support["notes"]))
+        self.assertIn("generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh",
+                      {p["source"].get("script") for p in plan.placeholders})
+
+    def test_rosa_single_region_uses_routes_and_operators(self):
+        values = self.resolve(platform="rosa").releases[0]["values"]
+        self.assertEqual(values["global"]["ingress"]["className"], "openshift-default")
+        self.assertEqual(values["global"]["compatibility"]["openshift"]["adaptSecurityContext"], "force")
+        grpc = values["orchestration"]["ingress"]["grpc"]
+        self.assertEqual(grpc["tls"]["secretName"], "camunda-platform-router-tls")
+        self.assertEqual(grpc["annotations"]["route.openshift.io/termination"], "reencrypt")
+        self.assertEqual(values["identity"]["externalDatabase"]["host"], "pg-identity-rw")
+        self.assertEqual(values["camundaHub"]["restapi"]["externalDatabase"]["host"], "pg-hub-rw")
+        plan = self.resolve(platform="rosa")
+        secrets = {s["name"]: s for s in plan.secrets}
+        self.assertIn("camunda-platform-service-ca", secrets)
+        # Secrets referenced as a whole (`secretName`) are listed too: the router certificate the gRPC Route carries.
+        self.assertEqual(secrets["camunda-platform-router-tls"]["keys"], ["tls.crt", "tls.key"])
+        self.assertIn("copy-router-tls-secret.sh", secrets["camunda-platform-router-tls"]["createdBy"])
+        self.assertIn("camunda-platform-internal-service-certificate", secrets)
+        # The steps of the reference CI, HTTP/2 on the IngressController first.
+        routes = next(n for n in plan.support["notes"] if "OpenShift Routes" in n)
+        self.assertLess(routes.index("enable-ingress-http2.sh"), routes.index("copy-router-tls-secret.sh"))
+        no_domain = self.resolve(platform="rosa", tls="http").releases[0]["values"]
+        self.assertNotIn("ingress", no_domain["global"])
+        self.assertNotIn("camunda-platform-service-ca", [s["name"] for s in self.resolve(platform="rosa", tls="http").secrets])
+        rdbms = self.resolve(platform="rosa", storage="rdbms", analyze="no")
+        self.assertEqual(rdbms.target["id"], "rosa-single-region-rdbms")
+        self.assertEqual(rdbms.releases[0]["values"]["orchestration"]["data"]["secondaryStorage"]["rdbms"]["url"], "jdbc:postgresql://pg-camunda-rw:5432/camunda")
+        self.assertEqual(rdbms.support["options"]["tls"]["status"], "reference")
+        # deploy.sh only creates pg-camunda when the filter names it.
+        self.assertTrue(any("CLUSTER_FILTER=pg-camunda," in n for n in rdbms.support["notes"]))
+
+    def test_tls_secrets_of_the_ingress_are_declared(self):
+        for platform in ("eks", "aks", "gke"):
+            names = {s["name"]: s for s in self.resolve(platform=platform).secrets}
+            self.assertIn("cert-manager", names["camunda-c8-tls"]["createdBy"])
+            self.assertIn("zeebe-c8-tls-grpc", names)
+            self.assertNotIn("camunda-c8-tls", {s["name"] for s in self.resolve(platform=platform, tls="http").secrets})
+        # `-` is the OpenShift Ingress Operator's certificate, not a Secret of the namespace.
+        self.assertEqual(bundle.secret_refs({"tls": {"secretName": "-"}}), set())
+        self.assertEqual(bundle.secret_refs({"tls": {"secretName": "x"}}), {("x", bundle.WHOLE_SECRET)})
+
+    def test_aks_and_gke_rdbms_use_their_managed_postgresql(self):
+        for platform, target, script in (
+            ("aks", "aks-single-region-rdbms", "azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh"),
+            ("gke", "gke-single-region-rdbms", "gcp/kubernetes/gke-single-region-rdbms/procedure/vars-create-db.sh"),
+        ):
+            plan = self.resolve(platform=platform, storage="rdbms", analyze="no")
+            self.assertEqual(plan.target["id"], target)
+            rdbms = plan.releases[0]["values"]["orchestration"]["data"]["secondaryStorage"]["rdbms"]
+            self.assertTrue(rdbms["url"].endswith("?sslmode=require"))
+            self.assertEqual(rdbms["secret"]["existingSecret"], "orchestration-postgres-secret")
+            self.assertEqual({p["source"].get("script") for p in plan.placeholders if p["name"].startswith("DB_")}, {script})
+            self.assertEqual(plan.components["optimize"], False)
+
+    def test_gke_is_a_reference_validated_offline_only(self):
+        plan = self.resolve(platform="gke")
+        self.assertEqual(plan.target["provider"], "gcp")
+        self.assertEqual(plan.target["bundle"]["terraform"], ["gcp/kubernetes/gke-single-region/terraform/cluster"])
+        self.assertNotIn("validated", {o["status"] for o in plan.support["options"].values()})
+        self.assertTrue(any("validated offline only" in n for n in plan.support["notes"]))
+        self.assertEqual(plan.releases[0]["values"]["global"]["ingress"]["className"], "contour")
 
 
 @unittest.skipUnless(shutil.which("envsubst") and shutil.which("bash"), "needs bash and envsubst")
@@ -430,7 +583,14 @@ class DeployChartCheckTest(unittest.TestCase):
 
 
 class ExampleTest(unittest.TestCase):
-    """The committed EKS example is exactly what the generator writes, `reference/` aside."""
+    """Each committed example is exactly what the generator writes, `reference/` aside."""
+
+    def test_there_is_an_example_per_provider(self):
+        providers = set()
+        for example in EXAMPLES:
+            choices, _, _ = bundle.read_choices(example / "choices.yml")
+            providers.add(bundle.select_target(bundle.load_catalog(), {k: str(v) for k, v in choices.items()})["provider"])
+        self.assertEqual(providers, {"aws", "azure", "gcp"})
 
     def test_every_bundle_carries_the_chart_build_script(self):
         lock = json.loads((EXAMPLE / "bundle" / "camunda-bundle.lock.json").read_text())
@@ -441,19 +601,20 @@ class ExampleTest(unittest.TestCase):
         self.assertIn(f"reference/{bundle.CHART_BUILD_SCRIPT}", files)
         self.assertIn("fixed namespace and kube context", files["README.md"][0].decode())
 
-    def test_example_is_up_to_date(self):
-        lock = json.loads((EXAMPLE / "bundle" / "camunda-bundle.lock.json").read_text())
-        commit = lock["reference"]["commit"]
-        if subprocess.run(["git", "-C", str(bundle.REPO_ROOT), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True, check=False).returncode:
-            self.skipTest(f"reference commit {commit} not in this clone (shallow checkout)")
-        choices, topology, graph_version = bundle.read_choices(EXAMPLE / "choices.yml")
-        _, files = bundle.build_bundle(bundle.load_catalog(), choices, commit, topology, graph_version=graph_version)
-        committed = sorted(p.relative_to(EXAMPLE / "bundle").as_posix() for p in (EXAMPLE / "bundle").rglob("*") if p.is_file())
-        self.assertEqual(committed, sorted(p for p in files if not p.startswith("reference/")))
-        for path in committed:
-            self.assertEqual((EXAMPLE / "bundle" / path).read_bytes(), files[path][0],
-                             f"{path} is stale: run the command in examples/eks-single-region/README.md")
-
+    def test_examples_are_up_to_date(self):
+        for example in EXAMPLES:
+            with self.subTest(example=example.name):
+                lock = json.loads((example / "bundle" / "camunda-bundle.lock.json").read_text())
+                commit = lock["reference"]["commit"]
+                if subprocess.run(["git", "-C", str(bundle.REPO_ROOT), "cat-file", "-e", f"{commit}^{{commit}}"], capture_output=True, check=False).returncode:
+                    self.skipTest(f"reference commit {commit} not in this clone (shallow checkout)")
+                choices, topology, graph_version = bundle.read_choices(example / "choices.yml")
+                _, files = bundle.build_bundle(bundle.load_catalog(), choices, commit, topology, graph_version=graph_version)
+                committed = sorted(p.relative_to(example / "bundle").as_posix() for p in (example / "bundle").rglob("*") if p.is_file())
+                self.assertEqual(committed, sorted(p for p in files if not p.startswith("reference/")))
+                for path in committed:
+                    self.assertEqual((example / "bundle" / path).read_bytes(), files[path][0],
+                                     f"{example.name}/bundle/{path} is stale: run tools/regenerate-examples.sh (examples/README.md)")
 
 if __name__ == "__main__":
     unittest.main()

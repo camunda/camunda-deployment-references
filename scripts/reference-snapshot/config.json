@@ -27,7 +27,15 @@
     "aws/kubernetes/eks-single-region/terraform/cluster",
     "aws/kubernetes/eks-single-region-rdbms/terraform/cluster",
     "aws/kubernetes/eks-dual-region/terraform/clusters",
-    "azure/kubernetes/aks-single-region"
+    "aws/kubernetes/eks-multi-region-rdbms/terraform/clusters",
+    "aws/openshift/rosa-hcp-single-region/terraform/cluster",
+    "aws/openshift/rosa-hcp-dual-region/terraform/clusters",
+    "aws/openshift/rosa-hcp-dual-region/terraform/peering",
+    "aws/openshift/rosa-hcp-dual-region/terraform/backup_bucket",
+    "azure/kubernetes/aks-single-region",
+    "azure/kubernetes/aks-single-region-rdbms",
+    "gcp/kubernetes/gke-single-region/terraform/cluster",
+    "gcp/kubernetes/gke-single-region-rdbms/terraform/cluster"
   ],
   "lockOverlays": "scripts/reference-snapshot/locks",
   "vendor": {
@@ -78,6 +86,15 @@
         "commit": "b14e67d712ffe778cee3e6861b39e6a9c0502fe7",
         "license": "Apache-2.0",
         "sha256": "a70097fb89971becd4709e27d1a71e48bb2209baf757907fd869f8ea797152fb"
+      },
+      {
+        "source": "terraform-redhat/rosa-hcp/rhcs",
+        "version": "1.7.7",
+        "repository": "https://github.com/terraform-redhat/terraform-rhcs-rosa-hcp",
+        "tag": "v1.7.7",
+        "commit": "ad21b9f8600c82775ef731eda2f1631473c71551",
+        "license": "Apache-2.0",
+        "sha256": "1f7948e48231006e59abccbdb3a77de3787ba3b7c8013a2053d5f415e346fcd5"
       }
     ]
   }
