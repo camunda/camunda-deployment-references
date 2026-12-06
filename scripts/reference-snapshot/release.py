@@ -73,6 +73,29 @@ def asset_url(slug, tag, asset):
     return f"https://github.com/{slug}/releases/download/{tag}/{asset}"
 
 
+def read_sums(sums_file):
+    """The asset -> sha256 map of a release's SHA256SUMS; a malformed line is an error, not a traceback."""
+    sums = {}
+    for line in sums_file.read_text().splitlines():
+        digest, sep, asset = line.partition("  ")
+        if not sep or not SHA256_RE.match(digest) or not asset or "/" in asset or asset in sums:
+            raise ReleaseError(f"{sums_file}: malformed line {line!r}")
+        sums[asset] = digest
+    return sums
+
+
+def is_release_dir(dist):
+    """True when dist holds exactly the assets of one release: one .release.json, its two zips, SHA256SUMS."""
+    entries = {p.name: p for p in dist.iterdir()}
+    if "SHA256SUMS" not in entries or not all(p.is_file() and not p.is_symlink() for p in entries.values()):
+        return False
+    records = [n for n in entries if n.endswith(".release.json")]
+    if len(records) != 1:
+        return False
+    name = records[0].removesuffix(".release.json")
+    return set(entries) == {f"{name}.zip", f"{name}-reference.zip", records[0], "SHA256SUMS"}
+
+
 # --- build ------------------------------------------------------------------------------------
 
 
@@ -176,8 +199,8 @@ def package(out, dist, tag, commit, facts):
     }
     assets[f"{name}.release.json"] = snapshot.canonical_json(release)
     if dist.exists():
-        if any(dist.iterdir()) and not (dist / "SHA256SUMS").is_file():
-            raise ReleaseError(f"{dist} is not empty and holds no release (no SHA256SUMS): choose another directory")
+        if any(dist.iterdir()) and not is_release_dir(dist):
+            raise ReleaseError(f"{dist} is not empty and holds no release assets: choose another directory")
         shutil.rmtree(dist)
     dist.mkdir(parents=True)
     for asset, data in sorted(assets.items()):
@@ -196,18 +219,21 @@ def build_release(dist, tag, commit, expect_bundles, expect_zip=None, expect_man
         raise ReleaseError(f"the working tree is at {head}, not {commit}: check out the tag first")
     work = Path(work or tempfile.mkdtemp(prefix="release-", dir=snapshot.scratch_root()))
     a, b = work / "a", work / "b"
-    for variant, out in (("a", a), ("b", b)):
-        print(f"== build {variant}", flush=True)
-        run_build(out, tag, commit, vendor_cache, variant)
-    if tree_bytes(a) != tree_bytes(b):
-        # Kept for the comparison; every other outcome removes the scratch builds.
-        raise ReleaseError(f"two builds of {tag} differ: compare {a} and {b}")
+    keep = False
     try:
+        for variant, out in (("a", a), ("b", b)):
+            print(f"== build {variant}", flush=True)
+            run_build(out, tag, commit, vendor_cache, variant)
+        if tree_bytes(a) != tree_bytes(b):
+            # Kept for the comparison; every other outcome removes the scratch builds.
+            keep = True
+            raise ReleaseError(f"two builds of {tag} differ: compare {a} and {b}")
         print("== two builds identical; verify", flush=True)
         facts = check_snapshot(a, tag, commit, expect_bundles, expect_zip, expect_manifest)
         assets = package(a, dist, tag, commit, facts)
     finally:
-        shutil.rmtree(work)
+        if not keep:
+            shutil.rmtree(work, ignore_errors=True)
     return facts, assets
 
 
@@ -221,7 +247,7 @@ def check_dist(dist, tag, commit, expect_zip, expect_manifest):
     sums_file = dist / "SHA256SUMS"
     if not sums_file.is_file():
         raise ReleaseError(f"{dist}: no SHA256SUMS; run release.py build first")
-    sums = {asset: digest for digest, asset in (line.split("  ", 1) for line in sums_file.read_text().splitlines())}
+    sums = read_sums(sums_file)
     present = {p.name for p in dist.iterdir()} - {"SHA256SUMS"}
     if present != set(sums):
         raise ReleaseError(f"{dist}: the files {sorted(present)} are not the assets of SHA256SUMS {sorted(sums)}")
