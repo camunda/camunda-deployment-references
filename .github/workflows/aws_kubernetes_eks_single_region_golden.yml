@@ -72,7 +72,7 @@ jobs:
               uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@eb962f1abd2ac1d9954c4251924c31d3ef0bb594 # 3.0.17
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
 
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli
