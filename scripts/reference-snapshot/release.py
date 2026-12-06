@@ -37,7 +37,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import snapshot  # noqa: E402
+import snapshot
 
 REPO = snapshot.REPO
 RELEASE_SCHEMA = "camunda-reference-snapshot-release/v1"
