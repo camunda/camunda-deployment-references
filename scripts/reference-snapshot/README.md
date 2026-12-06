@@ -14,9 +14,10 @@ They look a choice set up, fetch its files by sha256 and write the zip. The zip'
 recorded in the manifest, so the docs can check the result.
 
 > **Status: `camunda-reference-snapshot/v1`, preview.** Snapshots are built and validated locally
-> and in CI (`internal_global_lint_terraform_test.yml`). None is published yet: publishing on a tag
-> (release asset, attestation) is a separate workflow, gated on a human decision. A snapshot of an
-> untagged commit is marked `"publishable": false`. The bundle families keep their own support
+> and in CI (`internal_global_lint_terraform_test.yml`). None is published yet: `release.py` prepares
+> the release assets of a tag and can create a draft release (see [Release](#release)), but running
+> it, and any attestation workflow, is a human decision. A snapshot of an untagged commit is marked
+> `"publishable": false`. The bundle families keep their own support
 > status (ECS: `preview`; Kubernetes: `product` or `reference`, render-validated only). No bundle
 > has been applied or installed by CI.
 
@@ -28,7 +29,9 @@ recorded in the manifest, so the docs can check the result.
 | [`config.json`](config.json) | Families, Terraform roots, vendored module pins, where the added locks live |
 | [`locks/`](locks) | Provider locks of the Terraform roots that commit none (the Kubernetes references) |
 | [`validate.sh`](validate.sh) | Two builds byte-compared, checksums, every bundle in Python and Node, offline Terraform |
+| [`release.py`](release.py) | Release assets of a tag after two identical builds and a full verification; a draft GitHub release only with `--publish` |
 | [`test_snapshot.py`](test_snapshot.py) | Unit tests: patching, lookup, zip bytes of Python and `bundle.mjs` |
+| [`test_release.py`](test_release.py) | Unit tests of `release.py` on a fixture snapshot, with a stub `gh` |
 
 ## Build and validate
 
@@ -160,20 +163,126 @@ sorted by path.
   names every tree file. `manifest.json` carries the sha256 of `snapshot.json`.
 - `SHA256SUMS` covers the two zips, `manifest.json` and `snapshot.json`. Its format is the one
   `sha256sum -c` reads and the one `actions/attest-build-provenance` takes as `subject-checksums`.
-  A release workflow attests them with:
+  The release assets carry their own `SHA256SUMS`, with flat asset names (see [Release](#release)).
 
-  ```yaml
-  permissions: { contents: write, id-token: write, attestations: write }
-  steps:
-      - run: ./scripts/reference-snapshot/snapshot.py build out --tag "$GITHUB_REF_NAME"
-      - uses: actions/attest-build-provenance@<sha> # pin to a commit
-        with:
-            subject-checksums: out/SHA256SUMS
-  ```
+## Release
 
-  The docs build then checks the download with
-  `gh attestation verify <name>.zip --repo camunda/camunda-deployment-references`.
-  This change adds no such workflow.
+A release publishes one tagged snapshot as GitHub release assets, so that the docs can pin an
+immutable URL and a sha256. [`release.py`](release.py) prepares it; nothing in this repository runs
+it on its own, and no release has been made yet.
+
+### 1. Rehearse and record the expected hashes
+
+On a clean checkout of the tag (a local, unpushed tag works for the rehearsal):
+
+```bash
+git checkout 8.11.0
+python3 scripts/reference-snapshot/release.py build debug/release/8.11.0 \
+  --tag 8.11.0 --commit "$(git rev-parse '8.11.0^{commit}')" --expect-bundles 558
+SNAPSHOT_TAG=8.11.0 CHART_DIR=<chart> ./scripts/reference-snapshot/validate.sh   # the full matrix
+```
+
+`build` refuses to package anything unless every check passes:
+
+- the tag resolves to `--commit`, a full 40-character sha, and the working tree is that commit with
+  no local change to the generators or their rules;
+- two builds, in separate processes with a different umask, time zone, locale and working
+  directory, are byte-identical;
+- `snapshot.py verify` and `bundle-cli.mjs --check-all` pass: every blob, every bundle's zip in
+  Python and in the browser's code, the record and the reference zip;
+- the manifest records the tag and the commit, is `publishable`, holds `--expect-bundles` bundles,
+  and, when given, its sha256 and the zip's are `--expect-manifest-sha256` and `--expect-zip-sha256`.
+
+It prints the two hashes. Record them with the tag and the commit: they are the release's
+expectations, and the build is deterministic, so a later build of the same tag must give them again.
+
+### 2. Build the assets of the tag
+
+```bash
+python3 scripts/reference-snapshot/release.py build dist --tag 8.11.0 --commit <sha> --expect-bundles 558 \
+  --expect-zip-sha256 <zip sha256> --expect-manifest-sha256 <manifest sha256>
+```
+
+`dist/` then holds the release assets. Their names depend only on the minor and the tag:
+
+| Asset | What |
+|---|---|
+| `camunda-reference-<minor>-<tag>.zip` | The snapshot the docs pin and unpack |
+| `camunda-reference-<minor>-<tag>-reference.zip` | The reference tree, plain files |
+| `camunda-reference-<minor>-<tag>.release.json` | `tag`, `commit`, `bundles`, `manifestSha256`, and the sha256, size and download URL of each zip |
+| `SHA256SUMS` | The three files above; `sha256sum -c SHA256SUMS` in a download directory |
+
+### 3. Create the draft release
+
+```bash
+python3 scripts/reference-snapshot/release.py publish dist --tag 8.11.0 --commit <sha> \
+  --expect-zip-sha256 <zip sha256> --expect-manifest-sha256 <manifest sha256>            # dry run
+python3 scripts/reference-snapshot/release.py publish ... --publish                       # creates the draft
+```
+
+`publish` checks `dist/` again before it does anything: every asset against `SHA256SUMS`, no extra
+file, the tag, the commit, and both expected hashes, the manifest's read from inside the zip. The
+hashes are required arguments. Without `--publish` it prints the commands and sends nothing. With
+`--publish` it runs `gh` with the caller's credentials:
+
+1. `gh api repos/camunda/camunda-deployment-references/commits/<tag> --jq .sha` must be `--commit`:
+   the pushed tag is the one that was built;
+2. `gh release create <tag> <assets> --verify-tag --draft`: a draft, never a public release.
+
+A maintainer reviews the draft and publishes it. With immutable releases enabled on the repository,
+publishing locks the assets and the tag; that is a repository setting this tooling does not change.
+Without it, a replaced asset would no longer match the docs' pin, and their build would stop.
+
+### 4. Pin the release in the docs
+
+In camunda-docs (`src/components/GuidedDeployment/DOWNLOADS.md`, "Move to a newer snapshot"),
+once the release is published:
+
+```bash
+curl -fsSLO https://github.com/camunda/camunda-deployment-references/releases/download/8.11.0/camunda-reference-8.11-8.11.0.zip
+curl -fsSLO https://github.com/camunda/camunda-deployment-references/releases/download/8.11.0/SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+echo "<zip sha256>  camunda-reference-8.11-8.11.0.zip" | sha256sum -c
+node src/components/GuidedDeployment/snapshot.js pin --from camunda-reference-8.11-8.11.0.zip \
+  --url https://github.com/camunda/camunda-deployment-references/releases/download/8.11.0/camunda-reference-8.11-8.11.0.zip
+node src/components/GuidedDeployment/snapshot.js fetch --require
+```
+
+Then check the diff of `snapshot.pin.json`:
+
+- `zip.url` is the release asset URL, the exact one in `.release.json`, never a branch or a
+  `latest` URL;
+- `zip.sha256` and `zip.size` are those of `.release.json`, and `manifestSha256` is its `manifestSha256`;
+- `reference.tag` is the tag, `reference.commit` the commit, and `reference.publishable` is `true`.
+
+`fetch --require` downloads from the pinned URL and checks the zip, the manifest and every bundle.
+The docs pin fails closed: a missing URL serves no download, and a mismatch stops the build.
+
+### Attestation
+
+No attestation exists, and `release.py` makes none. A build provenance attestation is signed with a
+GitHub Actions OIDC token (Sigstore); a workstation cannot produce one. The repository has no
+attestation tooling or release workflow today. When the maintainers add one, triggered on a tag, it
+would run `release.py build`, attest the assets, then `release.py publish --publish`:
+
+```yaml
+permissions: { contents: write, id-token: write, attestations: write }
+steps:
+    - run: python3 scripts/reference-snapshot/release.py build dist --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" --expect-bundles <n> ...
+    - uses: actions/attest-build-provenance@<sha> # pin to a commit
+      with:
+          subject-checksums: dist/SHA256SUMS
+```
+
+The docs would then verify the download, in addition to its sha256 pin:
+
+```bash
+gh attestation verify camunda-reference-8.11-8.11.0.zip --repo camunda/camunda-deployment-references \
+  --signer-workflow camunda/camunda-deployment-references/.github/workflows/<release workflow>.yml --source-ref refs/tags/8.11.0
+```
+
+Until then the trust anchor is the sha256 pinned in the docs, checked against a deterministic build of
+the tag that anyone can repeat with `release.py build`.
 
 ## Docs consumption contract
 
@@ -183,8 +292,8 @@ sorted by path.
    one snapshot per docs version: the release tag for released docs, the newest weekly or alpha
    tag for `next`. Never pin a branch or an untagged commit (`reference.publishable` must be
    `true`).
-2. Download `<name>.zip` and `SHA256SUMS` from the reference release. Check the zip's sha256
-   against the pin, and the attestation once one is published. Unpack it.
+2. Download `<name>.zip` and `SHA256SUMS` from the reference release (see [Release](#release)). Check
+   the zip's sha256 against the pin, and the attestation once one is published. Unpack it.
 3. Ship `manifest.json` and `blobs/` as static assets, and compile the sha256 of `manifest.json`
    into the page. `snapshot.json` and the reference zip are not needed in the browser.
 
@@ -269,8 +378,8 @@ against Python's `zipfile`, and every bundle of every snapshot is assembled by i
 
 ## Not covered yet
 
-- No publishing workflow, release asset or attestation exists yet. Publishing waits for the human
-  gate and for the ECS and Kubernetes work to be tagged.
+- No release, release workflow or attestation exists yet. `release.py` prepares the assets and a
+  draft; running it waits for the human gate and for the ECS and Kubernetes work to be tagged.
 - The CI step runs in `internal_global_lint_terraform_test.yml`. That workflow is triggered by
   `aws/**/*.tf` changes and pushes to `main`, not by a change to this directory, `generic/` or a
   lock. The pre-commit hook `reference-snapshot-tests` runs the unit tests on every change here.
