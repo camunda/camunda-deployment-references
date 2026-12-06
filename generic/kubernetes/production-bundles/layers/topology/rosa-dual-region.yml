@@ -7,8 +7,8 @@
 # The clusters and namespaces are the reference defaults: cluster-region-0 and cluster-region-1
 # (terraform/clusters), namespaces camunda-<cluster> (generic/openshift/dual-region/procedure/chart-env.sh).
 #
-# WARNING: get a dual-region configuration and its runbooks reviewed by Camunda before
-# production. The placeholders below come from
+# Before production, get a dual-region configuration and its runbooks reviewed by Camunda.
+# The placeholders below come from
 # generic/openshift/dual-region/procedure/generate-zeebe-helm-values.sh.
 
 orchestration:
