@@ -37,7 +37,7 @@ _chart_git_url="${CAMUNDA_HELM_CHART_GIT_URL:-https://github.com/camunda/camunda
 # a published tag. Select the target minor after checkout, with a warning if
 # only an earlier chart directory exists. See MAINTENANCE.md, "Release duty".
 # renovate-helm-main: digest tracked against camunda-platform-helm main
-_chart_default_git_ref="34fc62928022f29100689b86f252c2e082864420"
+_chart_default_git_ref="ece677d549953c0550c77b96f0dd1ffe3e73945a"
 # TODO: [release-duty] use the published 8.11 chart (16.x) when available.
 _chart_git_ref="${CAMUNDA_HELM_CHART_GIT_REF:-$_chart_default_git_ref}"
 _default_checkout_dir="$_repo_root/.camunda-platform-helm"
