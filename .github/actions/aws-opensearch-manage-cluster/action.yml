@@ -77,8 +77,9 @@ inputs:
         required: false
 
     tf-terraform-version:
-        description: The version of Terraform CLI to install. Defaults to `latest`.
-        default: latest
+        description: The version of Terraform CLI to install. An empty value or `latest` uses the version in the consumer repository's `.tool-versions`
+            file, or `latest` if that version is not available.
+        default: ''
 
     tf-terraform-wrapper:
         description: |
