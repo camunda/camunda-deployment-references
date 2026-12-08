@@ -96,18 +96,8 @@ runs:
           with:
               base: ${{ inputs.module-dir }}test/golden/tfplan-golden.json
               head: ${{ inputs.module-dir }}compare/tfplan-golden.json
-<<<<<<< HEAD
-              comment-header: |
-=======
-
-        - name: Post diff on PR
-          if: always() && github.event_name == 'pull_request' && env.update_or_create_diff_comment == 'true'
-          uses: int128/comment-action@f48c228ccb7b328203774301f738243579d65e9c # v1
-          with:
-              update-if-exists: replace
               update-if-exists-key: ${{ github.workflow }}/${{ github.job }}/${{ inputs.module-dir }}
-              post: |
->>>>>>> 20b2c87 (fix(ci): handle duplicate golden plan diff comments (#4213))
+              comment-header: |
                   ## Module ${{ inputs.module-dir }} - Terraform Golden Plan Diff
               comment-footer: |
                   🖲 **Check the delta diff**
