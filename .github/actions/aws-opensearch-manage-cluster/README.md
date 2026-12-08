@@ -26,7 +26,7 @@ It will also install Terraform and awscli. It will output the OpenSearch domain 
 | `tf-modules-path` | <p>Path where the tf OpenSearch modules will be cloned</p> | `false` | `./.action-tf-modules/opensearch/` |
 | `tf-cli-config-credentials-hostname` | <p>The hostname of a HCP Terraform/Terraform Enterprise instance to place within the credentials block of the Terraform CLI configuration file. Defaults to <code>app.terraform.io</code>.</p> | `false` | `app.terraform.io` |
 | `tf-cli-config-credentials-token` | <p>The API token for a HCP Terraform/Terraform Enterprise instance to place within the credentials block of the Terraform CLI configuration file.</p> | `false` | `""` |
-| `tf-terraform-version` | <p>The version of Terraform CLI to install. Defaults to <code>latest</code>.</p> | `false` | `latest` |
+| `tf-terraform-version` | <p>The version of Terraform CLI to install. An empty value or <code>latest</code> uses the version in the consumer repository's <code>.tool-versions</code> file, or <code>latest</code> if that version is not available.</p> | `false` | `""` |
 | `tf-terraform-wrapper` | <p>Whether or not to install a wrapper to wrap subsequent calls of the <code>terraform</code> binary and expose its STDOUT, STDERR, and exit code as outputs named <code>stdout</code>, <code>stderr</code>, and <code>exitcode</code> respectively. Defaults to <code>true</code>.</p> | `false` | `true` |
 | `awscli-version` | <p>Version of the aws cli to use</p> | `false` | `2.15.52` |
 | `tags` | <p>Tags to apply to the cluster and related resources, in JSON format</p> | `false` | `{}` |
@@ -149,10 +149,10 @@ This action is a `composite` action.
     # Default: ""
 
     tf-terraform-version:
-    # The version of Terraform CLI to install. Defaults to `latest`.
+    # The version of Terraform CLI to install. An empty value or `latest` uses the version in the consumer repository's `.tool-versions` file, or `latest` if that version is not available.
     #
     # Required: false
-    # Default: latest
+    # Default: ""
 
     tf-terraform-wrapper:
     # Whether or not to install a wrapper to wrap subsequent calls of the `terraform` binary

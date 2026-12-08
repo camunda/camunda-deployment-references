@@ -10,7 +10,7 @@ Welcome to the development reference for Camunda's C8 Multi Region! This documen
 2. Export `TESTS_TF_BINARY_NAME` to `tofu` if you don't want to use Terraform.
 3. Adjust the AWS regions in `./terraform/clusters/variables.tf`. The defaults are cleaned up nightly in InfraEx.
 4. Ensure to export `CLUSTER_NAME` and `BACKUP_NAME` with custom values as the default `nightly` is cleaned up in InfraEx.
-5. Ensure to remove any temporary terraform files from `./terraform/clusters` alternatively run `terraform init -upgrade`
+5. Remove temporary Terraform files from `./terraform/clusters`, or run `terraform init` in that directory. The `-upgrade` option rewrites `.terraform.lock.hcl`, so use it only for deliberate upgrades.
 6. Go into `./test` and run the following to execute terraform, alternatively, you can also run it manually from within terraform:
 
 ```bash
