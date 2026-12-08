@@ -19,7 +19,7 @@ inputs:
         description: |
             Version of Terraform to install. Use an empty string or 'latest' to
             read the version from the consumer repo's .tool-versions file
-            (falls back to 'latest' when neither is present).
+            (fails when neither is present).
         default: ''
 
     s3-backend-bucket:
@@ -84,8 +84,9 @@ runs:
                       fi
                   fi
               fi
-              if [[ -z "$version" ]]; then
-                  version="latest"
+              if [[ -z "$version" || "$version" == "latest" ]]; then
+                  echo "::error::No Terraform version found. Set 'terraform' in .tool-versions or pass an explicit terraform-version."
+                  exit 1
               fi
               echo "version=$version" >> "$GITHUB_OUTPUT"
           env:
