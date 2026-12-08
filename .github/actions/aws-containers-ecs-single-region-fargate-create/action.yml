@@ -56,7 +56,7 @@ runs:
               fetch-depth: 0
 
         - name: Install asdf tools with cache for the project
-          uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@eb962f1abd2ac1d9954c4251924c31d3ef0bb594 # 3.0.17
+          uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@92301ef33f48ceffc280dfa389b20863917cb5fa # 3.0.21
 
         - name: Set Terraform variables
           id: set-terraform-variables
