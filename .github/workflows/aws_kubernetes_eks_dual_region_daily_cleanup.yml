@@ -89,7 +89,7 @@ jobs:
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@eb962f1abd2ac1d9954c4251924c31d3ef0bb594 # 3.0.17
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@92301ef33f48ceffc280dfa389b20863917cb5fa # 3.0.21
 
             - name: Use repo .tool-version as global version
               run: cp .tool-versions ~/.tool-versions
@@ -172,7 +172,7 @@ jobs:
         steps:
             - name: Notify in Slack in case of failure
               id: slack-notification
-              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@eb962f1abd2ac1d9954c4251924c31d3ef0bb594 # 3.0.17
+              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@92301ef33f48ceffc280dfa389b20863917cb5fa # 3.0.21
               with:
                   vault_addr: ${{ secrets.VAULT_ADDR }}
                   vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
