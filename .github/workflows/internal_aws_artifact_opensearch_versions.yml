@@ -16,7 +16,7 @@ on:
         paths:
             - .github/workflows/internal_aws_artifact_opensearch_versions.yml
 
-# The five workflows that publish to `gh-pages` share one lock, so a publish never
+# The workflows that publish to `gh-pages` share one lock, so a publish never
 # races another publish -- `! [rejected] ... (fetch first)` happened three times on
 # 2026-08-20 -- and is never cancelled midway. A pull request run validates the
 # generation without publishing, so it gets its own per-ref group and may be

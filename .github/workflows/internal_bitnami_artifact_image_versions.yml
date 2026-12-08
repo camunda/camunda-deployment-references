@@ -35,7 +35,7 @@ on:
         paths:
             - .github/workflows/internal_bitnami_artifact_image_versions.yml
 
-# The five workflows that publish to `gh-pages` share one lock, so a publish never
+# The workflows that publish to `gh-pages` share one lock, so a publish never
 # races another publish -- `! [rejected] ... (fetch first)` happened three times on
 # 2026-08-20 -- and is never cancelled midway. A per-workflow group was not enough:
 # the collisions were between different workflows pushing the same branch. A pull
