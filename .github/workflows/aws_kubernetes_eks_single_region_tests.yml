@@ -136,7 +136,7 @@ jobs:
                   fetch-depth: 0
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ab4b2b3604eea14f2b41b77bbc9a66bbf2e51df4 # 3.0.13
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
 
             - name: Define tests matrix
               uses: ./.github/actions/internal-tests-matrix
@@ -174,16 +174,17 @@ jobs:
                   fetch-depth: 0
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ab4b2b3604eea14f2b41b77bbc9a66bbf2e51df4 # 3.0.13
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
 
             - name: Import Secrets
               id: secrets
               uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: approle
-                  roleId: ${{ secrets.VAULT_ROLE_ID }}
-                  secretId: ${{ secrets.VAULT_SECRET_ID }}
+                  method: jwt
+                  path: ${{ secrets.VAULT_JWT_PATH }}
+                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
@@ -194,8 +195,9 @@ jobs:
               uses: ./.github/actions/aws-configure-cli
               with:
                   vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
@@ -428,7 +430,7 @@ jobs:
         outputs:
             config: ${{ steps.read-workflow.outputs.result }}
         steps:
-            - uses: camunda/infra-global-github-actions/matrix-outputs-read@405ecc95af077cd030bfe3249511e802fd9e4585 # main
+            - uses: camunda/infra-global-github-actions/matrix-outputs-read@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
               id: read-workflow
               with:
                   matrix-step-name: prepare-clusters
@@ -468,16 +470,17 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
             - name: Install asdf tools with cache for the project
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ab4b2b3604eea14f2b41b77bbc9a66bbf2e51df4 # 3.0.13
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
 
             - name: Import Secrets
               id: secrets
               uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: approle
-                  roleId: ${{ secrets.VAULT_ROLE_ID }}
-                  secretId: ${{ secrets.VAULT_SECRET_ID }}
+                  method: jwt
+                  path: ${{ secrets.VAULT_JWT_PATH }}
+                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common DOCKERHUB_USER;
@@ -519,8 +522,9 @@ jobs:
               uses: ./.github/actions/aws-configure-cli
               with:
                   vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
@@ -728,8 +732,9 @@ jobs:
                       ${{ env.WILDCARD_TLS_SECRET_NAME }}
                       camunda-keycloak-tls
                   vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
             - name: 🛠️ Assemble deployment values of aws/kubernetes/${{ matrix.scenario.name }}/${{ matrix.declination.name }}
               timeout-minutes: 10
@@ -1205,7 +1210,7 @@ jobs:
 
             - name: Install asdf tools with cache
               if: env.CLEANUP_CLUSTERS == 'true'
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ab4b2b3604eea14f2b41b77bbc9a66bbf2e51df4 # 3.0.13
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
 
             - name: Import Secrets
               id: secrets
@@ -1213,9 +1218,10 @@ jobs:
               if: env.CLEANUP_CLUSTERS == 'true'
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: approle
-                  roleId: ${{ secrets.VAULT_ROLE_ID }}
-                  secretId: ${{ secrets.VAULT_SECRET_ID }}
+                  method: jwt
+                  path: ${{ secrets.VAULT_JWT_PATH }}
+                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
@@ -1225,8 +1231,9 @@ jobs:
               uses: ./.github/actions/aws-configure-cli
               with:
                   vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
@@ -1330,7 +1337,7 @@ jobs:
         steps:
             - name: Notify in Slack in case of failure
               id: slack-notification
-              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@ab4b2b3604eea14f2b41b77bbc9a66bbf2e51df4 # 3.0.13
+              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
               with:
                   vault_addr: ${{ secrets.VAULT_ADDR }}
                   vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}

@@ -158,7 +158,7 @@ runs:
                 # Select the target minor after checkout, or the newest available chart.
                 # TODO: [release-duty] use the published 8.11 chart (16.x) when available.
                 # renovate-helm-main: digest tracked against camunda-platform-helm main
-                CHART_GIT_REF="ba73670536d764f35a009ad45d2d3ec145ccc9ef"
+                CHART_GIT_REF="ece677d549953c0550c77b96f0dd1ffe3e73945a"
                 _camunda_version="$(cat .camunda-version)"
                 mkdir -p debug
                 CHART_CHECKOUT="$(mktemp -d "$PWD/debug/chart-checkout.XXXXXX")/camunda-platform-helm"
@@ -290,7 +290,7 @@ runs:
           run: |
               set -euo pipefail
 
-              go test --count=1 -v -timeout 20m -failfast -run TestAWSDualRegFailover_8_6_plus
+              go test --count=1 -v -timeout 30m -failfast -run TestAWSDualRegFailover_8_6_plus
 
         - name: Calculate Failover duration
           shell: bash

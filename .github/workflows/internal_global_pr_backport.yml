@@ -39,16 +39,17 @@ jobs:
             # only a comment on the source pull request. An App token carries the scope.
             - name: Generate token for GitHub
               id: generate-github-token
-              uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@405ecc95af077cd030bfe3249511e802fd9e4585 # main
+              uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
               with:
                   github-app-id-vault-key: GITHUB_APP_ID
                   github-app-id-vault-path: secret/data/products/infrastructure-experience/ci/common
                   github-app-private-key-vault-key: GITHUB_APP_PRIVATE_KEY
                   github-app-private-key-vault-path: secret/data/products/infrastructure-experience/ci/common
                   repositories: ${{ github.event.repository.name }}
-                  vault-auth-method: approle
-                  vault-auth-role-id: ${{ secrets.VAULT_ROLE_ID }}
-                  vault-auth-secret-id: ${{ secrets.VAULT_SECRET_ID }}
+                  vault-auth-method: jwt
+                  vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   vault-url: ${{ secrets.VAULT_ADDR }}
 
             # backport-action pushes with a bare `git push`, so the credential it uses is
@@ -114,7 +115,7 @@ jobs:
             - name: Notify in Slack in case of failure
               id: slack-notification
               if: failure()
-              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@ab4b2b3604eea14f2b41b77bbc9a66bbf2e51df4 # 3.0.13
+              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
               with:
                   vault_addr: ${{ secrets.VAULT_ADDR }}
                   vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}

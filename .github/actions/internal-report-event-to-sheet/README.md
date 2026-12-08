@@ -20,8 +20,9 @@ script in this action directory.
 | name | description | required | default |
 | --- | --- | --- | --- |
 | `vault-addr` | <p>HashiCorp Vault address.</p> | `true` | `""` |
-| `vault-role-id` | <p>Vault AppRole role id.</p> | `true` | `""` |
-| `vault-secret-id` | <p>Vault AppRole secret id.</p> | `true` | `""` |
+| `vault-jwt-path` | <p>Vault JWT auth mount path, typically <code>secrets.VAULT_JWT_PATH</code>.</p> | `true` | `""` |
+| `vault-jwt-role` | <p>Vault JWT role, typically <code>secrets.VAULT_JWT_ROLE</code>. The job needs <code>id-token: write</code>.</p> | `true` | `""` |
+| `vault-jwt-audience` | <p>GitHub OIDC audience of the Vault JWT role, typically <code>secrets.VAULT_JWT_AUDIENCE</code>.</p> | `true` | `""` |
 | `spreadsheet-id` | <p>Target Google spreadsheet id.</p> | `true` | `""` |
 | `tab` | <p>Worksheet (tab) name to append to.</p> | `false` | `events` |
 | `event-type` | <p>Event type, typically <code>failure</code> or <code>warning</code>.</p> | `true` | `""` |
@@ -54,14 +55,20 @@ This action is a `composite` action.
     # Required: true
     # Default: ""
 
-    vault-role-id:
-    # Vault AppRole role id.
+    vault-jwt-path:
+    # Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`.
     #
     # Required: true
     # Default: ""
 
-    vault-secret-id:
-    # Vault AppRole secret id.
+    vault-jwt-role:
+    # Vault JWT role, typically `secrets.VAULT_JWT_ROLE`. The job needs `id-token: write`.
+    #
+    # Required: true
+    # Default: ""
+
+    vault-jwt-audience:
+    # GitHub OIDC audience of the Vault JWT role, typically `secrets.VAULT_JWT_AUDIENCE`.
     #
     # Required: true
     # Default: ""
