@@ -65,7 +65,7 @@ jobs:
             # Telemetry must never block the job: a monitoring outage may cost a
             # duration metric, never a teardown.
             - continue-on-error: true
-              uses: camunda/infra-global-github-actions/start-build-monitor@c171a33d3e8dde9438b3fe16ef9174fa4453203b # main
+              uses: camunda/infra-global-github-actions/start-build-monitor@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
 
             - name: Checkout repository
               uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
