@@ -31,7 +31,9 @@ on:
             - .github/workflows/internal_global_docs_pr_watcher.yml
 
 concurrency:
-    group: ${{ github.workflow }}
+    # One group per PR: a pull_request run is a dry run, so PRs must not cancel each other.
+    # Schedule and dispatch runs post comments and share one group.
+    group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || 'scan' }}
     cancel-in-progress: true
 
 env:
