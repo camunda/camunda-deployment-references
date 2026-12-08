@@ -122,7 +122,7 @@ runs:
           shell: bash
           working-directory: ${{ env.TF_MODULE_DIR }}
           run: |
-              terraform init -upgrade \
+              terraform init -lockfile=readonly \
                 -backend-config="bucket=${INPUTS_TERRAFORM_BACKEND_BUCKET}" \
                 -backend-config="key=${INPUTS_TERRAFORM_BACKEND_KEY}" \
                 -backend-config="region=${INPUTS_TERRAFORM_BACKEND_REGION}" \

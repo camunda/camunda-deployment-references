@@ -57,11 +57,15 @@ fail=0
 while IFS= read -r dir; do
     [[ -n $dir ]] || continue
     echo "[terraform test] running in $dir"
+    # Roots commit a lock file, so a drifted lock must fail. Modules have none and
+    # -lockfile=readonly rejects them.
+    lock_flag=()
+    [[ -f "$dir/.terraform.lock.hcl" ]] && lock_flag=(-lockfile=readonly)
     # git exports GIT_INDEX_FILE (and GIT_DIR in a worktree) to commit hooks.
     # `terraform init` clones git module sources with plain `git clone`, which
     # would inherit them and write the module's files into the commit's index.
     if ! ( cd "$dir" && unset GIT_INDEX_FILE GIT_DIR GIT_WORK_TREE GIT_PREFIX \
-        && terraform init -input=false -backend=false -reconfigure > /dev/null && terraform test ); then
+        && terraform init -input=false -backend=false -reconfigure ${lock_flag[@]+"${lock_flag[@]}"} > /dev/null && terraform test ); then
         fail=1
         echo "[terraform test] FAILED in $dir" >&2
     fi
