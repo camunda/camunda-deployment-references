@@ -16,7 +16,7 @@ on:
         paths:
             - .github/workflows/internal_aws_artifact_opensearch_versions.yml
 
-# The five workflows that publish to `gh-pages` share one lock, so a publish never
+# The workflows that publish to `gh-pages` share one lock, so a publish never
 # races another publish -- `! [rejected] ... (fetch first)` happened three times on
 # 2026-08-20 -- and is never cancelled midway. A pull request run validates the
 # generation without publishing, so it gets its own per-ref group and may be
@@ -34,11 +34,13 @@ jobs:
         runs-on: ubuntu-latest
         permissions:
             issues: read # the Slack action looks up silence issues
-            contents: write # push the generated files to the gh-pages branch
+            contents: read
             id-token: write # required for Vault JWT login
 
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
 
             - name: Install asdf tools with cache
               uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
@@ -76,6 +78,30 @@ jobs:
                     exit 1
                   fi
 
+            - name: Import the SMX - Misc App key from Vault
+              id: app-key
+              if: github.event_name != 'pull_request'
+              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              with:
+                  url: ${{ secrets.VAULT_ADDR }}
+                  method: jwt
+                  path: ${{ secrets.VAULT_JWT_PATH }}
+                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  exportEnv: false
+                  secrets: |
+                      secret/data/products/infrastructure-experience/ci/common GITHUB_APP_ID;
+                      secret/data/products/infrastructure-experience/ci/common GITHUB_APP_PRIVATE_KEY;
+
+            - name: Generate the gh-pages token
+              id: app-token
+              if: github.event_name != 'pull_request'
+              uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+              with:
+                  app-id: ${{ steps.app-key.outputs.GITHUB_APP_ID }}
+                  private-key: ${{ steps.app-key.outputs.GITHUB_APP_PRIVATE_KEY }}
+                  permission-contents: write
+
             - name: Commit and push OpenSearch versions file to gh-pages
               # A pull request run is here to prove this workflow still produces a valid
               # artifact, not to publish one: it targets a branch the pull request never
@@ -85,6 +111,7 @@ jobs:
               shell: bash
               run: |
                   set -euo pipefail
+                  gh auth setup-git
 
                   git diff --exit-code docs/opensearch_versions.txt || {
                     echo "Changes detected, committing and pushing to gh-pages"
@@ -103,7 +130,7 @@ jobs:
                     exit 1
                   }
               env:
-                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  GH_TOKEN: ${{ steps.app-token.outputs.token }}
 
             - name: Notify in Slack in case of failure
               id: slack-notification
