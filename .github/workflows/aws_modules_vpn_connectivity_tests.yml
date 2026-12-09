@@ -1,0 +1,207 @@
+---
+name: Tests - Integration - AWS Client VPN connectivity
+
+# Proves that a GitHub-hosted runner reaches a private address in AWS through the
+# Client VPN module, and only through it. One job does everything, so the client
+# configuration (with its private key) never leaves the runner:
+#   1. create an isolated VPC (no internet or NAT gateway), a private probe instance
+#      serving a per-run token over HTTPS, and a Client VPN endpoint (aws/modules/vpn)
+#   2. negative control: the probe is unreachable before the tunnel is up
+#   3. connect with internal-openvpn-connect, then the probe answers with the token,
+#      its route goes through tun0, and GitHub is still reachable (split tunnel)
+#   4. disconnect: the probe is unreachable again
+#   5. always: destroy, then check with direct AWS queries that nothing is left
+
+permissions:
+    contents: read
+
+on:
+    workflow_dispatch:
+    pull_request:
+        paths:
+            - aws/modules/vpn/**
+            - .github/workflows/aws_modules_vpn_connectivity_tests.yml
+            - .github/actions/internal-openvpn-connect/**
+            - .github/actions/aws-configure-cli/**
+            - .github/actions/internal-triage-skip/**
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    # never cancel a run half way: its cleanup must run
+    cancel-in-progress: false
+
+env:
+    AWS_PROFILE: infraex
+    AWS_REGION: eu-west-3 # /!\ always use one of the available test region https://github.com/camunda/infraex-common-config
+    S3_BACKEND_BUCKET: tests-ra-aws-rosa-hcp-tf-state-eu-central-1
+    S3_BUCKET_REGION: eu-central-1
+    S3_BUCKET_KEY_PREFIX: aws/modules/vpn/connectivity-test/
+    TEST_DIR: aws/modules/vpn/connectivity-test
+
+jobs:
+    triage:
+        runs-on: ubuntu-latest
+        outputs:
+            should_skip: ${{ steps.skip_check.outputs.should_skip }}
+        permissions:
+            contents: read
+            pull-requests: write # internal-triage-skip creates the skip labels and posts the checklist comment
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+            - name: Check labels
+              id: skip_check
+              uses: ./.github/actions/internal-triage-skip
+
+    connectivity:
+        name: Runner to private endpoint through the Client VPN
+        needs: triage
+        # Pull requests from forks get no Vault access: run on branches of this repository only.
+        if: >-
+            needs.triage.outputs.should_skip == 'false' && (
+              github.event_name != 'pull_request' ||
+              github.event.pull_request.head.repo.full_name == github.repository
+            )
+        runs-on: ubuntu-latest
+        timeout-minutes: 60
+        permissions:
+            contents: read
+            id-token: write # Vault JWT login (AWS credentials)
+        env:
+            SESSION: gh-${{ github.run_id }}-${{ github.run_attempt }}
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+
+            - name: Install asdf tools with cache
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
+
+            - name: Configure AWS CLI
+              uses: ./.github/actions/aws-configure-cli
+              with:
+                  vault-addr: ${{ secrets.VAULT_ADDR }}
+                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
+                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  aws-profile: ${{ env.AWS_PROFILE }}
+                  aws-region: ${{ env.AWS_REGION }}
+
+            - name: Prepare the run
+              id: prep
+              run: |
+                  set -euo pipefail
+                  umask 077
+                  mkdir -p "${RUNNER_TEMP}/vpn"
+                  # Per-run value the probe returns: proves the answer comes from this run's instance.
+                  openssl rand -hex 16 > "${RUNNER_TEMP}/vpn/probe_token"
+                  # The runner's egress address, written to the endpoint security group instead of 0.0.0.0/0.
+                  runner_ip=$(curl -fsS --max-time 10 https://checkip.amazonaws.com | tr -d '[:space:]')
+                  [[ "${runner_ip}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::no runner IP"; exit 1; }
+                  echo "runner_cidr=${runner_ip}/32" >> "${GITHUB_OUTPUT}"
+
+            - name: Terraform init
+              working-directory: ${{ env.TEST_DIR }}
+              run: |
+                  set -euo pipefail
+                  terraform init -input=false \
+                    -backend-config="bucket=${S3_BACKEND_BUCKET}" \
+                    -backend-config="key=${S3_BUCKET_KEY_PREFIX}${SESSION}.tfstate" \
+                    -backend-config="region=${S3_BUCKET_REGION}" \
+                    -backend-config="encrypt=true"
+
+            - name: Create the private endpoint and the Client VPN
+              id: apply
+              working-directory: ${{ env.TEST_DIR }}
+              env:
+                  RUNNER_CIDR: ${{ steps.prep.outputs.runner_cidr }}
+              run: |
+                  set -euo pipefail
+                  TF_VAR_probe_token=$(cat "${RUNNER_TEMP}/vpn/probe_token")
+                  export TF_VAR_probe_token
+                  export TF_VAR_session="${SESSION}" TF_VAR_region="${AWS_REGION}"
+                  export TF_VAR_vpn_allowed_cidr_blocks="[\"${RUNNER_CIDR}\"]"
+                  # Save the identifiers even when apply fails half way, for the teardown check.
+                  trap 'terraform output -json resource_ids > "${RUNNER_TEMP}/vpn/resource_ids.json" 2>/dev/null || true' EXIT
+                  # The VPN module iterates over the subnet ids: create the subnet first so they are known.
+                  terraform apply -input=false -auto-approve -target=aws_subnet.private
+                  terraform apply -input=false -auto-approve
+                  umask 077
+                  terraform output -raw vpn_client_config > "${RUNNER_TEMP}/vpn/client.ovpn"
+                  echo "probe_ip=$(terraform output -raw probe_private_ip)" >> "${GITHUB_OUTPUT}"
+                  echo "vpc_cidr=$(terraform output -raw vpc_cidr)" >> "${GITHUB_OUTPUT}"
+
+            - name: Check the client configuration
+              run: ./${{ env.TEST_DIR }}/scripts/check-client-config.sh "${RUNNER_TEMP}/vpn/client.ovpn" 5
+
+            - name: Negative control, before the tunnel
+              env:
+                  PROBE_IP: ${{ steps.apply.outputs.probe_ip }}
+              run: ./${{ env.TEST_DIR }}/scripts/probe.sh unreachable "${PROBE_IP}"
+
+            - name: Connect to the VPN
+              uses: ./.github/actions/internal-openvpn-connect
+              with:
+                  config-file: ${{ runner.temp }}/vpn/client.ovpn
+
+            - name: The private endpoint answers through the tunnel
+              env:
+                  PROBE_IP: ${{ steps.apply.outputs.probe_ip }}
+              run: |
+                  set -euo pipefail
+                  # The instance may still be booting: probe.sh retries for up to 5 minutes.
+                  ./${{ env.TEST_DIR }}/scripts/probe.sh reachable "${PROBE_IP}" "${RUNNER_TEMP}/vpn/probe_token"
+                  # Split tunnel: GitHub still answers.
+                  curl -fsS --max-time 15 -o /dev/null https://api.github.com/zen
+                  echo "GitHub reachable with the tunnel up."
+
+            - name: Negative control, after the tunnel
+              env:
+                  PROBE_IP: ${{ steps.apply.outputs.probe_ip }}
+              run: |
+                  set -euo pipefail
+                  sudo pkill -TERM -x openvpn
+                  for _ in $(seq 1 15); do pgrep -x openvpn >/dev/null || break; sleep 1; done
+                  ! pgrep -x openvpn >/dev/null || { echo "::error::openvpn still running"; exit 1; }
+                  ./${{ env.TEST_DIR }}/scripts/probe.sh unreachable "${PROBE_IP}"
+
+            - name: Remove the client configuration
+              if: always()
+              run: |
+                  sudo pkill -TERM -x openvpn || true
+                  rm -f "${RUNNER_TEMP}/vpn/client.ovpn" "${RUNNER_TEMP}/vpn/probe_token"
+
+            - name: Destroy
+              if: always() && steps.prep.outcome == 'success'
+              working-directory: ${{ env.TEST_DIR }}
+              env:
+                  RUNNER_CIDR: ${{ steps.prep.outputs.runner_cidr }}
+              run: |
+                  set -euo pipefail
+                  export TF_VAR_session="${SESSION}" TF_VAR_region="${AWS_REGION}"
+                  export TF_VAR_vpn_allowed_cidr_blocks="[\"${RUNNER_CIDR}\"]"
+                  # Destroy does not need the real value, only a valid one.
+                  TF_VAR_probe_token=$(openssl rand -hex 16)
+                  export TF_VAR_probe_token
+                  for attempt in 1 2 3; do
+                    if terraform destroy -input=false -auto-approve; then exit 0; fi
+                    echo "::warning::destroy attempt ${attempt} failed, retrying in 60 s"
+                    sleep 60
+                  done
+                  echo "::error::terraform destroy failed: resources of session ${SESSION} may be left in ${AWS_REGION}"
+                  exit 1
+
+            - name: Verify the teardown with direct AWS queries
+              if: always() && steps.prep.outcome == 'success'
+              run: |
+                  set -euo pipefail
+                  if [[ ! -s "${RUNNER_TEMP}/vpn/resource_ids.json" ]]; then
+                    echo "::warning::no resource ids saved (apply never started): checking by session tag only"
+                    jq -n --arg r "${AWS_REGION}" --arg s "${SESSION}" '{region: $r, session: $s}' > "${RUNNER_TEMP}/vpn/resource_ids.json"
+                  fi
+                  ./${{ env.TEST_DIR }}/scripts/verify-teardown.sh "${RUNNER_TEMP}/vpn/resource_ids.json"
+
+            - name: Delete the state object
+              if: success()
+              run: aws s3 rm "s3://${S3_BACKEND_BUCKET}/${S3_BUCKET_KEY_PREFIX}${SESSION}.tfstate" --region "${S3_BUCKET_REGION}"

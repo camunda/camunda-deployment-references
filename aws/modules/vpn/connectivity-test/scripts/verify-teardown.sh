@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# Check, with direct AWS queries, that nothing of a connectivity-test session is left.
+# The tagging API is listed too, for information only: its index lags behind deletions.
+#
+#   verify-teardown.sh RESOURCE_IDS_JSON
+#
+# RESOURCE_IDS_JSON is the `resource_ids` output of the root, saved before `terraform destroy`.
+# Exit 0 when everything is gone, 1 when something is left (listed on stdout).
+set -euo pipefail
+
+ids_file=${1:?usage: verify-teardown.sh RESOURCE_IDS_JSON}
+get() { jq -r "$1 // empty" "$ids_file"; }
+
+region=$(get .region)
+session=$(get .session)
+[[ -n "$region" && -n "$session" ]] || { echo "verify-teardown: region or session missing in $ids_file" >&2; exit 2; }
+export AWS_REGION="$region" AWS_DEFAULT_REGION="$region" AWS_PAGER=""
+
+left=0
+report() { echo "LEFT: $*"; left=1; }
+gone() { echo "gone: $*"; }
+
+# Prints the AWS error code of a failed call, or "ok" when the call succeeded.
+probe() {
+    local out
+    if out=$("$@" 2>&1 >/dev/null); then
+        echo ok
+    else
+        grep -oE '\(([A-Za-z.]+)\)' <<<"$out" | head -1 | tr -d '()' || echo unknown
+    fi
+}
+
+endpoint=$(get .client_vpn_endpoint)
+if [[ -n "$endpoint" ]]; then
+    state=$(aws ec2 describe-client-vpn-endpoints --client-vpn-endpoint-ids "$endpoint" \
+        --query 'ClientVpnEndpoints[0].Status.Code' --output text 2>/dev/null || echo not-found)
+    case $state in not-found | deleted | None) gone "client vpn endpoint $endpoint ($state)" ;; *) report "client vpn endpoint $endpoint ($state)" ;; esac
+fi
+
+instance=$(get .instance_id)
+if [[ -n "$instance" ]]; then
+    state=$(aws ec2 describe-instances --instance-ids "$instance" \
+        --query 'Reservations[0].Instances[0].State.Name' --output text 2>/dev/null || echo not-found)
+    case $state in not-found | terminated) gone "instance $instance ($state)" ;; *) report "instance $instance ($state)" ;; esac
+fi
+
+check_ec2() { # kind id describe-command id-flag
+    local kind=$1 id=$2 cmd=$3 flag=$4 code
+    [[ -n "$id" ]] || return 0
+    code=$(probe aws ec2 "$cmd" "$flag" "$id")
+    case $code in
+        ok) report "$kind $id" ;;
+        *NotFound*) gone "$kind $id ($code)" ;;
+        *) report "$kind $id (could not check: $code)" ;;
+    esac
+}
+check_ec2 "security group" "$(get .instance_sg_id)" describe-security-groups --group-ids
+check_ec2 "security group" "$(get .vpn_sg_id)" describe-security-groups --group-ids
+check_ec2 subnet "$(get .subnet_id)" describe-subnets --subnet-ids
+check_ec2 vpc "$(get .vpc_id)" describe-vpcs --vpc-ids
+
+for arn in $(jq -r '.acm_certificates // {} | .[]' "$ids_file"); do
+    code=$(probe aws acm describe-certificate --certificate-arn "$arn")
+    case $code in
+        ok) report "acm certificate $arn" ;;
+        ResourceNotFoundException) gone "acm certificate $arn" ;;
+        *) report "acm certificate $arn (could not check: $code)" ;;
+    esac
+done
+
+log_group=$(get .log_group)
+if [[ -n "$log_group" ]]; then
+    n=$(aws logs describe-log-groups --log-group-name-prefix "$log_group" \
+        --query "length(logGroups[?logGroupName=='${log_group}'])" --output text)
+    if [[ "$n" == 0 ]]; then gone "log group $log_group"; else report "log group $log_group"; fi
+fi
+
+# Anything else carrying the session tag, found by direct queries.
+tag_filter=("Name=tag:session,Values=${session}" "Name=tag:managed-by,Values=vpn-connectivity-test")
+extra=$(aws ec2 describe-instances --filters "${tag_filter[@]}" \
+    Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down \
+    --query 'Reservations[].Instances[].InstanceId' --output text)
+[[ -z "$extra" ]] || report "instances with the session tag: $extra"
+extra=$(aws ec2 describe-volumes --filters "${tag_filter[@]}" --query 'Volumes[].VolumeId' --output text)
+[[ -z "$extra" ]] || report "volumes with the session tag: $extra"
+extra=$(aws ec2 describe-vpcs --filters "${tag_filter[@]}" --query 'Vpcs[].VpcId' --output text)
+[[ -z "$extra" ]] || report "vpcs with the session tag: $extra"
+
+echo "tagging API (informational, may lag):"
+aws resourcegroupstaggingapi get-resources \
+    --tag-filters Key=session,Values="$session" Key=managed-by,Values=vpn-connectivity-test \
+    --query 'ResourceTagMappingList[].ResourceARN' --output text | tr '\t' '\n' | sed 's/^/  /'
+
+if ((left)); then
+    echo "verify-teardown: resources are left in $region for session $session" >&2
+    exit 1
+fi
+echo "verify-teardown: nothing left in $region for session $session"
