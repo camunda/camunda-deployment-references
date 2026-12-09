@@ -27,7 +27,7 @@ provider "aws" {
 
 variable "default_tags" {
   type        = map(string)
-  default     = {}
+  default     = { golden-dup-test = "1" }
   description = "Default tags to apply to all resources"
 }
 
