@@ -237,6 +237,7 @@ assembles it in the browser get the same bytes.
 python3 scripts/reference-snapshot/release.py publish dist --tag 8.11.0 --commit <sha> --expect-bundles 558 \
   --expect-zip-sha256 <zip sha256> --expect-manifest-sha256 <manifest sha256> --expect-sums-sha256 <SHA256SUMS sha256>   # dry run
 python3 scripts/reference-snapshot/release.py publish ... --publish                                                       # creates the draft
+python3 scripts/reference-snapshot/release.py publish ... --publish --resume                                              # finishes it
 ```
 
 `publish` checks `dist/` again before it does anything. `SHA256SUMS` must have the expected sha256,
@@ -252,13 +253,18 @@ caller's credentials:
 2. the tag has no release yet, draft or published (`gh api repos/…/releases`, every page);
 3. `gh release create <tag> <metadata, the two snapshot zips, SHA256SUMS> --verify-tag --draft`:
    a draft, never a public release;
-4. `gh release upload <tag> <50 bundle zips>`, once per batch (12 for 558 bundles), never with
-   `--clobber`;
+4. `gh release upload <tag> <40 bundle zips>`, one batch a minute, never with `--clobber`. The run
+   stops itself before 450 uploads (see Limits);
 5. the draft's asset list (`gh api repos/…/releases/<id>/assets`, every page) is exactly the local
    assets, with their sizes and `sha256:` digests.
 
-A failed upload or a draft that differs stops `publish`. It deletes nothing: review the draft,
-delete it, and run `publish` again; step 2 refuses to start while a draft of the tag exists.
+A failed upload, a pause at the hourly budget, or a draft that differs stops `publish`. It deletes
+nothing. `publish --publish --resume` finishes the draft. It runs the same checks of `dist/` and of
+the tag. It then requires that the tag's only release is a draft with this release's title, and that
+every asset already in that draft is a local asset, fully uploaded, with the same size and digest. It
+uploads only the missing assets, paced the same way, then runs step 5. It never resumes a published
+release or another draft. An asset that differs stops it: delete that asset from the draft and
+resume. Without `--resume`, step 2 refuses to start while any release of the tag exists.
 
 A maintainer reviews the draft and publishes it. With immutable releases enabled on the repository,
 publishing locks the assets and the tag; that is a repository setting this tooling does not change.
@@ -272,6 +278,16 @@ bundles make 563 assets and 562 subjects, so about 437 more bundles fit. `releas
 release past either limit; a catalog that grows past them needs another layout (bundles split
 across releases, or one attestation per batch). The upload is about 300 MB per release, most of it
 reference files that the bundles of one target share; the full snapshot holds them once (29 MB).
+
+GitHub's secondary rate limits allow "no more than 80 content-generating requests per minute and
+no more than 500 content-generating requests per hour"
+([Rate limits for the REST API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)).
+A release is one create and 563 asset uploads. GitHub does not say whether uploads to
+`uploads.github.com` count, so `publish` assumes they do. It sends 40 uploads, then waits a
+minute, staying under the per-minute figure. It stops before 450 requests in one run, leaving margin
+for other requests on the same token. For 558 bundles the first run makes 446 requests in about 11
+minutes: the create, 5 assets with it, and 440 bundles. It then stops with the count left.
+`publish --publish --resume`, an hour later, uploads the other 118 and checks the draft. A run that GitHub stops anyway resumes the same way.
 
 ### 4. Pin the release in the docs
 
@@ -329,20 +345,31 @@ jobs:
         environment: reference-release
         permissions: { contents: write, id-token: write, attestations: write }
         env:
-            EXPECT: >-
-                --expect-bundles ${{ inputs.bundles }} --expect-zip-sha256 ${{ inputs.zip-sha256 }}
-                --expect-manifest-sha256 ${{ inputs.manifest-sha256 }} --expect-sums-sha256 ${{ inputs.sums-sha256 }}
+            BUNDLES: ${{ inputs.bundles }}
+            ZIP_SHA256: ${{ inputs.zip-sha256 }}
+            MANIFEST_SHA256: ${{ inputs.manifest-sha256 }}
+            SUMS_SHA256: ${{ inputs.sums-sha256 }}
             GH_TOKEN: ${{ github.token }}
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
               with: { persist-credentials: false }
             # Python 3.11 with PyYAML, node and git, as `release.py build` needs them
-            - run: python3 scripts/reference-snapshot/release.py build dist --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" $EXPECT
+            - run: >-
+                  python3 scripts/reference-snapshot/release.py build dist --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA"
+                  --expect-bundles "$BUNDLES" --expect-zip-sha256 "$ZIP_SHA256" --expect-manifest-sha256 "$MANIFEST_SHA256" --expect-sums-sha256 "$SUMS_SHA256"
             - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+              id: attest
               with:
                   subject-checksums: dist/SHA256SUMS
-            - run: python3 scripts/reference-snapshot/release.py verify-provenance dist --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" $EXPECT --run
-            - run: python3 scripts/reference-snapshot/release.py publish dist --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" $EXPECT --publish
+            # offline, against the bundle just made: no attestation API call per asset
+            - env: { ATTESTATION_BUNDLE: "${{ steps.attest.outputs.bundle-path }}" }
+              run: >-
+                  python3 scripts/reference-snapshot/release.py verify-provenance dist --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA"
+                  --expect-bundles "$BUNDLES" --expect-zip-sha256 "$ZIP_SHA256" --expect-manifest-sha256 "$MANIFEST_SHA256" --expect-sums-sha256 "$SUMS_SHA256" --bundle "$ATTESTATION_BUNDLE" --run
+            # --resume: a re-run of this workflow, an hour after a pause at the rate limit, finishes the draft
+            - run: >-
+                  python3 scripts/reference-snapshot/release.py publish dist --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA"
+                  --expect-bundles "$BUNDLES" --expect-zip-sha256 "$ZIP_SHA256" --expect-manifest-sha256 "$MANIFEST_SHA256" --expect-sums-sha256 "$SUMS_SHA256" --publish --resume
 ```
 
 One attestation then covers every asset of `SHA256SUMS`, the two metadata files included.
