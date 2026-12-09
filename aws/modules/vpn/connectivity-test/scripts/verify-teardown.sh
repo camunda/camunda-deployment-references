@@ -91,16 +91,36 @@ if [[ -n "$log_group" ]]; then
     if [[ "$n" == 0 ]]; then gone "log group $log_group"; else report "log group $log_group"; fi
 fi
 
-# Anything else carrying the session tag, found by direct queries.
+# Sweep by session tag and by the deterministic names, whatever the ids file holds: after a failed
+# apply the `resource_ids` output is missing and only these lookups find what was created.
 tag_filter=("Name=tag:session,Values=${session}" "Name=tag:managed-by,Values=vpn-connectivity-test")
-extra=$(aws ec2 describe-instances --filters "${tag_filter[@]}" \
+sweep() { # label, then the command printing the ids left
+    local label=$1 out
+    shift
+    out=$("$@") || {
+        report "$label (could not check)"
+        return 0
+    }
+    out=$(tr -s '\t\n' ' ' <<<"$out" | sed 's/^ *//; s/ *$//')
+    [[ -z "$out" || "$out" == None ]] || report "$label of the session (tag or name): $out"
+}
+sweep instances aws ec2 describe-instances --filters "${tag_filter[@]}" \
     Name=instance-state-name,Values=pending,running,stopping,stopped,shutting-down \
-    --query 'Reservations[].Instances[].InstanceId' --output text)
-[[ -z "$extra" ]] || report "instances with the session tag: $extra"
-extra=$(aws ec2 describe-volumes --filters "${tag_filter[@]}" --query 'Volumes[].VolumeId' --output text)
-[[ -z "$extra" ]] || report "volumes with the session tag: $extra"
-extra=$(aws ec2 describe-vpcs --filters "${tag_filter[@]}" --query 'Vpcs[].VpcId' --output text)
-[[ -z "$extra" ]] || report "vpcs with the session tag: $extra"
+    --query 'Reservations[].Instances[].InstanceId' --output text
+sweep volumes aws ec2 describe-volumes --filters "${tag_filter[@]}" --query 'Volumes[].VolumeId' --output text
+sweep vpcs aws ec2 describe-vpcs --filters "${tag_filter[@]}" --query 'Vpcs[].VpcId' --output text
+sweep subnets aws ec2 describe-subnets --filters "${tag_filter[@]}" --query 'Subnets[].SubnetId' --output text
+sweep "security groups" aws ec2 describe-security-groups --filters "${tag_filter[@]}" --query 'SecurityGroups[].GroupId' --output text
+# Client VPN endpoints take no tag filter: select on their tags.
+sweep "client vpn endpoints" aws ec2 describe-client-vpn-endpoints \
+    --query "ClientVpnEndpoints[?Status.Code!='deleted' && Tags[?Key=='session' && Value=='${session}']].ClientVpnEndpointId" \
+    --output text
+# Imported certificates are listed by their common name: vpn-test-<session>.local (CA) and server.vpn-test-<session>.local.
+sweep "acm certificates" aws acm list-certificates \
+    --query "CertificateSummaryList[?DomainName=='vpn-test-${session}.local' || DomainName=='server.vpn-test-${session}.local'].CertificateArn" \
+    --output text
+sweep "log groups" aws logs describe-log-groups --log-group-name-prefix "/aws/vpn/vpn-test-${session}" \
+    --query "logGroups[?logGroupName=='/aws/vpn/vpn-test-${session}'].logGroupName" --output text
 
 echo "tagging API (informational, may lag):"
 aws resourcegroupstaggingapi get-resources \

@@ -197,7 +197,7 @@ jobs:
               run: |
                   set -euo pipefail
                   if [[ ! -s "${RUNNER_TEMP}/vpn/resource_ids.json" ]]; then
-                    echo "::warning::no resource ids saved (apply never started): checking by session tag only"
+                    echo "::warning::no resource ids saved (apply failed before its outputs were written, or never ran): checking by session tag and name only"
                     jq -n --arg r "${AWS_REGION}" --arg s "${SESSION}" '{region: $r, session: $s}' > "${RUNNER_TEMP}/vpn/resource_ids.json"
                   fi
                   ./${{ env.TEST_DIR }}/scripts/verify-teardown.sh "${RUNNER_TEMP}/vpn/resource_ids.json"

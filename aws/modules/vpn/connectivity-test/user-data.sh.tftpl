@@ -1,4 +1,6 @@
 #!/bin/bash
+# Terraform template, rendered by templatefile(): the $${...} placeholders are Terraform's, not shell variables.
+# shellcheck disable=SC2154,SC2086,SC2016
 # Private HTTPS probe for the VPN connectivity test. Serves the run's token on port 443 and nothing else.
 set -euo pipefail
 
