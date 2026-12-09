@@ -8,6 +8,7 @@
 // test_snapshot.py checks that. The command line lives in bundle-cli.mjs.
 
 export const SCHEMA = "camunda-reference-snapshot/v1";
+export const DOCS_SCHEMA = "camunda-reference-docs-manifest/v1";
 
 const encoder = new TextEncoder();
 
@@ -23,6 +24,15 @@ export async function loadManifest(bytes, expectedSha256) {
   const manifest = JSON.parse(new TextDecoder().decode(bytes));
   if (manifest.schema !== SCHEMA) throw new Error(`manifest schema ${manifest.schema}, this code reads ${SCHEMA}`);
   return manifest;
+}
+
+// Parse a release's docs-manifest.json after checking its bytes against the sha256 the docs build pinned.
+export async function loadDocsManifest(bytes, expectedSha256) {
+  const actual = await sha256Hex(bytes);
+  if (actual !== expectedSha256) throw new Error(`docs-manifest.json is ${actual}, expected ${expectedSha256}`);
+  const docs = JSON.parse(new TextDecoder().decode(bytes));
+  if (docs.schema !== DOCS_SCHEMA) throw new Error(`docs manifest schema ${docs.schema}, this code reads ${DOCS_SCHEMA}`);
+  return docs;
 }
 
 // The lookup key of a choice set: its values on the axes, as compact JSON.
@@ -50,6 +60,19 @@ export function lookup(manifest, familyId, choices) {
   if (!hit) return { refused: ["no entry for these choices"] };
   if (hit.refused) return { refused: hit.refused.map((i) => manifest.reasons[i]) };
   return { bundle: hit.bundle };
+}
+
+// The release asset of a choice set, from a docs manifest: { name, url, sha256, size, status } or
+// { refused: [...] }. The URL is the immutable asset of the release tag; the docs link to it as is.
+export function download(docs, familyId, choices) {
+  const found = lookup(docs, familyId, choices);
+  if (found.refused) return found;
+  const entry = docs.bundles[found.bundle];
+  const url = `https://github.com/${docs.reference.repository.replace("https://github.com/", "")}/releases/download/${docs.release.tag}/${found.bundle}.zip`;
+  if (!entry.asset || entry.asset.name !== `${found.bundle}.zip` || entry.asset.url !== url) {
+    throw new Error(`${found.bundle}: no release asset at ${url}`);
+  }
+  return { name: found.bundle, url, sha256: entry.zip.sha256, size: entry.zip.size, status: entry.status };
 }
 
 // The zip of a choice set. fetchBlob(sha256) returns the bytes of blobs/<sha256> (Uint8Array).
