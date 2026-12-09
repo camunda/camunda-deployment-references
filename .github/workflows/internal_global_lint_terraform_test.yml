@@ -78,7 +78,11 @@ jobs:
                       [[ -z "$dir" ]] && continue
                       echo "=== terraform test in $dir ==="
                       pushd "$dir" > /dev/null
-                      if ! terraform init -input=false -backend=false -reconfigure; then
+                      # Roots commit a lock file, so a drifted lock must fail. Modules have
+                      # none and -lockfile=readonly rejects them.
+                      lock_flag=()
+                      [[ -f .terraform.lock.hcl ]] && lock_flag=(-lockfile=readonly)
+                      if ! terraform init -input=false -backend=false -reconfigure ${lock_flag[@]+"${lock_flag[@]}"}; then
                           echo "::error::terraform init failed in $dir"
                           fail=1
                           popd > /dev/null
