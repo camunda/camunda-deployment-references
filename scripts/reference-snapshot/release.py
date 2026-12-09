@@ -17,12 +17,15 @@
         SHA256SUMS               every asset above, in `sha256sum -c` format: the attestation subjects
 
   release.py publish DIST --tag TAG --commit SHA --expect-bundles N --expect-zip-sha256 H
-                     --expect-manifest-sha256 H --expect-sums-sha256 H [--publish]
+                     --expect-manifest-sha256 H --expect-sums-sha256 H [--publish [--resume]]
       Check DIST against the exact expected tag, commit, count and hashes, then print the `gh`
       commands that create a draft release with those assets. Only with --publish are they run: a
       check that the tag on GitHub is the commit and has no release yet, `gh release create
-      --verify-tag --draft` with the metadata, the bundles in batches, then a check that the draft
-      holds exactly the assets of SHA256SUMS. Nothing is public until a maintainer publishes the draft.
+      --verify-tag --draft` with the metadata, the bundles in batches paced under GitHub's
+      content-creation limit, then a check that the draft holds exactly the assets of SHA256SUMS.
+      With --resume, an incomplete draft of this release is finished instead: its assets must match
+      by digest, and only the missing ones are uploaded. Nothing is public until a maintainer
+      publishes the draft.
 
   release.py verify-provenance DIST --tag TAG --commit SHA --expect-bundles N --expect-zip-sha256 H
                                --expect-manifest-sha256 H --expect-sums-sha256 H [--bundle FILE] [--run]
@@ -41,6 +44,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -66,7 +70,13 @@ OIDC_ISSUER = "https://token.actions.githubusercontent.com"
 # (docs.github.com, About releases); "No more than 1024 subjects can be attested at the same time" (actions/attest).
 MAX_RELEASE_ASSETS = 1000
 MAX_ATTESTATION_SUBJECTS = 1024
-UPLOAD_BATCH = 50
+# GitHub's secondary rate limit: "no more than 80 content-generating requests per minute and no more
+# than 500 content-generating requests per hour" (docs.github.com, Rate limits for the REST API). Every
+# asset upload is one. publish sends a batch a minute and stops before the hourly figure; --resume
+# then finishes the draft.
+UPLOAD_BATCH = 40
+UPLOAD_INTERVAL = 60
+HOURLY_BUDGET = 450
 PAGE = 100
 
 
@@ -491,50 +501,72 @@ def releases_of(slug, tag):
     return [r for r in pages(f"repos/{slug}/releases") if r["tag_name"] == tag]
 
 
-def publish_commands(dist, release, sums, notes_file):
+def upload_batches(tag, slug, dist, assets):
+    return [["gh", "release", "upload", tag, *(str(Path(dist) / a) for a in assets[i:i + UPLOAD_BATCH]), "--repo", slug]
+            for i in range(0, len(assets), UPLOAD_BATCH)]
+
+
+def publish_commands(dist, release, notes_file):
     slug = release["repository"].removeprefix("https://github.com/")
     tag, name = release["tag"], release["name"]
     fixed = sorted(fixed_assets(name)) + [SUMS]
-    bundles = sorted(set(sums) - set(fixed))
     check = ["gh", "api", f"repos/{slug}/commits/{tag}", "--jq", ".sha"]
     create = ["gh", "release", "create", tag, *(str(Path(dist) / a) for a in fixed), "--repo", slug, "--verify-tag", "--draft",
               "--title", name, "--notes-file", str(notes_file)]
-    uploads = [["gh", "release", "upload", tag, *(str(Path(dist) / a) for a in bundles[i:i + UPLOAD_BATCH]), "--repo", slug]
-               for i in range(0, len(bundles), UPLOAD_BATCH)]
-    return check, create, uploads
+    return check, create
 
 
-def check_draft(slug, tag, sums, dist):
-    """The draft of tag holds exactly the assets of SHA256SUMS, with their sizes and digests."""
+def local_assets(dist, sums):
+    """asset -> (sha256, size) of every asset, SHA256SUMS included."""
+    dist = Path(dist)
+    digests = {**sums, SUMS: snapshot.sha256((dist / SUMS).read_bytes())}
+    return {a: (d, (dist / a).stat().st_size) for a, d in digests.items()}
+
+
+def draft_assets(slug, draft, local):
+    """The assets already in the draft; each must be a local asset, fully uploaded, byte for byte."""
+    uploaded = {a["name"]: a for a in pages(f"repos/{slug}/releases/{draft['id']}/assets")}
+    for asset, got in sorted(uploaded.items()):
+        if asset not in local:
+            raise ReleaseError(f"the draft of {draft['tag_name']} holds {asset}, which is not an asset of this release")
+        digest, size = local[asset]
+        if got.get("state", "uploaded") != "uploaded" or got.get("digest") != f"sha256:{digest}" or got.get("size") != size:
+            raise ReleaseError(f"the draft's {asset} is {got.get('state')}, {got.get('digest')}, {got.get('size')} bytes: "
+                               "not the local asset. Delete that asset from the draft, then run publish --resume")
+    return uploaded
+
+
+def check_draft(slug, tag, release, local):
+    """The one draft of tag, of this release, holds exactly the local assets, with their sizes and digests."""
     drafts = [r for r in releases_of(slug, tag) if r.get("draft")]
-    if len(drafts) != 1:
-        raise ReleaseError(f"expected one draft release of {tag}, found {len(drafts)}")
-    uploaded = {a["name"]: a for a in pages(f"repos/{slug}/releases/{drafts[0]['id']}/assets")}
-    expected = set(sums) | {SUMS}
-    if set(uploaded) != expected:
-        raise ReleaseError(f"the draft of {tag} misses {sorted(expected - set(uploaded))} and has {sorted(set(uploaded) - expected)}")
-    digests = {**sums, SUMS: snapshot.sha256((Path(dist) / SUMS).read_bytes())}
-    for asset, digest in digests.items():
-        got = uploaded[asset]
-        if got.get("digest") != f"sha256:{digest}" or got.get("size") != (Path(dist) / asset).stat().st_size:
-            raise ReleaseError(f"the draft's {asset} is {got.get('digest')}, {got.get('size')} bytes: not the local asset")
+    if len(drafts) != 1 or drafts[0].get("name") != release["name"]:
+        raise ReleaseError(f"expected one draft release {release['name']} of {tag}, found {[r.get('name') for r in drafts]}")
+    uploaded = draft_assets(slug, drafts[0], local)
+    if set(uploaded) != set(local):
+        raise ReleaseError(f"the draft of {tag} misses {sorted(set(local) - set(uploaded))}: run publish --resume")
     return drafts[0]
 
 
-def publish(dist, tag, commit, expect_bundles, expect_zip, expect_manifest, expect_sums, really=False):
+def publish(dist, tag, commit, expect_bundles, expect_zip, expect_manifest, expect_sums, really=False, resume=False):
     release, sums = check_dist(dist, tag, commit, expect_bundles, expect_zip, expect_manifest, expect_sums)
     slug = release["repository"].removeprefix("https://github.com/")
+    local = local_assets(dist, sums)
+    fixed = sorted(fixed_assets(release["name"])) + [SUMS]
     with tempfile.TemporaryDirectory(prefix="release-notes-", dir=snapshot.scratch_root()) as tmp:
         notes = Path(tmp) / "notes.md"
         notes.write_text(release_notes(release))
-        check, create, uploads = publish_commands(dist, release, sums, notes)
+        check, create = publish_commands(dist, release, notes)
         if not really:
-            print(f"dry run, nothing sent. {len(sums) + 1} assets. With --publish, release.py would run:")
+            batches = upload_batches(tag, slug, dist, sorted(set(local) - set(fixed)))
+            print(f"dry run, nothing sent. {len(local)} assets. With --publish, release.py would run:")
             print("  " + " ".join(check))
-            print(f"  gh api repos/{slug}/releases?per_page={PAGE}&page=N   # no release of {tag} yet, drafts included")
+            print(f"  gh api repos/{slug}/releases?per_page={PAGE}&page=N   # no release of {tag} yet; "
+                  "with --resume, its own draft, whose assets must match")
             print("  " + " ".join(create[:-1] + ["<release notes>"]))
-            for cmd in uploads:
+            for cmd in batches:
                 print(f"  gh release upload {tag} <{len(cmd) - 6} bundle zips: {Path(cmd[4]).name} .. {Path(cmd[-3]).name}> --repo {slug}")
+            print(f"  # one batch every {UPLOAD_INTERVAL} s; the run stops after {HOURLY_BUDGET} uploads, "
+                  "then publish --resume finishes the draft an hour later")
             print(f"  gh api repos/{slug}/releases/<draft id>/assets?per_page={PAGE}&page=N   # exactly {SUMS}, sizes and digests")
             print("Release notes:\n" + release_notes(release))
             return release
@@ -544,15 +576,36 @@ def publish(dist, tag, commit, expect_bundles, expect_zip, expect_manifest, expe
         if r.stdout.strip() != commit:
             raise ReleaseError(f"tag {tag} on GitHub is {r.stdout.strip()}, not {commit}")
         existing = releases_of(slug, tag)
-        if existing:
-            raise ReleaseError(f"{tag} already has a release ({', '.join(str(x['id']) for x in existing)}): "
-                               "review it; delete a failed draft before running publish again")
-        for cmd in [create, *uploads]:
+        sent = 0
+        if not existing:
+            if subprocess.run(create, check=False).returncode != 0:
+                raise ReleaseError(f"gh release create failed: if it left a draft of {tag}, run publish --resume")
+            sent = 1 + len(fixed)
+            uploaded = set(fixed)
+        elif not resume:
+            raise ReleaseError(f"{tag} already has a release ({', '.join(str(x['id']) for x in existing)}): review it; "
+                               "publish --resume finishes its own incomplete draft")
+        elif len(existing) != 1 or not existing[0].get("draft") or existing[0].get("name") != release["name"]:
+            raise ReleaseError(f"--resume finishes only the one draft {release['name']} of {tag}; found "
+                               f"{[(x['id'], x.get('name'), 'draft' if x.get('draft') else 'published') for x in existing]}")
+        else:
+            uploaded = set(draft_assets(slug, existing[0], local))
+            print(f"resuming draft {existing[0]['id']}: {len(uploaded)} of {len(local)} assets already there, each checked")
+        missing = sorted(set(local) - uploaded)
+        for i, cmd in enumerate(upload_batches(tag, slug, dist, missing)):
+            batch = len(cmd) - 6
+            if sent + batch > HOURLY_BUDGET:
+                raise ReleaseError(f"paused after {sent} uploads, under GitHub's 500 content-generating requests an hour: "
+                                   f"run publish --resume in an hour to upload the {len(missing) - i * UPLOAD_BATCH} assets left")
+            if sent:
+                time.sleep(UPLOAD_INTERVAL)
             if subprocess.run(cmd, check=False).returncode != 0:
-                raise ReleaseError(f"{' '.join(cmd[:4])} failed: the draft of {tag} is incomplete; delete it and run publish again")
-        draft = check_draft(slug, tag, sums, dist)
+                raise ReleaseError(f"gh release upload failed: the draft of {tag} is incomplete. Run publish --resume "
+                                   "(an hour later if GitHub's rate limit stopped it)")
+            sent += batch
+        draft = check_draft(slug, tag, release, local)
     url = release["assets"][DOCS_ASSET]["url"]
-    print(f"Draft release {tag} ({draft['id']}) holds the {len(sums) + 1} assets. Review it, publish it, then pin {url}")
+    print(f"Draft release {tag} ({draft['id']}) holds the {len(local)} assets. Review it, publish it, then pin {url}")
     return release
 
 
@@ -597,6 +650,7 @@ def main(argv=None):
             p.add_argument("--vendor-cache")
         elif command == "publish":
             p.add_argument("--publish", action="store_true", help="create the draft release; without it, print the commands only")
+            p.add_argument("--resume", action="store_true", help="finish this release's own incomplete draft of the tag")
         else:
             p.add_argument("--bundle", help="an attestation bundle (gh attestation download) to verify against offline")
             p.add_argument("--run", action="store_true", help="run gh attestation verify; without it, print the command only")
@@ -612,7 +666,7 @@ def main(argv=None):
             print(f"  {SUMS} sha256   {facts['sumsSha256']}")
             return 0
         if args.command == "publish":
-            publish(args.dist, args.tag, args.commit, *expectations, args.publish)
+            publish(args.dist, args.tag, args.commit, *expectations, args.publish, args.resume)
         else:
             verify_provenance(args.dist, args.tag, args.commit, *expectations, args.bundle, args.run)
         return 0

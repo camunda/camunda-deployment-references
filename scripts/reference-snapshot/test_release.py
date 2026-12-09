@@ -107,14 +107,16 @@ if args[0] == "api":
         rel = next(r for r in state["releases"] if r["id"] == int(m.group(1)))
         print(json.dumps(page(rel["assets"], query)))
     elif path.endswith("/releases"):
-        print(json.dumps(page([{k: r[k] for k in ("id", "tag_name", "draft")} for r in state["releases"]], query)))
+        print(json.dumps(page([{k: r[k] for k in ("id", "tag_name", "draft", "name") if k in r} for r in state["releases"]], query)))
     sys.exit(0)
 if args[:2] == ["release", "create"]:
     state["releases"].append({"id": 100 + len(state["releases"]), "tag_name": args[2], "draft": "--draft" in args,
-                              "assets": [asset(f) for f in files(args[3:])]})
+                              "name": args[args.index("--title") + 1], "assets": [asset(f) for f in files(args[3:])]})
     save()
 elif args[:2] == ["release", "upload"]:
-    if os.environ.get("GH_STUB_FAIL_UPLOAD") and sum(1 for r in state["releases"] for _ in r["assets"]) > 100:
+    # A rate limit: the upload fails once the release holds GH_STUB_FAIL_AFTER assets.
+    if os.environ.get("GH_STUB_FAIL_AFTER") and sum(1 for r in state["releases"] for _ in r["assets"]) >= int(os.environ["GH_STUB_FAIL_AFTER"]):
+        print("HTTP 403: You have exceeded a secondary rate limit", file=sys.stderr)
         sys.exit(1)
     rel = next(r for r in state["releases"] if r["tag_name"] == args[2])
     rel["assets"] += [asset(f) for f in files(args[3:]) if Path(f).name != os.environ.get("GH_STUB_DROP")]
@@ -400,12 +402,16 @@ class PublishTest(ReleaseTestCase):
                                            "GH_STUB_LOG": str(self.log), "GH_STUB_SHA": COMMIT, "GH_STUB_STATE": str(self.state)})
         env.start()
         self.addCleanup(env.stop)
+        self.sleeps = []
+        sleep = mock.patch.object(release.time, "sleep", self.sleeps.append)
+        sleep.start()
+        self.addCleanup(sleep.stop)
         self.assertEqual(shutil.which("gh"), str(self.bin / "gh"))
 
-    def publish(self, really, **kwargs):
+    def publish(self, really, resume=False, **kwargs):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
-            release.publish(self.dist, really=really, **self.expectations(**kwargs))
+            release.publish(self.dist, really=really, resume=resume, **self.expectations(**kwargs))
         return out.getvalue()
 
     def gh_calls(self):
@@ -451,6 +457,47 @@ class PublishTest(ReleaseTestCase):
         self.assertEqual(self.draft_assets(), {p.name for p in self.dist.iterdir()})
         self.assertFalse(any("--clobber" in c or "edit" in c.split()[:2] for c in calls), "never replaces or publishes")
 
+    def test_uploads_are_paced_a_batch_a_minute(self):
+        with mock.patch.object(release, "UPLOAD_BATCH", 1):
+            self.publish(really=True)
+        self.assertEqual(len([c for c in self.gh_calls() if c.startswith("release upload")]), 2)
+        self.assertEqual(self.sleeps, [60, 60], "a pause after the create and between the batches")
+
+    def test_resume_finishes_an_interrupted_draft(self):
+        # One bundle per batch: the first reaches the draft, the rate limit stops the second.
+        with mock.patch.dict(os.environ, {"GH_STUB_FAIL_AFTER": "6"}), mock.patch.object(release, "UPLOAD_BATCH", 1), \
+                self.assertRaisesRegex(release.ReleaseError, "incomplete. Run publish --resume"):
+            self.publish(really=True)
+        self.assertEqual(len(self.draft_assets()), 6)
+        with self.assertRaisesRegex(release.ReleaseError, "publish --resume finishes"):
+            self.publish(really=True)
+        before = len(self.gh_calls())
+        out = self.publish(really=True, resume=True)
+        self.assertIn("6 of 7 assets already there", out)
+        calls = self.gh_calls()[before:]
+        self.assertFalse(any(c.startswith("release create") for c in calls), "resume never creates a second draft")
+        uploads = [c for c in calls if c.startswith("release upload")]
+        self.assertEqual(len(uploads), 1)
+        self.assertEqual(uploads[0].count(".zip"), 1, "only the missing asset is uploaded")
+        self.assertNotIn("--clobber", " ".join(calls))
+        self.assertEqual(self.draft_assets(), {p.name for p in self.dist.iterdir()})
+
+    def test_resume_refuses_a_draft_asset_that_differs(self):
+        os.environ["GH_STUB_CORRUPT"] = f"{NAME}.zip"
+        with mock.patch.dict(os.environ, {"GH_STUB_FAIL_AFTER": "6"}), self.assertRaises(release.ReleaseError):
+            self.publish(really=True)
+        del os.environ["GH_STUB_CORRUPT"]
+        with self.assertRaisesRegex(release.ReleaseError, f"draft's {NAME}.zip is .*Delete that asset"):
+            self.publish(really=True, resume=True)
+        self.assertEqual(len([c for c in self.gh_calls() if c.startswith("release upload")]), 1, "nothing uploaded on resume")
+
+    def test_resume_never_touches_a_published_or_foreign_release(self):
+        for existing in ({"draft": False, "name": NAME}, {"draft": True, "name": "something else"}):
+            self.state.write_text(json.dumps({"releases": [{"id": 7, "tag_name": TAG, "assets": [], **existing}]}))
+            with self.subTest(existing=existing), self.assertRaisesRegex(release.ReleaseError, "--resume finishes only"):
+                self.publish(really=True, resume=True)
+        self.assertFalse(any(c.startswith("release ") for c in self.gh_calls()))
+
     def test_existing_release_of_the_tag_stops_before_creating(self):
         self.state.write_text(json.dumps({"releases": [{"id": 7, "tag_name": TAG, "draft": True, "assets": []}]}))
         with self.assertRaisesRegex(release.ReleaseError, "already has a release \\(7\\)"):
@@ -464,7 +511,7 @@ class PublishTest(ReleaseTestCase):
 
     def test_corrupted_upload_fails_the_draft_check(self):
         os.environ["GH_STUB_CORRUPT"] = f"{bundle_name(0)}.zip"
-        with self.assertRaisesRegex(release.ReleaseError, f"draft's {bundle_name(0)}.zip is sha256:"):
+        with self.assertRaisesRegex(release.ReleaseError, f"draft's {bundle_name(0)}.zip is .*not the local asset"):
             self.publish(really=True)
 
     def test_tag_on_github_at_another_commit_stops_before_the_release(self):
@@ -558,18 +605,26 @@ class FullSizeTest(ReleaseTestCase):
         (bin_dir / "gh").write_text(f"#!{sys.executable}\n{GH_STUB}")
         (bin_dir / "gh").chmod(0o755)
         log, state = self.tmp / "gh.log", self.tmp / "gh-state.json"
+        sleeps = []
         with mock.patch.dict(os.environ, {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "GH_STUB_LOG": str(log),
                                           "GH_STUB_SHA": COMMIT, "GH_STUB_STATE": str(state)}), \
-                contextlib.redirect_stdout(io.StringIO()):
-            release.publish(self.dist, really=True, **self.expectations())
+                mock.patch.object(release.time, "sleep", sleeps.append), contextlib.redirect_stdout(io.StringIO()):
+            # 563 uploads are more than GitHub's 500 content-generating requests an hour: the first run
+            # stops itself at the budget, and --resume (an hour later) finishes the draft.
+            with self.assertRaisesRegex(release.ReleaseError, "paused after 446 uploads.*the 118 assets left"):
+                release.publish(self.dist, really=True, **self.expectations())
+            first = [c for c in log.read_text().splitlines() if c.startswith("release upload")]
+            release.publish(self.dist, really=True, resume=True, **self.expectations())
         calls = log.read_text().splitlines()
         uploads = [c for c in calls if c.startswith("release upload")]
-        self.assertEqual(len(uploads), 12, "558 bundles in batches of 50")
+        self.assertEqual((len(first), len(uploads)), (11, 14), "558 bundles in batches of 40, 11 before the pause")
+        self.assertTrue(all(c.count(".zip") <= 40 for c in uploads))
+        self.assertEqual(sleeps, [60] * 13, "one batch a minute: at most 40 uploads a minute, under 80")
+        self.assertEqual(len([c for c in calls if c.startswith("release create")]), 1)
         self.assertTrue(any("assets?per_page=100&page=6" in c for c in calls), "the draft check reads every page")
         uploaded = [a["name"] for r in json.loads(state.read_text())["releases"] for a in r["assets"]]
         self.assertEqual(sorted(uploaded), sorted(p.name for p in self.dist.iterdir()))
         self.assertEqual(len(uploaded), 563)
-
 
 if __name__ == "__main__":
     unittest.main()
