@@ -32,16 +32,32 @@ probe() {
 
 endpoint=$(get .client_vpn_endpoint)
 if [[ -n "$endpoint" ]]; then
-    state=$(aws ec2 describe-client-vpn-endpoints --client-vpn-endpoint-ids "$endpoint" \
-        --query 'ClientVpnEndpoints[0].Status.Code' --output text 2>/dev/null || echo not-found)
-    case $state in not-found | deleted | None) gone "client vpn endpoint $endpoint ($state)" ;; *) report "client vpn endpoint $endpoint ($state)" ;; esac
+    code=$(probe aws ec2 describe-client-vpn-endpoints --client-vpn-endpoint-ids "$endpoint")
+    state=deleted
+    if [[ "$code" == ok ]]; then
+        state=$(aws ec2 describe-client-vpn-endpoints --client-vpn-endpoint-ids "$endpoint" \
+            --query 'ClientVpnEndpoints[0].Status.Code' --output text)
+    fi
+    case $code/$state in
+        ok/deleted | *NotFound*) gone "client vpn endpoint $endpoint ($code/$state)" ;;
+        ok/*) report "client vpn endpoint $endpoint ($state)" ;;
+        *) report "client vpn endpoint $endpoint (could not check: $code)" ;;
+    esac
 fi
 
 instance=$(get .instance_id)
 if [[ -n "$instance" ]]; then
-    state=$(aws ec2 describe-instances --instance-ids "$instance" \
-        --query 'Reservations[0].Instances[0].State.Name' --output text 2>/dev/null || echo not-found)
-    case $state in not-found | terminated) gone "instance $instance ($state)" ;; *) report "instance $instance ($state)" ;; esac
+    code=$(probe aws ec2 describe-instances --instance-ids "$instance")
+    state=terminated
+    if [[ "$code" == ok ]]; then
+        state=$(aws ec2 describe-instances --instance-ids "$instance" \
+            --query 'Reservations[0].Instances[0].State.Name' --output text)
+    fi
+    case $code/$state in
+        ok/terminated | *NotFound*) gone "instance $instance ($code/$state)" ;;
+        ok/*) report "instance $instance ($state)" ;;
+        *) report "instance $instance (could not check: $code)" ;;
+    esac
 fi
 
 check_ec2() { # kind id describe-command id-flag
