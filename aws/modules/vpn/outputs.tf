@@ -36,3 +36,26 @@ output "vpn_endpoint" {
   description = "Endpoint of the VPN"
   value       = replace(aws_ec2_client_vpn_endpoint.vpn.dns_name, "*.", "")
 }
+
+output "vpn_endpoint_id" {
+  description = "ID of the Client VPN endpoint"
+  value       = aws_ec2_client_vpn_endpoint.vpn.id
+}
+
+output "security_group_id" {
+  description = "ID of the security group attached to the Client VPN endpoint, to allow VPN clients in other security groups"
+  value       = aws_security_group.vpn.id
+}
+
+output "acm_certificate_arns" {
+  description = "ARNs of the server and CA certificates imported into ACM"
+  value = {
+    server = aws_acm_certificate.vpn_cert.arn
+    ca     = aws_acm_certificate.ca_cert.arn
+  }
+}
+
+output "log_group_name" {
+  description = "Name of the CloudWatch log group of the VPN connection logs"
+  value       = aws_cloudwatch_log_group.vpn_logs.name
+}
