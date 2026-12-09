@@ -221,7 +221,7 @@ bundles:
 | Asset | What |
 |---|---|
 | `<bundle>.zip` | One per bundle (558 for catalog 0.2.0), the zip `bundle()` writes for its choice sets, byte for byte. About 297 MB in all, 0.2 to 1.2 MB each |
-| `docs-manifest.json` | What the docs read (see [The docs manifest](#the-docs-manifest)), 1.5 MB, 71 KB gzipped |
+| `docs-manifest.json` | What the docs read (see [The docs manifest](#the-docs-manifest)), 1.6 MB, 80 KB gzipped |
 | `camunda-reference-<minor>-<tag>.zip` | The full snapshot: `manifest.json`, `snapshot.json`, `blobs/` |
 | `camunda-reference-<minor>-<tag>-reference.zip` | The reference tree, plain files |
 | `camunda-reference-<minor>-<tag>.release.json` | `tag`, `commit`, `bundles`, `manifestSha256`, the sha256, size and URL of the two zips and of `docs-manifest.json`, the count and size of the bundle assets, and the attestation expectations |
