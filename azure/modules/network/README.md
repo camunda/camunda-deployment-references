@@ -23,8 +23,8 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_aks_subnet_address_prefix"></a> [aks\_subnet\_address\_prefix](#input\_aks\_subnet\_address\_prefix) | Address prefix for the AKS subnet | `list(string)` | <pre>[<br/>  "10.1.0.0/24"<br/>]</pre> | no |
-| <a name="input_api_server_authorized_ranges"></a> [api\_server\_authorized\_ranges](#input\_api\_server\_authorized\_ranges) | CIDR ranges authorized to access the Kubernetes API server | `string` | `"*"` | no |
 | <a name="input_db_subnet_address_prefix"></a> [db\_subnet\_address\_prefix](#input\_db\_subnet\_address\_prefix) | Address prefix for the database subnet | `list(string)` | <pre>[<br/>  "10.1.1.0/24"<br/>]</pre> | no |
+| <a name="input_https_source_address_prefixes"></a> [https\_source\_address\_prefixes](#input\_https\_source\_address\_prefixes) | Source address prefixes for HTTPS to the AKS subnet; ["*"] allows all. | `list(string)` | <pre>[<br/>  "*"<br/>]</pre> | no |
 | <a name="input_location"></a> [location](#input\_location) | Region where resources will be deployed | `string` | n/a | yes |
 | <a name="input_nsg_name"></a> [nsg\_name](#input\_nsg\_name) | Name of the Network Security Group | `string` | `"camunda-aks-nsg"` | no |
 | <a name="input_pe_subnet_address_prefix"></a> [pe\_subnet\_address\_prefix](#input\_pe\_subnet\_address\_prefix) | Address prefix for the private endpoint subnet | `list(string)` | <pre>[<br/>  "10.1.2.0/24"<br/>]</pre> | no |

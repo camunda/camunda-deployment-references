@@ -15,11 +15,14 @@ module "aks" {
   kubernetes_version = local.kubernetes_version
 
   # Network configuration
-  network_plugin = var.aks_network_plugin
-  network_policy = var.aks_network_policy
-  pod_cidr       = var.aks_pod_cidr
-  service_cidr   = var.aks_service_cidr
-  dns_service_ip = var.aks_dns_service_ip
+  network_plugin               = var.aks_network_plugin
+  network_policy               = var.aks_network_policy
+  pod_cidr                     = var.aks_pod_cidr
+  service_cidr                 = var.aks_service_cidr
+  dns_service_ip               = var.aks_dns_service_ip
+  api_server_authorized_ranges = var.api_server_authorized_ranges
+  private_cluster_enabled      = var.private_cluster_enabled
+  key_vault_network_access     = var.key_vault_network_access
 
   # System node pool configuration (for Kubernetes system components)
   system_node_pool_vm_size = var.system_node_pool_vm_size

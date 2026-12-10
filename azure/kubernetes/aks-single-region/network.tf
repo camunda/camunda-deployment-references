@@ -6,10 +6,11 @@ module "network" {
   nsg_name            = "${local.resource_prefix}-aks-nsg"
 
   # Network address configuration
-  vnet_address_space        = var.vnet_address_space
-  aks_subnet_address_prefix = var.aks_subnet_address_prefix
-  db_subnet_address_prefix  = var.db_subnet_address_prefix
-  pe_subnet_address_prefix  = var.pe_subnet_address_prefix
+  vnet_address_space            = var.vnet_address_space
+  aks_subnet_address_prefix     = var.aks_subnet_address_prefix
+  db_subnet_address_prefix      = var.db_subnet_address_prefix
+  pe_subnet_address_prefix      = var.pe_subnet_address_prefix
+  https_source_address_prefixes = var.https_source_address_prefixes
 
   tags = var.tags
 }
