@@ -38,6 +38,12 @@ variable "db_subnet_address_prefix" {
   default     = ["10.1.1.0/24"]
 }
 
+variable "api_server_authorized_ranges" {
+  description = "DEPRECATED: unused. Set api_server_authorized_ranges on the aks module instead."
+  type        = string
+  default     = "*"
+}
+
 variable "https_source_address_prefixes" {
   description = "Source address prefixes for HTTPS to the AKS subnet; [\"*\"] allows all."
   type        = list(string)

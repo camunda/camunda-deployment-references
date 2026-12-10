@@ -17,6 +17,7 @@ run "default_https" {
 run "restricted_https" {
   command = plan
   variables {
+    api_server_authorized_ranges  = "192.0.2.0/24"
     https_source_address_prefixes = ["198.51.100.0/24", "203.0.113.0/24"]
   }
 
