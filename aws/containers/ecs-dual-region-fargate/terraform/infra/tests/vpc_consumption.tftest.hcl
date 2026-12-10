@@ -112,6 +112,52 @@ run "alb_consumes_public_subnets" {
     condition     = length(setsubtract(aws_lb.alb_region_1.subnets, toset(["subnet-pub1a", "subnet-pub1b", "subnet-pub1c"]))) == 0 && length(aws_lb.alb_region_1.subnets) == 3
     error_message = "ALB region 1 should use the stubbed region_1_public_subnet_ids"
   }
+
+  assert {
+    condition = alltrue([
+      !aws_lb.alb_region_0.internal, !aws_lb.nlb_grpc_region_0.internal,
+      !aws_lb.alb_region_1.internal, !aws_lb.nlb_grpc_region_1.internal,
+      aws_lb.nlb_grpc_region_0.subnets == toset(local.vpc.region_0_public_subnet_ids),
+      aws_lb.nlb_grpc_region_1.subnets == toset(local.vpc.region_1_public_subnet_ids),
+    ])
+    error_message = "Application and gRPC load balancers should be public by default"
+  }
+}
+
+run "internal_load_balancers_use_private_subnets" {
+  command = plan
+
+  variables {
+    internal_load_balancers = true
+  }
+
+  assert {
+    condition = alltrue([
+      aws_lb.alb_region_0.internal && aws_lb.alb_region_0.subnets == toset(local.vpc.region_0_private_subnet_ids),
+      aws_lb.nlb_grpc_region_0.internal && aws_lb.nlb_grpc_region_0.subnets == toset(local.vpc.region_0_private_subnet_ids),
+      aws_lb.alb_region_1.internal && aws_lb.alb_region_1.subnets == toset(local.vpc.region_1_private_subnet_ids),
+      aws_lb.nlb_grpc_region_1.internal && aws_lb.nlb_grpc_region_1.subnets == toset(local.vpc.region_1_private_subnet_ids),
+      aws_lb.nlb_raft_region_0.internal && aws_lb.nlb_raft_region_0.subnets == toset(local.vpc.region_0_private_subnet_ids),
+      aws_lb.nlb_raft_region_1.internal && aws_lb.nlb_raft_region_1.subnets == toset(local.vpc.region_1_private_subnet_ids),
+    ])
+    error_message = "Internal load balancers should use private subnets in their region"
+  }
+}
+
+run "remote_access_uses_cidrs" {
+  command = plan
+
+  variables {
+    limit_access_to_cidrs = ["192.0.2.0/24"]
+  }
+
+  assert {
+    condition = alltrue(concat(
+      [for rule in aws_security_group.remote_access_region_0.ingress : toset(rule.cidr_blocks) == toset(var.limit_access_to_cidrs)],
+      [for rule in aws_security_group.remote_access_region_1.ingress : toset(rule.cidr_blocks) == toset(var.limit_access_to_cidrs)],
+    ))
+    error_message = "Remote load balancer ingress should use the configured CIDRs in both regions"
+  }
 }
 
 run "azs_derived_from_subnets" {

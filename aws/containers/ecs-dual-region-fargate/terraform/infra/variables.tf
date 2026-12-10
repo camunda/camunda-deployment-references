@@ -81,6 +81,12 @@ variable "default_tags" {
   description = "Default tags to apply to all resources"
 }
 
+variable "internal_load_balancers" {
+  type        = bool
+  description = "Use private subnets for internal application and gRPC load balancers. Changing this setting replaces the load balancers."
+  default     = false
+}
+
 ################################################################
 #                       Security Options                        #
 ################################################################
