@@ -48,6 +48,7 @@ jobs:
             - name: Checkout repository
               uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6
               with:
+                  ref: ${{ github.event.pull_request.head.ref }}
                   token: ${{ steps.generate-github-token.outputs.token }}
 
             - name: Install asdf tools with cache
@@ -69,7 +70,11 @@ jobs:
 
             - name: Commit changes
               if: steps.check-changes.outputs.changes == 'true'
-              uses: getsentry/action-github-commit@5972d5f578ad77306063449e718c0c2a6fbc4ae1 # main
-              with:
-                  github-token: ${{ steps.generate-github-token.outputs.token }}
-                  message: 'chore: update from scheduled maintenance (go mod tidy & just regenerate)'
+              env:
+                  HEAD_REF: ${{ github.event.pull_request.head.ref }}
+              run: |
+                  set -euo pipefail
+                  git add --all
+                  git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+                      commit --message 'chore: update from scheduled maintenance (go mod tidy & just regenerate)'
+                  git push origin "HEAD:${HEAD_REF}"

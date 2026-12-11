@@ -35,26 +35,12 @@ jobs:
                   key: cache-lychee-${{ env.DATEOFDAY }}
 
             - name: Link Checker
-              uses: lycheeverse/lychee-action@f613c4a64e50d792e0b31ec34bbcbba12263c6a6 # v2.3.0
+              uses: camunda/infraex-common-config/.github/actions/lychee-link-check@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
               with:
-                  fail: true
-                  args: -c ./lychee-links.toml --base . --cache --max-cache-age 1d . --verbose --no-progress '*.md' './**/*.md'
+                  config: ./lychee-links.toml
                   token: ${{ secrets.GITHUB_TOKEN }}
-
-            - name: Cache links
-              uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
-              with:
-                  path: .lycheecache
-                  key: cache-lychee-${{ env.DATEOFDAY }}
-
-            - name: Create Issue From File
-              if: failure() && env.IS_SCHEDULE == 'true'
-              uses: peter-evans/create-issue-from-file@e8ef132d6df98ed982188e460ebb3b5d4ef3a9cd # v5
-              with:
-                  title: Link Checker Report
-                  content-filepath: ./lychee/out.md
-                  labels: report, automated issue
-                  assignees: '@camunda/infraex-medic'
+                  report-issue: ${{ env.IS_SCHEDULE == 'true' }}
+                  issue-number: '3472'
 
             - name: Notify in Slack in case of failure
               id: slack-notification
