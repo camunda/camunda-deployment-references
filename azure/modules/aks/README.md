@@ -16,8 +16,10 @@ No modules.
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_aks_cluster_name"></a> [aks\_cluster\_name](#input\_aks\_cluster\_name) | Name of the AKS cluster | `string` | n/a | yes |
+| <a name="input_api_server_authorized_ranges"></a> [api\_server\_authorized\_ranges](#input\_api\_server\_authorized\_ranges) | Public CIDR ranges allowed to access the AKS API server; empty allows all. Do not set for a private cluster. | `list(string)` | `[]` | no |
 | <a name="input_dns_service_ip"></a> [dns\_service\_ip](#input\_dns\_service\_ip) | IP address within the service CIDR that will be used for DNS | `string` | `"10.0.0.10"` | no |
 | <a name="input_dns_zone_id"></a> [dns\_zone\_id](#input\_dns\_zone\_id) | The Azure DNS zone resource id for ExternalDNS or cert-manager | `string` | `null` | no |
+| <a name="input_key_vault_network_access"></a> [key\_vault\_network\_access](#input\_key\_vault\_network\_access) | AKS KMS Key Vault network access: Public or Private. Private requires a separately configured private Key Vault and network access. | `string` | `"Public"` | no |
 | <a name="input_kms_key_id"></a> [kms\_key\_id](#input\_kms\_key\_id) | Versionless Key Vault Key ID for envelope-encryption | `string` | n/a | yes |
 | <a name="input_kms_key_vault_id"></a> [kms\_key\_vault\_id](#input\_kms\_key\_vault\_id) | Resource ID of the Key Vault holding the KMS key | `string` | n/a | yes |
 | <a name="input_kubernetes_version"></a> [kubernetes\_version](#input\_kubernetes\_version) | Kubernetes version to use for the AKS cluster | `string` | `"1.37"` | no |
@@ -26,6 +28,7 @@ No modules.
 | <a name="input_network_policy"></a> [network\_policy](#input\_network\_policy) | Network policy to use for Kubernetes networking | `string` | `"calico"` | no |
 | <a name="input_pe_subnet_address_prefix"></a> [pe\_subnet\_address\_prefix](#input\_pe\_subnet\_address\_prefix) | Address prefix for the private endpoint subnet | `list(string)` | <pre>[<br/>  "10.1.2.0/24"<br/>]</pre> | no |
 | <a name="input_pod_cidr"></a> [pod\_cidr](#input\_pod\_cidr) | CIDR block for pod IP addresses | `string` | `"10.244.0.0/16"` | no |
+| <a name="input_private_cluster_enabled"></a> [private\_cluster\_enabled](#input\_private\_cluster\_enabled) | Enable a private AKS API server; clients need network and DNS access to the private endpoint. Changing this replaces the cluster. | `bool` | `false` | no |
 | <a name="input_resource_group_name"></a> [resource\_group\_name](#input\_resource\_group\_name) | Name of the Azure resource group | `string` | n/a | yes |
 | <a name="input_service_cidr"></a> [service\_cidr](#input\_service\_cidr) | CIDR block for Kubernetes service IP addresses | `string` | `"10.0.0.0/16"` | no |
 | <a name="input_subnet_id"></a> [subnet\_id](#input\_subnet\_id) | ID of the subnet where the AKS cluster will be deployed | `string` | n/a | yes |

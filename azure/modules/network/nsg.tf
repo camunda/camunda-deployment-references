@@ -25,7 +25,8 @@ resource "azurerm_network_security_group" "aks_nsg" {
     protocol                   = "Tcp"
     source_port_range          = "*"
     destination_port_range     = "443"
-    source_address_prefix      = "*"
+    source_address_prefix      = contains(var.https_source_address_prefixes, "*") ? "*" : null
+    source_address_prefixes    = contains(var.https_source_address_prefixes, "*") ? null : var.https_source_address_prefixes
     destination_address_prefix = "*"
   }
 }
