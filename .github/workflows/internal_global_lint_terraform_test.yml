@@ -9,6 +9,7 @@ on:
             - .tool-versions
             - aws/**/*.tf
             - aws/**/*.tftest.hcl
+            - aws/**/.terraform.lock.hcl
     push:
         branches: [stable/8.10]
 
