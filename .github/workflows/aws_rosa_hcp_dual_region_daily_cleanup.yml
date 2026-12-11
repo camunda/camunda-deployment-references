@@ -86,7 +86,7 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
@@ -197,9 +197,10 @@ jobs:
 
             - name: Notify in Slack about ROSA clusters stuck in deletion
               if: ${{ steps.stuck_clusters.outputs.text != '' }}
-              env:
-                  SLACK_BOT_TOKEN: ${{ fromJSON(steps.secrets.outputs.secrets).SLACK_BOT_TOKEN }}
-                  SLACK_PAYLOAD: |
+              uses: camunda/infraex-common-config/.github/actions/slack-post-message@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+              with:
+                  token: ${{ fromJSON(steps.secrets.outputs.secrets).SLACK_BOT_TOKEN }}
+                  payload: |
                       {
                         "channel": ${{ toJSON(env.IS_SCHEDULE == 'true' && 'C076N4G1162' || 'C07E4FF6YMB') }},
                         "unfurl_links": false,
@@ -207,12 +208,6 @@ jobs:
                         "text": ${{ toJSON(steps.stuck_clusters.outputs.text) }}
                       }
 
-              run: |
-                  response="$(curl --fail --silent --show-error --retry 3 --request POST \
-                      --header "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
-                      --header 'Content-type: application/json; charset=utf-8' \
-                      --data "${SLACK_PAYLOAD}" https://slack.com/api/chat.postMessage)"
-                  echo "${response}" | jq -e '.ok == true' > /dev/null || { echo "::error::Slack API error: $(echo "${response}" | jq -r '.error')"; exit 1; }
             - name: Notify in Slack in case of failure
               id: slack-notification
               if: ${{ failure() && steps.retry_delete_clusters.outcome == 'failure' }}

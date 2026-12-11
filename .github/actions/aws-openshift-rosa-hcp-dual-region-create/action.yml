@@ -162,25 +162,9 @@ runs:
               rosa version
 
         - name: Install CLI tools from OpenShift Mirror
-          env:
-              OC_VERSION: ${{ inputs.openshift-version-cluster-1 }}
-          shell: bash
-          run: |
-              set -euo pipefail
-              # A full x.y.z version is an exact release, x.y follows the stable channel of that minor
-              case "${OC_VERSION}" in
-                *.*.*) release_dir="${OC_VERSION}" ;;
-                *) release_dir="stable-${OC_VERSION}" ;;
-              esac
-              base_url="https://mirror.openshift.com/pub/openshift-v4/clients/ocp/${release_dir}"
-              cd "${RUNNER_TEMP}"
-              curl -fsSL --retry 3 -O "${base_url}/openshift-client-linux.tar.gz"
-              curl -fsSL --retry 3 -O "${base_url}/sha256sum.txt"
-              grep ' openshift-client-linux.tar.gz$' sha256sum.txt | sha256sum --check --strict
-              mkdir -p oc-bin
-              tar -xzf openshift-client-linux.tar.gz -C oc-bin oc
-              sudo install -m 0755 oc-bin/oc /usr/local/bin/oc
-              oc version --client
+          uses: camunda/infraex-common-config/.github/actions/install-oc@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+          with:
+              version: ${{ inputs.openshift-version-cluster-1 }}
 
         - name: Login to Red Hat Hybrid Cloud Console
           shell: bash
@@ -468,6 +452,7 @@ runs:
           # we need to retry due as the cluster has just been created and the OIDC provider may not be available yet
           id: kube_config
           if: inputs.login == 'true'
+          uses: camunda/infraex-common-config/.github/actions/retry@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
           env:
               INPUTS_ADMIN_PASSWORD_CLUSTER_1: ${{ inputs.admin-password-cluster-1 }}
               INPUTS_ADMIN_PASSWORD_CLUSTER_2: ${{ inputs.admin-password-cluster-2 }}
@@ -477,69 +462,61 @@ runs:
               INPUTS_CLUSTER_NAME_2: ${{ inputs.cluster-name-2 }}
               STEPS_APPLY_CLUSTERS_OUTPUTS_CLUSTER_1_OPENSHIFT_API_URL: ${{ steps.apply-clusters.outputs.cluster_1_openshift_api_url }}
               STEPS_APPLY_CLUSTERS_OUTPUTS_CLUSTER_2_OPENSHIFT_API_URL: ${{ steps.apply-clusters.outputs.cluster_2_openshift_api_url }}
-          shell: bash
-          run: |
-              attempt_script="$(mktemp "${RUNNER_TEMP}/attempt.XXXXXX")"
-              trap 'rm -f "${attempt_script}"' EXIT
-              cat > "${attempt_script}" <<'ATTEMPT_EOF'
-              set -o errexit
-              set -o pipefail
+          with:
+              max-attempts: 40
+              timeout-minutes: 10
+              retry-wait-seconds: 15
+              command: |
+                  set -o errexit
+                  set -o pipefail
 
-              # Cluster 1
+                  # Cluster 1
 
-              if ! rosa list users --cluster="${INPUTS_CLUSTER_NAME_1}" | grep -q "${INPUTS_ADMIN_USERNAME_CLUSTER_1}"; then
-                rosa grant user cluster-admin --cluster="${INPUTS_CLUSTER_NAME_1}" --user="${INPUTS_ADMIN_USERNAME_CLUSTER_1}"
-              else
-                echo "✅ User '${INPUTS_ADMIN_USERNAME_CLUSTER_1}' is already a cluster-admin on '${INPUTS_CLUSTER_NAME_1}'."
-              fi
+                  if ! rosa list users --cluster="${INPUTS_CLUSTER_NAME_1}" | grep -q "${INPUTS_ADMIN_USERNAME_CLUSTER_1}"; then
+                    rosa grant user cluster-admin --cluster="${INPUTS_CLUSTER_NAME_1}" --user="${INPUTS_ADMIN_USERNAME_CLUSTER_1}"
+                  else
+                    echo "✅ User '${INPUTS_ADMIN_USERNAME_CLUSTER_1}' is already a cluster-admin on '${INPUTS_CLUSTER_NAME_1}'."
+                  fi
 
-              echo "Logging in to Cluster 1: ${INPUTS_CLUSTER_NAME_1}"
-              oc login --username "${INPUTS_ADMIN_USERNAME_CLUSTER_1}" --password "${INPUTS_ADMIN_PASSWORD_CLUSTER_1}" \
-                "${STEPS_APPLY_CLUSTERS_OUTPUTS_CLUSTER_1_OPENSHIFT_API_URL}"
+                  echo "Logging in to Cluster 1: ${INPUTS_CLUSTER_NAME_1}"
+                  oc login --username "${INPUTS_ADMIN_USERNAME_CLUSTER_1}" --password "${INPUTS_ADMIN_PASSWORD_CLUSTER_1}" \
+                    "${STEPS_APPLY_CLUSTERS_OUTPUTS_CLUSTER_1_OPENSHIFT_API_URL}"
 
 
-              oc whoami
-              echo "Show existing contexts"
-              kubectl config get-contexts
-              if kubectl config get-contexts -o name | grep -qx "${INPUTS_CLUSTER_NAME_1}"; then
-                  echo "Context '${INPUTS_CLUSTER_NAME_1}' already exists. No changes made."
-              else
-                  echo "Renaming oc config current context to '${INPUTS_CLUSTER_NAME_1}'"
-                  kubectl config delete-context "${INPUTS_CLUSTER_NAME_1}" 2>/dev/null || true
-                  kubectl config rename-context "$(oc config current-context)" "${INPUTS_CLUSTER_NAME_1}"
-              fi
+                  oc whoami
+                  echo "Show existing contexts"
+                  kubectl config get-contexts
+                  if kubectl config get-contexts -o name | grep -qx "${INPUTS_CLUSTER_NAME_1}"; then
+                      echo "Context '${INPUTS_CLUSTER_NAME_1}' already exists. No changes made."
+                  else
+                      echo "Renaming oc config current context to '${INPUTS_CLUSTER_NAME_1}'"
+                      kubectl config delete-context "${INPUTS_CLUSTER_NAME_1}" 2>/dev/null || true
+                      kubectl config rename-context "$(oc config current-context)" "${INPUTS_CLUSTER_NAME_1}"
+                  fi
 
-              # Cluster 2
+                  # Cluster 2
 
-              if ! rosa list users --cluster="${INPUTS_CLUSTER_NAME_2}" | grep -q "${INPUTS_ADMIN_USERNAME_CLUSTER_2}"; then
-                rosa grant user cluster-admin --cluster="${INPUTS_CLUSTER_NAME_2}" --user="${INPUTS_ADMIN_USERNAME_CLUSTER_2}"
-              else
-                echo "✅ User '${INPUTS_ADMIN_USERNAME_CLUSTER_2}' is already a cluster-admin on '${INPUTS_CLUSTER_NAME_2}'."
-              fi
+                  if ! rosa list users --cluster="${INPUTS_CLUSTER_NAME_2}" | grep -q "${INPUTS_ADMIN_USERNAME_CLUSTER_2}"; then
+                    rosa grant user cluster-admin --cluster="${INPUTS_CLUSTER_NAME_2}" --user="${INPUTS_ADMIN_USERNAME_CLUSTER_2}"
+                  else
+                    echo "✅ User '${INPUTS_ADMIN_USERNAME_CLUSTER_2}' is already a cluster-admin on '${INPUTS_CLUSTER_NAME_2}'."
+                  fi
 
-              echo "Logging in to Cluster 2: ${INPUTS_CLUSTER_NAME_2}"
-              oc login --username "${INPUTS_ADMIN_USERNAME_CLUSTER_2}" --password "${INPUTS_ADMIN_PASSWORD_CLUSTER_2}" \
-                "${STEPS_APPLY_CLUSTERS_OUTPUTS_CLUSTER_2_OPENSHIFT_API_URL}"
+                  echo "Logging in to Cluster 2: ${INPUTS_CLUSTER_NAME_2}"
+                  oc login --username "${INPUTS_ADMIN_USERNAME_CLUSTER_2}" --password "${INPUTS_ADMIN_PASSWORD_CLUSTER_2}" \
+                    "${STEPS_APPLY_CLUSTERS_OUTPUTS_CLUSTER_2_OPENSHIFT_API_URL}"
 
-              oc whoami
-              echo "Show existing contexts"
-              kubectl config get-contexts
-              if kubectl config get-contexts -o name | grep -qx "${INPUTS_CLUSTER_NAME_2}"; then
-                  echo "Context '${INPUTS_CLUSTER_NAME_2}' already exists. No changes made."
-              else
-                  echo "Renaming oc config current context to '${INPUTS_CLUSTER_NAME_2}'"
-                  kubectl config delete-context "${INPUTS_CLUSTER_NAME_2}" 2>/dev/null || true
-                  kubectl config rename-context "$(oc config current-context)" "${INPUTS_CLUSTER_NAME_2}"
-              fi
-              ATTEMPT_EOF
-              for attempt in $(seq 1 40); do
-                if timeout 10m bash "${attempt_script}"; then
-                  exit 0
-                fi
-                echo "Attempt ${attempt}/40 failed"
-                if [ "${attempt}" -lt 40 ]; then sleep 15; fi
-              done
-              exit 1
+                  oc whoami
+                  echo "Show existing contexts"
+                  kubectl config get-contexts
+                  if kubectl config get-contexts -o name | grep -qx "${INPUTS_CLUSTER_NAME_2}"; then
+                      echo "Context '${INPUTS_CLUSTER_NAME_2}' already exists. No changes made."
+                  else
+                      echo "Renaming oc config current context to '${INPUTS_CLUSTER_NAME_2}'"
+                      kubectl config delete-context "${INPUTS_CLUSTER_NAME_2}" 2>/dev/null || true
+                      kubectl config rename-context "$(oc config current-context)" "${INPUTS_CLUSTER_NAME_2}"
+                  fi
+
       ### VPC Peering
 
         - name: Terraform Init - Peering
