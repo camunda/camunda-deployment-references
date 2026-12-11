@@ -1,0 +1,26 @@
+---
+# Management Identity and Camunda Hub databases on Amazon Aurora PostgreSQL (Terraform: db.tf).
+# Hub connects through the AWS JDBC wrapper.
+
+identity:
+    externalDatabase:
+        enabled: true
+        host: ${DB_HOST}
+        port: ${DB_PORT}
+        username: ${DB_IDENTITY_USERNAME}
+        database: ${DB_IDENTITY_NAME}
+        secret:
+            existingSecret: identity-postgres-secret
+            existingSecretKey: password
+
+camundaHub:
+    restapi:
+        externalDatabase:
+            url: jdbc:aws-wrapper:postgresql://${DB_HOST}:${DB_PORT}/${DB_WEBMODELER_NAME}
+            username: ${DB_WEBMODELER_USERNAME}
+            secret:
+                existingSecret: webmodeler-postgres-secret
+                existingSecretKey: password
+        env:
+            - name: SPRING_DATASOURCE_DRIVER_CLASS_NAME
+              value: software.amazon.jdbc.Driver

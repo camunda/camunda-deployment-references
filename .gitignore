@@ -125,6 +125,10 @@ connectors-environment.tmp
 terraform.tfstate
 terraform.tfstate.backup
 .terraform
+.terraform.lock.hcl
+# The guided ECS stages commit their provider locks: CI and generated bundles initialize them with
+# -lockfile=readonly, so every user gets the same provider builds.
+!aws/containers/ecs-guided/terraform/*/.terraform.lock.hcl
 trivyreport.txt
 
 camunda-docs/**

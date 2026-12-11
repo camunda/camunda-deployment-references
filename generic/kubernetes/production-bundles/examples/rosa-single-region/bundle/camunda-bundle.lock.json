@@ -1,0 +1,371 @@
+{
+  "apiVersion": "production-bundles.camunda.io/v1alpha1",
+  "kind": "BundleLock",
+  "name": "camunda-8.11-rosa-single-region-f8109e02",
+  "generator": {
+    "name": "generic/kubernetes/production-bundles/tools/bundle.py",
+    "catalogVersion": "0.2.0",
+    "catalogSha256": "88b9a6e18bb18fb10aa40db37a5b34054994bea0da2ef07e5cf044436c0a7052"
+  },
+  "graph": {
+    "version": 2,
+    "docs": "next"
+  },
+  "camunda": {
+    "minor": "8.11",
+    "channel": "next"
+  },
+  "chart": {
+    "name": "camunda-platform",
+    "version": "16.0.0-alpha2",
+    "appVersion": "8.11.x",
+    "source": {
+      "repository": "https://github.com/camunda/camunda-platform-helm",
+      "commit": "ece677d549953c0550c77b96f0dd1ffe3e73945a",
+      "path": "charts/camunda-platform-8.11",
+      "tree": "f5497856bb8f275983809edbfb8c0fe1a84f4ad4"
+    }
+  },
+  "images": [
+    {
+      "component": "orchestration-cluster",
+      "valuesPath": "orchestration.image",
+      "repository": "camunda/camunda",
+      "tag": "8.11-SNAPSHOT",
+      "digest": "sha256:5678401f13c140b9c142fd0a59bbf409aed912baf4d7c3dfbd72abdd8a4a39a4"
+    },
+    {
+      "component": "connectors",
+      "valuesPath": "connectors.image",
+      "repository": "camunda/connectors-bundle",
+      "tag": "8.11-SNAPSHOT",
+      "digest": "sha256:6b8a2d79ca530c60780ce1ec0a491a0ad5135b2f919127049dd55343213c2571"
+    },
+    {
+      "component": "optimize",
+      "valuesPath": "optimize.image",
+      "repository": "camunda/optimize",
+      "tag": "8.11-SNAPSHOT",
+      "digest": "sha256:14dacb577ba59c352aa06dc73632600d4256b1a91068986d5d1fb2c27c7d1180"
+    },
+    {
+      "component": "management-identity",
+      "valuesPath": "identity.image",
+      "repository": "camunda/identity",
+      "tag": "SNAPSHOT",
+      "digest": "sha256:d1cccc2bc5748066f07416ccb7f6fe3918c02c34aee1111ac3907c447e0bfc55"
+    },
+    {
+      "component": "hub",
+      "valuesPath": "camundaHub.restapi.image",
+      "repository": "camunda/hub",
+      "tag": "SNAPSHOT",
+      "digest": "sha256:89710c8a24a2a6f1682edaedb1a8585501a7a98658fa91504d055138ba192391"
+    },
+    {
+      "component": "hub",
+      "valuesPath": "camundaHub.websockets.image",
+      "repository": "camunda/hub-websockets",
+      "tag": "SNAPSHOT",
+      "digest": "sha256:a60698497f4ef2e660ddfb240d97b682b974dbba8556434823bba8225bdcb6cc"
+    }
+  ],
+  "target": {
+    "id": "rosa-single-region",
+    "title": "ROSA, single region, with Elasticsearch",
+    "graphReference": "aws-rosa-single-region",
+    "reference": "aws/openshift/rosa-hcp-single-region",
+    "provider": "aws",
+    "topology": "combined"
+  },
+  "support": {
+    "status": "product",
+    "targetStatus": "reference",
+    "options": {
+      "signIn": {
+        "option": "keycloak",
+        "status": "validated"
+      },
+      "tls": {
+        "option": "https",
+        "status": "validated"
+      },
+      "connect": {
+        "option": "yes",
+        "status": "validated"
+      },
+      "analyze": {
+        "option": "yes",
+        "status": "validated"
+      },
+      "design": {
+        "option": "yes",
+        "status": "validated"
+      },
+      "managementPlane": {
+        "option": "hub",
+        "status": "validated"
+      },
+      "retention": {
+        "option": "weeks",
+        "status": "product"
+      },
+      "backup": {
+        "option": "none",
+        "status": "validated"
+      }
+    },
+    "notes": [
+      "Elasticsearch, PostgreSQL (CloudNativePG) and Keycloak run in the cluster, deployed by their operators (generic/kubernetes/operator-based). The OpenShift security context constraints apply: the chart adapts the pod security contexts (`global.compatibility.openshift.adaptSecurityContext: force`, as the reference CI deploys it).",
+      "Exposure through OpenShift Routes, TLS at the router. Before installing, in the order of the reference CI (generic/openshift/single-region/procedure): source get-ingress-http2-status.sh and run enable-ingress-http2.sh, which turns on HTTP/2 on the IngressController; run copy-router-tls-secret.sh, which copies the router certificate into the namespace as `camunda-platform-router-tls` (on ROSA HCP the router advertises HTTP/2 to Zeebe gRPC only for a Route that carries its own certificate, in addition to the annotation); and run create-service-ca-secret.sh. OpenShift creates `camunda-platform-internal-service-certificate` from the gateway Service annotation."
+    ],
+    "securityNotes": [
+      "The ROSA API endpoint and the application routes are public: aws/openshift/rosa-hcp-single-region/terraform/cluster/cluster.tf sets `rosa_private_cluster = false`. Set it to `true` to reach both only through the VPC, with the VPN of aws/openshift/rosa-hcp-single-region/terraform/vpn.",
+      "The reference creates a `kubeadmin` cluster administrator with a password in the Terraform state (`terraform output -raw rosa_admin_password`). Connect an identity provider, then remove it.",
+      "Elasticsearch, deployed by the ECK operator, serves plain HTTP inside the cluster (generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.yml disables its TLS): the Camunda components send its `elastic` credentials and the process data unencrypted. Restrict the namespace with a NetworkPolicy, or enable ECK's TLS and switch the URLs to https.",
+      "With Routes, the chart trusts the OpenShift service CA (`global.tls.caBundle`) and warns at render that the Elasticsearch URLs are plain http: the CA bundle does not encrypt that traffic. The reference CI renders the same warning."
+    ]
+  },
+  "choices": {
+    "platform": "rosa",
+    "regions": "1",
+    "storage": "search",
+    "signIn": "keycloak",
+    "tls": "https",
+    "connect": "yes",
+    "analyze": "yes",
+    "design": "yes",
+    "managementPlane": "hub",
+    "retention": "weeks",
+    "backup": "none"
+  },
+  "components": {
+    "orchestration-cluster": true,
+    "connectors": true,
+    "optimize": true,
+    "management-identity": true,
+    "hub": true
+  },
+  "releases": [
+    {
+      "id": "camunda",
+      "release": "camunda",
+      "namespace": "camunda",
+      "valuesFile": "helm/camunda.values.yml",
+      "layers": [
+        "storage/eck-elasticsearch",
+        "database/cnpg-management",
+        "platform/openshift-scc",
+        "exposure/openshift-routes-https",
+        "identity/keycloak-operator",
+        "identity/keycloak-operator-https",
+        "components/hub"
+      ],
+      "appConfig": [
+        {
+          "fragment": "orchestration/oidc-redirects",
+          "valuesPath": "orchestration.extraConfiguration",
+          "file": "orchestration-oidc.yaml"
+        },
+        {
+          "fragment": "orchestration/retention-search",
+          "valuesPath": "orchestration.extraConfiguration",
+          "file": "orchestration-retention.yaml"
+        },
+        {
+          "fragment": "hub/mail-sender",
+          "valuesPath": "camundaHub.restapi.extraConfiguration",
+          "file": "webmodeler-mail.yaml"
+        }
+      ],
+      "overrides": []
+    }
+  ],
+  "placeholders": [
+    {
+      "name": "CAMUNDA_DOMAIN",
+      "description": "Public domain of the deployment",
+      "example": "camunda.example.com",
+      "source": {
+        "kind": "script-output",
+        "output": "CAMUNDA_DOMAIN",
+        "script": "generic/openshift/single-region/procedure/setup-application-domain.sh"
+      }
+    },
+    {
+      "name": "HISTORY_RETENTION_MINIMUM_AGE",
+      "description": "Age after which finished data is deleted from Elasticsearch/OpenSearch (for example 30d)",
+      "example": "30d",
+      "source": {
+        "kind": "input"
+      }
+    },
+    {
+      "name": "HUB_MAIL_FROM_ADDRESS",
+      "description": "Sender address of Camunda Hub e-mails",
+      "example": "camunda@example.com",
+      "source": {
+        "kind": "input"
+      }
+    }
+  ],
+  "secrets": [
+    {
+      "name": "camunda-platform-internal-service-certificate",
+      "keys": [
+        "tls.crt",
+        "tls.key"
+      ],
+      "createdBy": "the OpenShift service CA, from the `service.beta.openshift.io/serving-cert-secret-name` annotation of the gateway Service"
+    },
+    {
+      "name": "camunda-platform-router-tls",
+      "keys": [
+        "tls.crt",
+        "tls.key"
+      ],
+      "createdBy": "generic/openshift/single-region/procedure/copy-router-tls-secret.sh",
+      "note": "The router's default certificate, copied into the namespace; the Zeebe gRPC Route carries it."
+    },
+    {
+      "name": "camunda-platform-service-ca",
+      "keys": [
+        "ca.crt"
+      ],
+      "createdBy": "generic/openshift/single-region/procedure/create-service-ca-secret.sh"
+    },
+    {
+      "name": "elasticsearch-es-elastic-user",
+      "keys": [
+        "elastic"
+      ],
+      "createdBy": "the ECK operator, deployed by generic/kubernetes/operator-based/elasticsearch/deploy.sh"
+    },
+    {
+      "name": "identity-secret-for-components",
+      "keys": [
+        "hub-pusher-app-key",
+        "hub-pusher-app-secret",
+        "identity-connectors-client-token",
+        "identity-first-user-password",
+        "identity-optimize-client-token",
+        "identity-orchestration-client-token"
+      ],
+      "createdBy": "you",
+      "note": "The reference procedures do not create it (only a CI test script does). Create it from your secret manager: `identity-first-user-password` is the first user's password, the `*-client-token` keys the secrets of the Keycloak clients Management Identity registers. Hub pusher keys: random values (for example `openssl rand -hex 16`) in the same Secret, kept across upgrades."
+    },
+    {
+      "name": "keycloak-initial-admin",
+      "keys": [
+        "password"
+      ],
+      "createdBy": "generic/kubernetes/operator-based/keycloak/deploy.sh"
+    },
+    {
+      "name": "pg-hub-secret",
+      "keys": [
+        "password"
+      ],
+      "createdBy": "generic/kubernetes/operator-based/postgresql/set-secrets.sh"
+    },
+    {
+      "name": "pg-identity-secret",
+      "keys": [
+        "password"
+      ],
+      "createdBy": "generic/kubernetes/operator-based/postgresql/set-secrets.sh"
+    },
+    {
+      "name": "webmodeler-secret",
+      "keys": [
+        "smtp-password"
+      ],
+      "createdBy": "generic/openshift/single-region/procedure/create-webmodeler-secret.sh"
+    }
+  ],
+  "reference": {
+    "repository": "https://github.com/camunda/camunda-deployment-references",
+    "commit": "10be7838b93412922273b696d253c1c3058f544b",
+    "path": "aws/openshift/rosa-hcp-single-region",
+    "terraform": [
+      "aws/openshift/rosa-hcp-single-region/terraform/cluster"
+    ],
+    "dereferencedSymlinks": {}
+  },
+  "thirdParty": [
+    {
+      "source": "terraform-redhat/rosa-hcp/rhcs",
+      "version": "1.7.7",
+      "calledFrom": "aws/modules/rosa-hcp/rosa.tf"
+    },
+    {
+      "source": "terraform-redhat/rosa-hcp/rhcs//modules/idp",
+      "version": "1.7.7",
+      "calledFrom": "aws/modules/rosa-hcp/rosa.tf"
+    },
+    {
+      "source": "terraform-redhat/rosa-hcp/rhcs//modules/vpc",
+      "version": "1.7.7",
+      "calledFrom": "aws/modules/rosa-hcp/rosa.tf"
+    }
+  ],
+  "files": {
+    "README.md": "616543ba584e8cfc1477b16ae71bd10ae4b09270943d9f3217c1b525ebeb71ca",
+    "deploy-helm.sh": "05696415fe551bf8e131b3042967f3642f9053c5d3d9336e0835eb76833d03c5",
+    "helm/camunda.values.yml": "d1efee9441e5eba58bb433ecd30fea851605aaad9c4b887443179c9e7648e35a",
+    "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",
+    "reference/aws/modules/rosa-hcp/README.md": "7ed523e7e0a9d17ed9e58abb0bb95d5b67b86316390b3abfa536d1859ef67c30",
+    "reference/aws/modules/rosa-hcp/outputs.tf": "df889fe5a442de7a2a6d3174c8b993604cbfffc7a28e966d688f6513f8623c34",
+    "reference/aws/modules/rosa-hcp/providers.tf": "ff56ed1afce1dd488261b5ccc8e8bb795b43d48a370821c4c5dd44727bc000d9",
+    "reference/aws/modules/rosa-hcp/rosa.tf": "8400ad50ce425ba4d76bd56f576c48dbc7a5b0cbf6314cb1cb9f68e94d123862",
+    "reference/aws/modules/rosa-hcp/vars.tf": "18276e594dc000287ae16092e080ed45e40804b3e9bb11b02729dbe4de3130c5",
+    "reference/aws/openshift/rosa-hcp-single-region/procedure/gather-cluster-login-id.sh": "5a7940ac592a81c0358da05db5afd612e9bc98ae5fb8b78c3d15cc0a83885f16",
+    "reference/aws/openshift/rosa-hcp-single-region/procedure/get-your-copy.sh": "c39f3a60b7c6aee9d68f91478fbb64069662a4b53885f7b35a92fcf62354ed5c",
+    "reference/aws/openshift/rosa-hcp-single-region/terraform/cluster/.terraform.lock.hcl": "508593f404de798795c1ae22aabd29209d39997f8af48f41fe6d1e0d7754a8bc",
+    "reference/aws/openshift/rosa-hcp-single-region/terraform/cluster/README.md": "981e6ed2b94c90c6960b937704461787f90449f288aa5cae335f6f2b6ae6c850",
+    "reference/aws/openshift/rosa-hcp-single-region/terraform/cluster/cluster.tf": "27b2a80793a39e1656ea210d5993889f89b008b0ce27fcab7836bbb832935aa7",
+    "reference/aws/openshift/rosa-hcp-single-region/terraform/cluster/config.tf": "bea194b86b63fae2b30ae317ab6f3861e07c32d2ff46cc43d65e653da8e41ea6",
+    "reference/generic/kubernetes/operator-based/elasticsearch/camunda-elastic-values.yml": "b2b0796fad31bfa3b598aa0d0b2028c4fd8d234afc0a8265270b088fb599dc3d",
+    "reference/generic/kubernetes/operator-based/elasticsearch/deploy.sh": "bb21793dc288b71f7d04509ec35c2b0cf37272d895d1dde68889bda72c299ccd",
+    "reference/generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster-dual-region.yml": "68ef7998dfb20b34a239bc95bb06b9fcdeb8ef3dd0e4db8d80f4cd3cf7f6c24e",
+    "reference/generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.yml": "1d12799088de722601fc7fc3c328daf0d4c4f0417664cdbf2ed026ff8571a874",
+    "reference/generic/kubernetes/operator-based/keycloak/camunda-keycloak-domain-values.yml": "8b6db148b46bc6ebf7a4307a68e18a161f7d9d14aa21b622f611ad1ad0034863",
+    "reference/generic/kubernetes/operator-based/keycloak/camunda-keycloak-no-domain-values.yml": "a41a7d313c4349de46e89669cba2b203dd10489ad8d784bc2128dbd5896f07f7",
+    "reference/generic/kubernetes/operator-based/keycloak/deploy.sh": "b1aa62959037978dea99733ceb9ba76d44a98748ca813be184154b7aea6c3f23",
+    "reference/generic/kubernetes/operator-based/keycloak/keycloak-grant-identity-admin-api.sh": "466d721e5142b96add77549b645b5f3a7dc147576198fc6595f461ee07de3b1c",
+    "reference/generic/kubernetes/operator-based/keycloak/keycloak-instance-domain-contour.yml": "e21006f0d27a5123950c264a154ee15a730204c3f3eb8b796607b4bbda80149a",
+    "reference/generic/kubernetes/operator-based/keycloak/keycloak-instance-domain-openshift.yml": "922f55ff1ba63ac4461f88576af841a8b6aefc2a298edf6ebba7187a42f1c43e",
+    "reference/generic/kubernetes/operator-based/keycloak/keycloak-instance-no-domain.yml": "8364a1c5a1a14567fb4263b4571040725e450ca4d5a3cf460b61cd8d54b4c315",
+    "reference/generic/kubernetes/operator-based/postgresql/camunda-hub-values.yml": "a00d01cfcf4ad63b9f58e6393b11484d95ae592c2804e136d8e04a0b89499b25",
+    "reference/generic/kubernetes/operator-based/postgresql/camunda-identity-values.yml": "53d5485310133764188233a810ba980804de491ef3048a4a8e7b5e4f8a183b58",
+    "reference/generic/kubernetes/operator-based/postgresql/camunda-rdbms-values.yml": "2820557faeb17059a1f89d2b214626b618c29b4185ede10005715eeb069d4333",
+    "reference/generic/kubernetes/operator-based/postgresql/deploy.sh": "1e5fb2e2abd88de7354dfeb0287f044af73a719dec697f794987b516f0cb16cf",
+    "reference/generic/kubernetes/operator-based/postgresql/postgresql-clusters.yml": "54cc8bf1c5cdd042ea96a398497ec5fc866333fa7385d53fa79100859a84b098",
+    "reference/generic/kubernetes/operator-based/postgresql/postgresql-orchestration-cluster.yml": "756b8486baca6cd8813da4d25da98d0fddec79073583f96f6b8867768b247e9b",
+    "reference/generic/kubernetes/operator-based/postgresql/set-secrets.sh": "4867ef36f709643ec4954708a2277c0ccd723a1ce25c719c8600d0d8200bb46b",
+    "reference/generic/kubernetes/single-region/procedure/assemble-envsubst-values.sh": "c673ba02fe92e9f44b0cf146db73b9f49a03b61f02f3f03de9a206f9eeaa0986",
+    "reference/generic/kubernetes/single-region/procedure/build-camunda-chart.sh": "3bc1de987a151e1bebc8e7220b7722da4f09f4790d2bd7e07f5d92c3c8e79c15",
+    "reference/generic/kubernetes/single-region/procedure/chart-env.sh": "f774c3648cfc47af39b6db1e524d00809713ead0f6c60a33f6bad3cff7c332f5",
+    "reference/generic/kubernetes/single-region/procedure/check-deployment-ready.sh": "25731f924646ed01860614126a56a685e92378c7099afa271fb5a18b257a4434",
+    "reference/generic/kubernetes/single-region/procedure/check-zeebe-cluster-topology-output.json": "91a92805501bd6dd91caad60046feaa3ddcdf70fe336ccd6a7f6fa8ed5a84c24",
+    "reference/generic/kubernetes/single-region/procedure/check-zeebe-cluster-topology.sh": "f4852d7bab45640f5374e17d74aa8147032731ef97d4d08be3e266e1629907f2",
+    "reference/generic/kubernetes/single-region/procedure/create-oidc-secrets.sh": "24c2950e1bb3d0253adca1da23de1758254642f924954bade95f4bb6321ebf2c",
+    "reference/generic/kubernetes/single-region/procedure/create-webmodeler-secret.sh": "835059e663b7741f18d950f6c8b3b44abe598ed6451a3931948fbfb371a8708b",
+    "reference/generic/kubernetes/single-region/procedure/export-ingress-setup-vars.sh": "bde36d3959bbad727bb2dc5df7453e3a67688e6197c177f6ece374019d29919e",
+    "reference/generic/kubernetes/single-region/procedure/export-verify-zeebe-domain.sh": "9599aed13c60ec71f344eb8b639f703ec4fda252f07f92569addb12c6ffce3ba",
+    "reference/generic/kubernetes/single-region/procedure/export-verify-zeebe-local.sh": "5ed11bd89480664279147c8801a8444dea8d447866756ef187c7f7ec6dae2a31",
+    "reference/generic/kubernetes/single-region/procedure/install-cert-manager-crds.sh": "85e8efc23c1d58c35b5ee57c6775996173cfc40d5ddf87cd11dc62b55cfba8f3",
+    "reference/generic/kubernetes/single-region/procedure/install-chart.sh": "fd2744ea14ce71bcb5a817f95def81184082b6351f7428cefafbbea6783fdbf0",
+    "reference/generic/kubernetes/single-region/procedure/wait-for-keycloak.sh": "5789a083c2fa4cf41cffec3c9a259d2b0c5a73287b099faddff8708b4b973eda",
+    "reference/generic/openshift/single-region/procedure/assemble-envsubst-values.sh": "e50e2d3cba1dd5cd89e8775fc9228d4b43eab175fc529e722fbc4ed697e8b8de",
+    "reference/generic/openshift/single-region/procedure/chart-env.sh": "f774c3648cfc47af39b6db1e524d00809713ead0f6c60a33f6bad3cff7c332f5",
+    "reference/generic/openshift/single-region/procedure/copy-router-tls-secret.sh": "bae1293ee5270106330873a7deb9a44bf5fc9e93a3ad277db9ac2ecd31b554c1",
+    "reference/generic/openshift/single-region/procedure/create-service-ca-secret.sh": "36248e40f2278c880029231121a2cc10f019c2e60a87907a9723ceeda5e93366",
+    "reference/generic/openshift/single-region/procedure/create-webmodeler-secret.sh": "91e75956a07bf48d7d281eaaa08b8d9639cc0a5c3ea9a19467ac014601840378",
+    "reference/generic/openshift/single-region/procedure/enable-ingress-http2.sh": "d692a8748b783e50d02eb09def0a2180ddf1d2e6be70dd37893001530910ce8a",
+    "reference/generic/openshift/single-region/procedure/generate-passwords.sh": "f5c205aef7f4f98697ebc59f38d75f7182dc08f0448ad32923c69efa94b16949",
+    "reference/generic/openshift/single-region/procedure/get-ingress-http2-status.sh": "2039018ce4578ad00bacb8d9948df5b5b38d1b82c9fd1eb1ac9afef836b7fed6",
+    "reference/generic/openshift/single-region/procedure/install-chart.sh": "92b186932e534d09ec2fa3c0bc805eee635ffe912dc0041053e769c0267f31f5",
+    "reference/generic/openshift/single-region/procedure/setup-application-domain.sh": "5306027952a1ebe940c0348b294f08eafe4e3649ce03bd171ff0407e5b6450ce"
+  }
+}
