@@ -48,9 +48,6 @@ inputs:
             file
         required: false
 
-    tf-terraform-wrapper:
-        description: Deprecated, no longer used. The Terraform CLI is installed without a wrapper.
-        default: 'true'
 
 outputs:
     terraform-state-url:

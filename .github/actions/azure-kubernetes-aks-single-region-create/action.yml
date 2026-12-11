@@ -282,20 +282,11 @@ runs:
 
         - name: Refresh Azure login after failed apply
           if: steps.apply.outputs.apply-rc != '0'
-          env:
-              AZURE_CLIENT_ID: ${{ inputs.azure-client-id }}
-              AZURE_TENANT_ID: ${{ inputs.azure-tenant-id }}
-              AZURE_SUBSCRIPTION_ID: ${{ inputs.azure-subscription-id }}
-          shell: bash
-          run: |
-              set -euo pipefail
-              oidc_token="$(curl --fail --silent --show-error --retry 3 \
-                  --header "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
-                  "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -er '.value')"
-              echo "::add-mask::${oidc_token}"
-              az login --service-principal --username "${AZURE_CLIENT_ID}" --tenant "${AZURE_TENANT_ID}" \
-                  --federated-token "${oidc_token}" --allow-no-subscriptions --output none
-              az account set --subscription "${AZURE_SUBSCRIPTION_ID}"
+          uses: camunda/infraex-common-config/.github/actions/azure-login@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+          with:
+              client-id: ${{ inputs.azure-client-id }}
+              tenant-id: ${{ inputs.azure-tenant-id }}
+              subscription-id: ${{ inputs.azure-subscription-id }}
 
         - name: Classify transient PostgreSQL create failure
           id: classify-apply-failure
@@ -361,20 +352,11 @@ runs:
 
         - name: Refresh Azure login before retry
           if: steps.classify-apply-failure.outputs.retry == 'true'
-          env:
-              AZURE_CLIENT_ID: ${{ inputs.azure-client-id }}
-              AZURE_TENANT_ID: ${{ inputs.azure-tenant-id }}
-              AZURE_SUBSCRIPTION_ID: ${{ inputs.azure-subscription-id }}
-          shell: bash
-          run: |
-              set -euo pipefail
-              oidc_token="$(curl --fail --silent --show-error --retry 3 \
-                  --header "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
-                  "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -er '.value')"
-              echo "::add-mask::${oidc_token}"
-              az login --service-principal --username "${AZURE_CLIENT_ID}" --tenant "${AZURE_TENANT_ID}" \
-                  --federated-token "${oidc_token}" --allow-no-subscriptions --output none
-              az account set --subscription "${AZURE_SUBSCRIPTION_ID}"
+          uses: camunda/infraex-common-config/.github/actions/azure-login@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+          with:
+              client-id: ${{ inputs.azure-client-id }}
+              tenant-id: ${{ inputs.azure-tenant-id }}
+              subscription-id: ${{ inputs.azure-subscription-id }}
 
         - name: Retry transient PostgreSQL create
           if: steps.classify-apply-failure.outputs.retry == 'true'
@@ -402,20 +384,11 @@ runs:
 
         - name: Refresh Azure CLI login after Terraform
           if: inputs.login == 'true'
-          env:
-              AZURE_CLIENT_ID: ${{ inputs.azure-client-id }}
-              AZURE_TENANT_ID: ${{ inputs.azure-tenant-id }}
-              AZURE_SUBSCRIPTION_ID: ${{ inputs.azure-subscription-id }}
-          shell: bash
-          run: |
-              set -euo pipefail
-              oidc_token="$(curl --fail --silent --show-error --retry 3 \
-                  --header "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
-                  "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -er '.value')"
-              echo "::add-mask::${oidc_token}"
-              az login --service-principal --username "${AZURE_CLIENT_ID}" --tenant "${AZURE_TENANT_ID}" \
-                  --federated-token "${oidc_token}" --allow-no-subscriptions --output none
-              az account set --subscription "${AZURE_SUBSCRIPTION_ID}"
+          uses: camunda/infraex-common-config/.github/actions/azure-login@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+          with:
+              client-id: ${{ inputs.azure-client-id }}
+              tenant-id: ${{ inputs.azure-tenant-id }}
+              subscription-id: ${{ inputs.azure-subscription-id }}
 
         - name: Login and generate kubeconfig
           if: inputs.login == 'true'

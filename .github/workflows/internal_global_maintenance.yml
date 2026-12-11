@@ -107,7 +107,7 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
@@ -130,20 +130,11 @@ jobs:
                   aws-region: ${{ env.AWS_REGION }}
 
             - name: Azure Login with OIDC
-              env:
-                  AZURE_CLIENT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
-                  AZURE_TENANT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
-                  AZURE_SUBSCRIPTION_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_SUBSCRIPTION_ID }}
-              shell: bash
-              run: |
-                  set -euo pipefail
-                  oidc_token="$(curl --fail --silent --show-error --retry 3 \
-                      --header "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
-                      "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -er '.value')"
-                  echo "::add-mask::${oidc_token}"
-                  az login --service-principal --username "${AZURE_CLIENT_ID}" --tenant "${AZURE_TENANT_ID}" \
-                      --federated-token "${oidc_token}" --allow-no-subscriptions --output none
-                  az account set --subscription "${AZURE_SUBSCRIPTION_ID}"
+              uses: camunda/infraex-common-config/.github/actions/azure-login@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+              with:
+                  client-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
+                  tenant-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
+                  subscription-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_SUBSCRIPTION_ID }}
 
             - name: Run go mod tidy
               run: |

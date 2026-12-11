@@ -97,7 +97,7 @@ runs:
           # Best-effort: a Vault hiccup must not turn the observed pipeline red.
           # On failure the SA key is empty and append_event.py no-ops (unless strict).
           continue-on-error: true
-          uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
+          uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
           with:
               url: ${{ inputs.vault-addr }}
               path: ${{ inputs.vault-jwt-path }}
