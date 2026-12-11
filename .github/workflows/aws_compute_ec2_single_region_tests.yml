@@ -373,6 +373,11 @@ jobs:
               working-directory: aws/compute/ec2-single-region/test/src
               run: |
                   set -euo pipefail
+                  : # Without a report (the tests did not run), write nothing: an empty file breaks test-summary
+                  if [ ! -s "./tests.xml" ]; then
+                    echo "::warning::No test report at tests.xml, the tests did not run"
+                    exit 0
+                  fi
                   sed 's/&#xA;/\n/g' < "./tests.xml" |
                   grep -E -v '^.*logger\.go.*$' |
                   sed 's/\n/&#xA;/g' > "./tests-${{ steps.camunda-version.outputs.TESTS_CAMUNDA_VERSION_HYPHENS }}-filtered.xml"
