@@ -1,6 +1,6 @@
 module github.com/camunda/camunda-deployment-references/aws/ec2
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/aws/aws-sdk-go v1.55.8
