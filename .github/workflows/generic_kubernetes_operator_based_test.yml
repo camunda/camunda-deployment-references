@@ -175,14 +175,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common RH_OPENSHIFT_TOKEN;
                       secret/data/products/infrastructure-experience/ci/common CI_OPENSHIFT_MAIN_PASSWORD;
@@ -212,10 +211,10 @@ jobs:
               # Do not interrupt tests; otherwise, the Terraform state may become inconsistent.
               if: always() && success() && matrix.distro.type == 'openshift'
               with:
-                  rh-token: ${{ steps.secrets.outputs.RH_OPENSHIFT_TOKEN }}
+                  rh-token: ${{ fromJSON(steps.secrets.outputs.secrets).RH_OPENSHIFT_TOKEN }}
                   cluster-name: ${{ matrix.distro.clusterName }}-${{matrix.scenario.shortName }}
-                  admin-username: ${{ steps.secrets.outputs.CI_OPENSHIFT_MAIN_USERNAME }}
-                  admin-password: ${{ steps.secrets.outputs.CI_OPENSHIFT_MAIN_PASSWORD }}
+                  admin-username: ${{ fromJSON(steps.secrets.outputs.secrets).CI_OPENSHIFT_MAIN_USERNAME }}
+                  admin-password: ${{ fromJSON(steps.secrets.outputs.secrets).CI_OPENSHIFT_MAIN_PASSWORD }}
                   aws-region: ${{ env.AWS_REGION }}
                   s3-backend-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   s3-bucket-region: ${{ env.S3_BUCKET_REGION }}
@@ -281,7 +280,7 @@ jobs:
               uses: ./.github/actions/internal-generic-encrypt-export
               with:
                   file_path: ${{ runner.temp }}/kubeconfig.yaml
-                  encryption_key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption_key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
 
 
             # We are exporting everything for irsa and non-irsa, worst case it's empty and not used
@@ -305,16 +304,16 @@ jobs:
               uses: ./.github/actions/internal-generic-encrypt-export
               with:
                   file_path: ${{ runner.temp }}/outputs_raw
-                  encryption_key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption_key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
 
             ## Write for matrix outputs workaround
-            - uses: cloudposse/github-action-matrix-outputs-write@ed06cf3a6bf23b8dce36d1cf0d63123885bb8375 # v1
+            - name: Write matrix outputs
               if: always()
-              id: out
+              uses: camunda/infraex-common-config/.github/actions/matrix-outputs-write@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
               with:
                   matrix-step-name: ${{ github.job }}
                   matrix-key: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
-                  outputs: |-
+                  outputs: |
                       outputs_raw: ${{ matrix.distro.type != 'openshift' && steps.encrypt_outputs.outputs.encrypted_file_base64 || '' }}
                       kubeconfig_encrypted: ${{ steps.export_kube_config.outputs.encrypted_file_base64 }}
 
@@ -380,21 +379,20 @@ jobs:
               uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
 
             - name: Install CLI tools from OpenShift Mirror
-              uses: redhat-actions/openshift-tools-installer@ebd96c3fc72fc10a62663eac5e1421192152e6aa # v2
               if: matrix.distro.type == 'openshift'
+              uses: camunda/infraex-common-config/.github/actions/install-oc@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
               with:
-                  oc: ${{ matrix.distro.version }}
+                  version: ${{ matrix.distro.version }}
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common DOCKERHUB_USER;
                       secret/data/products/infrastructure-experience/ci/common DOCKERHUB_PASSWORD;
@@ -426,7 +424,7 @@ jobs:
                           matrix.scenario.name
                         )
                       ] }}
-                  encryption_key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption_key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
 
             - name: 🚢 Export outputs as environment variables
               if: matrix.distro.type != 'openshift'
@@ -451,7 +449,7 @@ jobs:
                           matrix.scenario.name
                         )
                       ] }}
-                  encryption_key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption_key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
 
             - name: 🔐 Login into the cluster
               timeout-minutes: 5
@@ -792,13 +790,13 @@ jobs:
                   # Create the pull secrets described in generic/kubernetes/operator-based/tests/helm-values/registry.yml
                   kubectl create secret docker-registry index-docker-io \
                       --docker-server=index.docker.io \
-                      --docker-username="${{ steps.secrets.outputs.DOCKERHUB_USER }}" \
-                      --docker-password="${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}" \
+                      --docker-username="${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_USER }}" \
+                      --docker-password="${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_PASSWORD }}" \
                       --namespace="$CAMUNDA_NAMESPACE" || true
 
                     kubectl create secret generic identity-secret-for-components-integration \
-                        --from-literal=identity-admin-client-id="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_ID }}" \
-                        --from-literal=identity-admin-client-secret="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}" \
+                        --from-literal=identity-admin-client-id="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}" \
+                        --from-literal=identity-admin-client-secret="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}" \
                         --namespace="$CAMUNDA_NAMESPACE" ||true
 
             - name: 🏗️ Deploy Camunda Platform
@@ -965,19 +963,19 @@ jobs:
                   elasticsearch-service-name: elasticsearch-es-http:9200
 
                   # Authentication tokens (from Vault secrets)
-                  test-client-id: ${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_ID }}
-                  test-client-secret: ${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}
+                  test-client-id: ${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}
+                  test-client-secret: ${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}
 
             - name: 🚨🔬 Get failed Pods info
               timeout-minutes: 10
               if: failure()
               uses: ./.github/actions/internal-debug-failed-pods
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   namespace: ${{ env.CAMUNDA_NAMESPACE }}
                   artifact-suffix: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}-${{ matrix.declination.name }}
                   redact-values: |
-                      ${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}
+                      ${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}
 
 
             - name: Submit build status
@@ -1018,15 +1016,14 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               if: env.CLEANUP_CLUSTERS == 'true'
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
                       secret/data/products/infrastructure-experience/ci/common RH_OPENSHIFT_TOKEN;
@@ -1055,9 +1052,9 @@ jobs:
               if: always() && env.CLEANUP_CLUSTERS == 'true' && matrix.distro.type == 'openshift'
               timeout-minutes: 125
               env:
-                  RHCS_TOKEN: ${{ steps.secrets.outputs.RH_OPENSHIFT_TOKEN }}
+                  RHCS_TOKEN: ${{ fromJSON(steps.secrets.outputs.secrets).RH_OPENSHIFT_TOKEN }}
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}
                   max-age-hours: 0
@@ -1073,7 +1070,7 @@ jobs:
               if: always() && env.CLEANUP_CLUSTERS == 'true' && matrix.distro.type == 'eks'
               timeout-minutes: 125
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}
                   max-age-hours: 0

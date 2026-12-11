@@ -125,9 +125,9 @@ runs:
 
         - name: Install CLI tools from OpenShift Mirror
           if: ${{ inputs.openshift == 'true' }}
-          uses: redhat-actions/openshift-tools-installer@ebd96c3fc72fc10a62663eac5e1421192152e6aa # v2
+          uses: camunda/infraex-common-config/.github/actions/install-oc@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
           with:
-              oc: ${{ inputs.openshift-version }}
+              version: ${{ inputs.openshift-version }}
 
         - name: Delete Resources
           id: delete_resources
