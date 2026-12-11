@@ -108,17 +108,50 @@ jobs:
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
             - name: Set up Teleport
-              uses: teleport-actions/setup@10b5e9f760190f027a1e04e342178d8d6e7eae30 # v2
-              with:
+              env:
                   # renovate: datasource=custom.teleport-camunda depName=teleport
-                  version: 18.11.13
+                  TELEPORT_VERSION: 18.11.13
+              run: |
+                  set -euo pipefail
+                  archive="teleport-v${TELEPORT_VERSION}-linux-amd64-bin.tar.gz"
+                  curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive" "https://cdn.teleport.dev/$archive"
+                  curl -fsSL --retry 3 -o "$RUNNER_TEMP/$archive.sha256" "https://cdn.teleport.dev/$archive.sha256"
+                  (cd "$RUNNER_TEMP" && sha256sum --check "$archive.sha256")
+                  mkdir -p "$RUNNER_TEMP/teleport-bin"
+                  tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/teleport-bin" --strip-components=1
+                  echo "$RUNNER_TEMP/teleport-bin" >> "$GITHUB_PATH"
+
             - name: Authenticate with Teleport
-              uses: teleport-actions/auth-k8s@0f46164469ae4fcd4d359d40e06bab17d4be17c9 # v2
-              with:
-                  proxy: camunda.teleport.sh:443
-                  token: infra-ci-prod-github-action-infraex
-                  kubernetes-cluster: camunda-ci-eks
-                  certificate-ttl: 3h # Set a TTL for the certificate matching the job duration (worst case)
+              env:
+                  TELEPORT_PROXY: camunda.teleport.sh:443
+                  TELEPORT_TOKEN: infra-ci-prod-github-action-infraex
+                  TELEPORT_KUBERNETES_CLUSTER: camunda-ci-eks
+                  TELEPORT_CERTIFICATE_TTL: 3h # Set a TTL for the certificate matching the job duration (worst case)
+              run: |
+                  set -euo pipefail
+                  tbot_dir="$(mktemp -d "$RUNNER_TEMP/tbot.XXXXXX")"
+                  cat > "$tbot_dir/bot-config.yaml" <<TBOT
+                  version: v2
+                  proxy_server: ${TELEPORT_PROXY}
+                  oneshot: true
+                  certificate_ttl: ${TELEPORT_CERTIFICATE_TTL}
+                  onboarding:
+                    join_method: github
+                    token: ${TELEPORT_TOKEN}
+                  storage:
+                    type: memory
+                  outputs:
+                    - type: kubernetes
+                      destination:
+                        type: directory
+                        symlinks: try-secure
+                        path: ${tbot_dir}/out
+                      kubernetes_cluster: ${TELEPORT_KUBERNETES_CLUSTER}
+                  TBOT
+                  # TELEPORT_PROXY would conflict with the proxy_server of the configuration file
+                  env -u TELEPORT_PROXY tbot start -c "$tbot_dir/bot-config.yaml"
+                  echo "KUBECONFIG=$tbot_dir/out/kubeconfig.yaml" >> "$GITHUB_ENV"
+
             - name: Write kubeconfig file
               id: write-kubeconfig
               working-directory: ./aws/kubernetes/eks-dual-region/test
@@ -146,13 +179,12 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
                       secret/data/products/infrastructure-experience/ci/common AWS_ACCESS_KEY | S3_BACKUP_ACCESS_KEY;
@@ -184,8 +216,8 @@ jobs:
             - name: Create namespaces and secrets
               id: create-namespaces
               env:
-                  AWS_SECRET_ACCESS_KEY_ES: ${{ steps.secrets.outputs.S3_BACKUP_SECRET_KEY }}
-                  AWS_ACCESS_KEY_ES: ${{ steps.secrets.outputs.S3_BACKUP_ACCESS_KEY }}
+                  AWS_SECRET_ACCESS_KEY_ES: ${{ fromJSON(steps.secrets.outputs.secrets).S3_BACKUP_SECRET_KEY }}
+                  AWS_ACCESS_KEY_ES: ${{ fromJSON(steps.secrets.outputs.secrets).S3_BACKUP_ACCESS_KEY }}
               working-directory: ./aws/kubernetes/eks-dual-region/test
               run: |
                   set -euo pipefail
@@ -293,7 +325,7 @@ jobs:
               timeout-minutes: 60
               uses: ./.github/actions/internal-multi-region-tests
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   cluster-0-name: ${{ env.CLUSTER_0 }}
                   cluster-1-name: ${{ env.CLUSTER_1 }}
                   cluster-0-namespace: ${{ env.CAMUNDA_NAMESPACE_0 }}
@@ -315,10 +347,10 @@ jobs:
               if: failure()
               uses: ./.github/actions/internal-debug-failed-pods
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   redact-values: |
-                      ${{ steps.secrets.outputs.S3_BACKUP_ACCESS_KEY }}
-                      ${{ steps.secrets.outputs.S3_BACKUP_SECRET_KEY }}
+                      ${{ fromJSON(steps.secrets.outputs.secrets).S3_BACKUP_ACCESS_KEY }}
+                      ${{ fromJSON(steps.secrets.outputs.secrets).S3_BACKUP_SECRET_KEY }}
                   namespace: ${{ env.CAMUNDA_NAMESPACE_0 }}
                   artifact-suffix: cluster-0
 
@@ -326,10 +358,10 @@ jobs:
               if: failure()
               uses: ./.github/actions/internal-debug-failed-pods
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   redact-values: |
-                      ${{ steps.secrets.outputs.S3_BACKUP_ACCESS_KEY }}
-                      ${{ steps.secrets.outputs.S3_BACKUP_SECRET_KEY }}
+                      ${{ fromJSON(steps.secrets.outputs.secrets).S3_BACKUP_ACCESS_KEY }}
+                      ${{ fromJSON(steps.secrets.outputs.secrets).S3_BACKUP_SECRET_KEY }}
                   namespace: ${{ env.CAMUNDA_NAMESPACE_1 }}
                   artifact-suffix: cluster-1
 

@@ -14,6 +14,7 @@ For detailed context, read:
 
 ## Critical Rules
 
+- NEVER add a third-party GitHub Action: `uses:` may reference only `actions/*`, `github/*`, `camunda/*` and local `./` actions. Use an existing `camunda/*` composite, an `actions/*` equivalent, or a `run:` step with a pinned, checksum-verified, Renovate-tracked tool. Pin every action to a full commit SHA.
 - NEVER treat these reference architectures as production-ready — they are demos and learning blueprints.
 - NEVER commit sensitive data (ARNs, IPs, access keys) to golden files — always verify redaction.
 - NEVER create skip labels manually — they are auto-created by `internal-triage-skip` with color `#1D76DB`.

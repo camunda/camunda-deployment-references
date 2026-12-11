@@ -67,14 +67,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common AZURE_CLIENT_ID;
                       secret/data/products/infrastructure-experience/ci/common AZURE_TENANT_ID;
@@ -95,11 +94,20 @@ jobs:
               run: echo "MODULE_DIR=./azure/kubernetes/${{ matrix.module }}" | tee -a "$GITHUB_ENV"
 
             - name: Azure Login with OIDC
-              uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-              with:
-                  client-id: ${{ steps.secrets.outputs.AZURE_CLIENT_ID }}
-                  tenant-id: ${{ steps.secrets.outputs.AZURE_TENANT_ID }}
-                  subscription-id: ${{ steps.secrets.outputs.AZURE_SUBSCRIPTION_ID }}
+              env:
+                  AZURE_CLIENT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
+                  AZURE_TENANT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
+                  AZURE_SUBSCRIPTION_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_SUBSCRIPTION_ID }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  oidc_token="$(curl --fail --silent --show-error --retry 3 \
+                      --header "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+                      "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -er '.value')"
+                  echo "::add-mask::${oidc_token}"
+                  az login --service-principal --username "${AZURE_CLIENT_ID}" --tenant "${AZURE_TENANT_ID}" \
+                      --federated-token "${oidc_token}" --allow-no-subscriptions --output none
+                  az account set --subscription "${AZURE_SUBSCRIPTION_ID}"
 
             - name: Run Terraform Golden Plan Comparison
               uses: ./.github/actions/internal-terraform-golden-plan
@@ -107,9 +115,9 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
                   ARM_USE_OIDC: 'true'
                   ARM_USE_CLI: 'false'
-                  ARM_CLIENT_ID: ${{ steps.secrets.outputs.AZURE_CLIENT_ID }}
-                  ARM_TENANT_ID: ${{ steps.secrets.outputs.AZURE_TENANT_ID }}
-                  ARM_SUBSCRIPTION_ID: ${{ steps.secrets.outputs.AZURE_SUBSCRIPTION_ID }}
+                  ARM_CLIENT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
+                  ARM_TENANT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
+                  ARM_SUBSCRIPTION_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_SUBSCRIPTION_ID }}
               with:
                   module-dir: ${{ env.MODULE_DIR }}
                   s3-bucket-region: ${{ env.S3_BUCKET_REGION }}

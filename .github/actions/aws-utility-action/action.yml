@@ -92,12 +92,36 @@ runs:
               INPUTS_TERRAFORM_VERSION: ${{ inputs.terraform-version }}
 
         - name: Install Terraform
-          uses: hashicorp/setup-terraform@dfe3c3f87815947d99a8997f908cb6525fc44e9e # v4
-          with:
-              cli_config_credentials_hostname: ${{ inputs.tf-cli-config-credentials-hostname }}
-              cli_config_credentials_token: ${{ inputs.tf-cli-config-credentials-token }}
-              terraform_version: ${{ steps.resolve-terraform-version.outputs.version }}
-              terraform_wrapper: ${{ inputs.tf-terraform-wrapper }}
+          shell: bash
+          env:
+              TERRAFORM_VERSION: ${{ steps.resolve-terraform-version.outputs.version }}
+              TF_CLI_CONFIG_HOSTNAME: ${{ inputs.tf-cli-config-credentials-hostname }}
+              TF_CLI_CONFIG_TOKEN: ${{ inputs.tf-cli-config-credentials-token }}
+          # the credentials file path is not attacker-controlled: it lives in RUNNER_TEMP
+          run: |  # zizmor: ignore[github-env]
+              set -euo pipefail
+
+              case "$(uname -m)" in
+                  x86_64) arch=amd64 ;;
+                  aarch64) arch=arm64 ;;
+                  *) echo "::error::Unsupported architecture $(uname -m)"; exit 1 ;;
+              esac
+              archive="terraform_${TERRAFORM_VERSION}_linux_${arch}.zip"
+              base_url="https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}"
+
+              cd "${RUNNER_TEMP}"
+              curl -fsSL --retry 3 -O "${base_url}/${archive}"
+              curl -fsSL --retry 3 -O "${base_url}/terraform_${TERRAFORM_VERSION}_SHA256SUMS"
+              grep " ${archive}\$" "terraform_${TERRAFORM_VERSION}_SHA256SUMS" | sha256sum --check --strict
+              mkdir -p terraform-bin
+              unzip -oq "${archive}" terraform -d terraform-bin
+              echo "${RUNNER_TEMP}/terraform-bin" >> "$GITHUB_PATH"
+
+              if [[ -n "${TF_CLI_CONFIG_TOKEN}" ]]; then
+                  echo "::add-mask::${TF_CLI_CONFIG_TOKEN}"
+                  printf 'credentials "%s" {\n  token = "%s"\n}\n' "${TF_CLI_CONFIG_HOSTNAME}" "${TF_CLI_CONFIG_TOKEN}" > "${RUNNER_TEMP}/.terraformrc"
+                  echo "TF_CLI_CONFIG_FILE=${RUNNER_TEMP}/.terraformrc" >> "$GITHUB_ENV"
+              fi
 
         - name: Install AWS CLI
           shell: bash
