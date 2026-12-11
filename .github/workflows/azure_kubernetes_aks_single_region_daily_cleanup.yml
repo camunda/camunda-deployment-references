@@ -89,7 +89,7 @@ jobs:
                       secret/data/products/infrastructure-experience/ci/common AZURE_SUBSCRIPTION_ID;
 
             - name: Azure Login with OIDC
-              uses: camunda/infraex-common-config/.github/actions/azure-login@13da4175c5bc6b36e564f53ef73bd67fc10c8bc1 # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/azure-login@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
               with:
                   client-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
                   tenant-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
@@ -141,7 +141,7 @@ jobs:
             # Login again to Azure with OIDC to gain a new token
             - name: Azure Login with OIDC
               if: steps.delete_clusters.outcome == 'failure'
-              uses: camunda/infraex-common-config/.github/actions/azure-login@13da4175c5bc6b36e564f53ef73bd67fc10c8bc1 # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/azure-login@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
               with:
                   client-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
                   tenant-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
