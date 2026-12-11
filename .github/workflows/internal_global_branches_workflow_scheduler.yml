@@ -181,7 +181,7 @@ jobs:
                   ref: ${{ matrix.schedule.branch }}
                   # The pre-commit step below executes the checked-out branch's hooks, so
                   # this job runs repository code. Nothing here needs a git credential:
-                  # create-pull-request receives the App token explicitly and does its own
+                  # the PR step receives the App token explicitly and does its own
                   # push, and the token is not minted until after the hooks have run.
                   persist-credentials: false
 

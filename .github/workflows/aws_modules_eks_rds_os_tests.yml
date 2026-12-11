@@ -278,28 +278,14 @@ jobs:
                   path: /tmp/testreports
                   merge-multiple: true
 
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+              with:
+                  persist-credentials: false
+                  sparse-checkout: .github/scripts
+
             - name: Run test-summary
-              env:
-                  REPORT_GLOB: /tmp/testreports/**/*.xml
               shell: bash
-              run: |
-                  python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-                  import glob, os, xml.etree.ElementTree as ET
-                  totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
-                  failed = []
-                  for path in glob.glob(os.environ["REPORT_GLOB"], recursive=True):
-                      for case in ET.parse(path).getroot().iter("testcase"):
-                          totals["tests"] += 1
-                          if case.find("failure") is not None or case.find("error") is not None:
-                              totals["failures"] += 1
-                              failed.append(f'{case.get("classname", "")} {case.get("name", "")}'.strip())
-                          elif case.find("skipped") is not None:
-                              totals["skipped"] += 1
-                  print("## Test summary")
-                  print(f'{totals["tests"]} tests, {totals["failures"]} failed, {totals["skipped"]} skipped')
-                  for name in failed:
-                      print(f"- :x: {name}")
-                  PY
+              run: python3 .github/scripts/junit_summary.py "/tmp/testreports/**/*.xml" >> "$GITHUB_STEP_SUMMARY"
 
     cleanup-resources:
         runs-on: ubuntu-latest
