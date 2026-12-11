@@ -56,8 +56,6 @@ Submit each change through a pull request. A maintainer merges the pull requests
      git worktree add -b chore/prepare-main-8.11 debug/wt-main-811 origin/main
      ```
 
-   * Create the `backport stable/8.x` label for the new stable branch.
-
 2. **Check release tasks and unmarked moving parts**
 
    * Check every `release-duty` marker on both preparation branches.
@@ -262,7 +260,7 @@ Submit each change through a pull request. A maintainer merges the pull requests
     * Remove all its weekly and daily blocks from `.github/workflows-config/workflow-scheduler.yml`.
     * Check the scheduler consumer for hardcoded branch lists and validation rules.
     * Search `.github`, `docs`, root Markdown files, `justfile`, and `scripts` for the retired branch and minor version.
-    * Check backport configuration, Slack routing, matrices, labels, issue templates, and documentation examples.
+    * Check the backport skill, Slack routing, matrices, labels, issue templates, and documentation examples.
     * Remove the branch from automatic maintained-version lists. Update examples that describe the current maintained set.
     * Keep historical facts and parser-test inputs. Record a decision for each remaining match.
     * Keep generic backport and Slack rules when they also serve historical or explicit manual operations.
