@@ -1,6 +1,6 @@
 ---
 name: backport
-description: 'Backport a merged pull request to one or more stable/X.Y branches by hand: cherry-pick in a dedicated worktree, push a backport branch, and open a PR titled `[Backport stable/X.Y] <title>`. Resolve conflicts. Keep review findings in sync across the sibling backports. USE WHEN: the user says "backport", "backport #N to stable/8.9", "cherry-pick to the stable branches". DO NOT USE FOR: merging PRs, or driving a backport to review-ready.'
+description: 'Backport a merged pull request to one or more stable/X.Y branches by hand. Cherry-pick in a dedicated worktree, push a backport branch, and open a PR titled `[Backport stable/X.Y] <title>`. Resolve conflicts. Keep review findings in sync across sibling backports. USE WHEN: the user says "backport", "backport #N to stable/8.9", "cherry-pick to the stable branches". DO NOT USE FOR: merging PRs, or driving a backport to review-ready.'
 argument-hint: '<pr-number|pr-url> <stable/X.Y> [<stable/X.Y> ...]'
 ---
 
@@ -20,8 +20,10 @@ Read the PR first:
 gh pr view N --json title,state,mergeCommit,commits,labels,baseRefName
 ```
 
-If the PR is not merged, stop and say so. Use `mergeCommit` for squash or merge
-commits, and the listed commits for a rebase merge. The `git fetch origin pull/N/head` below makes those commits available even after the source branch is deleted.
+If the PR is not merged, stop and say so. Use `mergeCommit` for a squash or
+merge commit, and the listed commits for a rebase merge. The `git fetch origin
+pull/N/head` command below keeps those commits available when you delete the
+source branch.
 
 ## Steps, once per target branch
 
@@ -29,7 +31,7 @@ Use one worktree per target. Never reuse one worktree across branches
 (see `AGENTS.md`, "Session worktrees").
 
 ```bash
-git fetch origin pull/N/head   # keeps rebase-merged commits reachable if the source branch is gone
+git fetch origin pull/N/head
 git fetch origin
 git worktree add -b backport-N-to-stable/X.Y debug/wt-bpN-X.Y origin/stable/X.Y
 cd debug/wt-bpN-X.Y
@@ -43,7 +45,7 @@ git cherry-pick -x <sha>          # squash commit; for a merge commit add -m 1
 3. **Conflicts**: resolve them in the worktree. Check that the target branch
    really has the code: a stable branch can differ from `main` in versions,
    paths, or missing files. Adapt the change to the target, do not copy `main`
-   blindly. Remove every conflict marker. `git cherry-pick --continue`.
+   blindly. Delete every conflict marker. `git cherry-pick --continue`.
    If the change does not apply at all (the feature does not exist on that
    branch), stop and report it. Do not force it.
 4. **Check**: run `pre-commit run --all-files` and the checks that cover the
@@ -63,7 +65,7 @@ git cherry-pick -x <sha>          # squash commit; for a merge commit add -m 1
    )"
    ```
 
-   - Title: `[Backport stable/X.Y] ` followed by the source title. **Remove a
+   - Title: `[Backport stable/X.Y] ` followed by the source title. **Delete a
      trailing ` [ready]`** from the source title: a backport nobody reviewed
      must not claim to be ready.
    - Body: keep the exact sentence ``Backport of #N to `stable/X.Y`.`` The
@@ -89,7 +91,7 @@ git cherry-pick -x <sha>          # squash commit; for a merge commit add -m 1
 
 ## Clean up
 
-When the backport PR is merged or you abandon it, run this from the main checkout:
+After a maintainer merges the backport PR, or you abandon it, run this from the main checkout:
 
 ```bash
 git worktree remove debug/wt-bpN-X.Y && git worktree prune
