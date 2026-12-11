@@ -34,6 +34,7 @@ on:
             - Tests - Integration - AWS EKS Cluster with an AuroraDB and OpenSearch creation and destruction
             - Tests - Integration - AWS S3 bucket for Terraform backend
             - Tests - Integration - Azure Common Procedure Storage Account Creation Test
+            - Tests - Integration - AWS Client VPN connectivity
             # Lives only on stable/8.9, so .lint/reporter-coverage cannot assert
             # it from here. Watched anyway: this reporter observes every branch
             # from the default one, and a suite that exists only on a stable
