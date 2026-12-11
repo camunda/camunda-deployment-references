@@ -71,17 +71,11 @@ For AWS Kubernetes and EC2 solutions:
 
 To manage the specific versions of this project, we use the following tools:
 
-- **[asdf](https://asdf-vm.com/)** version manager (see the [installation guide](https://asdf-vm.com/guide/getting-started.html)).
-- **[just](https://github.com/casey/just)** as a command runner
-  You can install it using asdf with the following commands:
-  ```bash
-  asdf plugin add just
-  asdf install just
-  ```
+- **[just](https://github.com/casey/just)** as a command runner (see the [installation guide](https://just.systems/man/en/packages.html)).
 
 ### Installing Tooling
 
-Once these tools are installed, you can set up the necessary tooling listed in the `.tool-versions` file located at the root of the project by running the following:
+Once `just` is installed, you can set up the tooling listed in the `.tool-versions` file at the root of the project. The tools come from their vendors' release pages, without asdf, and go to `~/.camunda-tools/bin`: add that folder to your `PATH`.
 
 ```bash
 just install-tooling
