@@ -34,9 +34,12 @@ Use one worktree per target. Never reuse one worktree across branches
 git fetch origin pull/N/head
 git fetch origin
 git worktree add -b backport-N-to-stable/X.Y debug/wt-bpN-X.Y origin/stable/X.Y
-cd debug/wt-bpN-X.Y
-git cherry-pick -x <sha>          # squash commit; for a merge commit add -m 1
+git -C debug/wt-bpN-X.Y cherry-pick -x <sha>   # squash commit; for a merge commit add -m 1
 ```
+
+Run every later command for this target in `debug/wt-bpN-X.Y` (open a subshell or use
+`git -C`). Return to the main checkout before you start the next target, so each
+worktree lands next to the others under `debug/`.
 
 1. **Branch name**: `backport-N-to-stable/X.Y`. The review tooling finds sibling
    backports through the PR body (below), not through the branch name.
