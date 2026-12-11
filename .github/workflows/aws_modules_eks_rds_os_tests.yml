@@ -180,12 +180,6 @@ jobs:
                       eks-clusters=1
                       opensearch-domains=1
 
-            - name: Get go.mod details
-              uses: Eun/go-mod-details@b719cd324463e2037cf3a0dd1dd6091bdc2730f4 # v1
-              id: go-mod-details
-              with:
-                  modfile: ${{ github.workspace }}/aws/modules/.test/src/go.mod
-
             - name: Prepare ci tags
               id: prepare-ci-tags
               run: |
@@ -284,10 +278,14 @@ jobs:
                   path: /tmp/testreports
                   merge-multiple: true
 
-            - name: Run test-summary
-              uses: test-summary/action@37b508cfee6d4d080eedd00b5bb240a6a784a6a5 # v2
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
               with:
-                  paths: /tmp/testreports/**/*.xml
+                  persist-credentials: false
+                  sparse-checkout: .github/scripts
+
+            - name: Run test-summary
+              shell: bash
+              run: python3 .github/scripts/junit_summary.py "/tmp/testreports/**/*.xml" >> "$GITHUB_STEP_SUMMARY"
 
     cleanup-resources:
         runs-on: ubuntu-latest

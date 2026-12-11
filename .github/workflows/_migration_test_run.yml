@@ -63,14 +63,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
                       secret/data/products/infrastructure-experience/ci/common DOCKERHUB_USER;
@@ -98,18 +97,18 @@ jobs:
                   kubectl create namespace "${{ env.CAMUNDA_NAMESPACE }}" --dry-run=client -o yaml | kubectl apply -f -
                   kubectl create secret docker-registry index-docker-io \
                       --docker-server=index.docker.io \
-                      --docker-username="${{ steps.secrets.outputs.DOCKERHUB_USER }}" \
-                      --docker-password="${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}" \
+                      --docker-username="${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_USER }}" \
+                      --docker-password="${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_PASSWORD }}" \
                       --namespace="${{ env.CAMUNDA_NAMESPACE }}"
                   kubectl create secret docker-registry registry-camunda-cloud \
                       --docker-server=registry.camunda.cloud \
-                      --docker-username="${{ steps.secrets.outputs.MACHINE_USR }}" \
-                      --docker-password="${{ steps.secrets.outputs.MACHINE_PWD }}" \
+                      --docker-username="${{ fromJSON(steps.secrets.outputs.secrets).MACHINE_USR }}" \
+                      --docker-password="${{ fromJSON(steps.secrets.outputs.secrets).MACHINE_PWD }}" \
                       --namespace="${{ env.CAMUNDA_NAMESPACE }}"
 
                   kubectl create secret generic identity-secret-for-components-integration \
-                      --from-literal=identity-admin-client-id="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_ID }}" \
-                      --from-literal=identity-admin-client-secret="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}" \
+                      --from-literal=identity-admin-client-id="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}" \
+                      --from-literal=identity-admin-client-secret="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}" \
                       --namespace="${{ env.CAMUNDA_NAMESPACE }}"
 
             # =================================================================
@@ -186,10 +185,10 @@ jobs:
                   helm repo update
 
                   # Authenticate the host Docker daemon to the image registries.
-                  echo "${{ steps.secrets.outputs.MACHINE_PWD }}" | docker login registry.camunda.cloud \
-                      --username "${{ steps.secrets.outputs.MACHINE_USR }}" --password-stdin
-                  echo "${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}" | docker login index.docker.io \
-                      --username "${{ steps.secrets.outputs.DOCKERHUB_USER }}" --password-stdin
+                  echo "${{ fromJSON(steps.secrets.outputs.secrets).MACHINE_PWD }}" | docker login registry.camunda.cloud \
+                      --username "${{ fromJSON(steps.secrets.outputs.secrets).MACHINE_USR }}" --password-stdin
+                  echo "${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_PASSWORD }}" | docker login index.docker.io \
+                      --username "${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_USER }}" --password-stdin
 
                   TEMPLATE_ARGS=(
                       --namespace "${{ env.CAMUNDA_NAMESPACE }}"
@@ -623,8 +622,8 @@ jobs:
                   set -euo pipefail
 
                   export NAMESPACE="${{ env.CAMUNDA_NAMESPACE }}"
-                  export TEST_CLIENT_ID="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_ID }}"
-                  export TEST_CLIENT_SECRET="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}"
+                  export TEST_CLIENT_ID="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}"
+                  export TEST_CLIENT_SECRET="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}"
                   # Empty in this workflow today (no internal-camunda-ci-credentials wired in);
                   # kept here so the rendered job never falls back to demo:demo (INC-5340).
                   export CAMUNDA_BASIC_AUTH_USER="${CAMUNDA_BASIC_AUTH_USER:-}"
@@ -675,8 +674,8 @@ jobs:
                   # (via bitnami-values-identity-test.yml). Its secret is stored in the
                   # identity-secret-for-components-integration K8s secret that we created
                   # before helm install. This secret persists through migration.
-                  LOCAL_CLIENT_ID="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_ID }}"
-                  LOCAL_CLIENT_SECRET="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}"
+                  LOCAL_CLIENT_ID="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}"
+                  LOCAL_CLIENT_SECRET="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}"
 
                   echo "✅ Using test client '${LOCAL_CLIENT_ID}'"
                   echo "LOCAL_CLIENT_ID=$LOCAL_CLIENT_ID" | tee -a "$GITHUB_OUTPUT"
@@ -746,8 +745,8 @@ jobs:
                   set -euo pipefail
 
                   export NAMESPACE="${{ env.CAMUNDA_NAMESPACE }}"
-                  export TEST_CLIENT_ID="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_ID }}"
-                  export TEST_CLIENT_SECRET="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}"
+                  export TEST_CLIENT_ID="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}"
+                  export TEST_CLIENT_SECRET="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}"
                   export CAMUNDA_BASIC_AUTH_USER="${CAMUNDA_BASIC_AUTH_USER:-}"
                   export CAMUNDA_BASIC_AUTH_PASSWORD="${CAMUNDA_BASIC_AUTH_PASSWORD:-}"
 
@@ -879,12 +878,12 @@ jobs:
               if: failure()
               uses: ./.github/actions/internal-debug-failed-pods
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   redact-values: |
                       ${{ env.CAMUNDA_BASIC_AUTH_PASSWORD }}
                       ${{ steps.local-credentials.outputs.LOCAL_CLIENT_SECRET }}
-                      ${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}
-                      ${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}
+                      ${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}
+                      ${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_PASSWORD }}
                   namespace: ${{ env.CAMUNDA_NAMESPACE }}
                   artifact-suffix: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
                   log-tail-lines: 500

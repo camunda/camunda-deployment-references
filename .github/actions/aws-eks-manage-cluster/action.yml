@@ -60,10 +60,6 @@ inputs:
             CLI. Defaults to `latest`.
         default: latest
 
-    tf-terraform-wrapper:
-        description: Whether or not to install a wrapper to wrap subsequent calls of the `terraform` binary and expose its STDOUT, STDERR, and exit code
-            as outputs named `stdout`, `stderr`, and `exitcode` respectively. Defaults to `true`.
-        default: 'true'
 
     awscli-version:
         description: Version of the aws cli to use
@@ -99,7 +95,7 @@ runs:
           # see https://github.com/orgs/community/discussions/41927 it's not possible to optimize this yet
           # steps.uses  cannot access the github context.
           # uses: ${{ github.action_repository }}/aws-utility-action@${{ github.action_ref }}
-          uses: camunda/camunda-deployment-references/.github/actions/aws-utility-action@ad086315d69e6a168135b18c0b1e18bb92462c3c # main
+          uses: camunda/camunda-deployment-references/.github/actions/aws-utility-action@7973194c908ae8ff70e6ad19a5882d6db0c32ce5 # ci/drop-third-party-actions
           with:
               awscli-version: ${{ inputs.awscli-version }}
               terraform-version: ${{ inputs.terraform-version }}
@@ -112,7 +108,6 @@ runs:
 
               tf-cli-config-credentials-hostname: ${{ inputs.tf-cli-config-credentials-hostname }}
               tf-cli-config-credentials-token: ${{ inputs.tf-cli-config-credentials-token }}
-              tf-terraform-wrapper: ${{ inputs.tf-terraform-wrapper }}
 
         - name: Checkout Repository EKS modules
           uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6

@@ -248,28 +248,26 @@ jobs:
 
             - name: Import Artifactory credentials
               id: artifactory-credentials
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/artifactory-ro ARTIFACTORY_USR;
                       secret/data/products/infrastructure-experience/ci/artifactory-ro ARTIFACTORY_PSW;
 
             - name: Import Camunda basic auth credentials
               id: camunda-credentials
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_CAMUNDA_USER_TEST_CLIENT_ID | CAMUNDA_BASIC_AUTH_USER;
                       secret/data/products/infrastructure-experience/ci/common CI_CAMUNDA_USER_TEST_CLIENT_SECRET | CAMUNDA_BASIC_AUTH_PASSWORD;
@@ -277,8 +275,8 @@ jobs:
             - name: Export Camunda basic auth credentials
               run: |
                   {
-                    echo "CAMUNDA_BASIC_AUTH_USER=${{ steps.camunda-credentials.outputs.CAMUNDA_BASIC_AUTH_USER }}"
-                    echo "CAMUNDA_BASIC_AUTH_PASSWORD=${{ steps.camunda-credentials.outputs.CAMUNDA_BASIC_AUTH_PASSWORD }}"
+                    echo "CAMUNDA_BASIC_AUTH_USER=${{ fromJSON(steps.camunda-credentials.outputs.secrets).CAMUNDA_BASIC_AUTH_USER }}"
+                    echo "CAMUNDA_BASIC_AUTH_PASSWORD=${{ fromJSON(steps.camunda-credentials.outputs.secrets).CAMUNDA_BASIC_AUTH_PASSWORD }}"
                   } >> "$GITHUB_ENV"
 
             - name: 📁 Get a copy of the reference architecture
@@ -327,8 +325,8 @@ jobs:
                   CAMUNDA_PREVIOUS_VERSION: ${{ env.TESTS_CAMUNDA_PREVIOUS_VERSION }}
                   CAMUNDA_CONNECTORS_VERSION: ${{ env.TESTS_CONNECTORS_VERSION }}
                   CAMUNDA_CONNECTORS_PREVIOUS_VERSION: ${{ env.TESTS_CONNECTORS_PREVIOUS_VERSION }}
-                  CAMUNDA_DISTRO_USER: ${{ steps.artifactory-credentials.outputs.ARTIFACTORY_USR }}
-                  CAMUNDA_DISTRO_PASSWORD: ${{ steps.artifactory-credentials.outputs.ARTIFACTORY_PSW }}
+                  CAMUNDA_DISTRO_USER: ${{ fromJSON(steps.artifactory-credentials.outputs.secrets).ARTIFACTORY_USR }}
+                  CAMUNDA_DISTRO_PASSWORD: ${{ fromJSON(steps.artifactory-credentials.outputs.secrets).ARTIFACTORY_PSW }}
                   # Download the distribution + connectors bundle once and stage them on every node,
                   # instead of each node (x3) re-downloading from Artifactory on every install. The
                   # cache dir persists for the whole job, so re-installs (CloudWatch, upgrade) reuse
@@ -338,8 +336,8 @@ jobs:
                   # CAMUNDA_DISTRO_CACHE_LIB is set.
                   CAMUNDA_DISTRO_CACHE_DIR: ${{ runner.temp }}/camunda-distro-cache
                   CAMUNDA_DISTRO_CACHE_LIB: ${{ github.workspace }}/aws/compute/ec2-single-region/test/ci-distro-cache.sh
-                  CAMUNDA_BASIC_AUTH_USER: ${{ steps.camunda-credentials.outputs.CAMUNDA_BASIC_AUTH_USER }}
-                  CAMUNDA_BASIC_AUTH_PASSWORD: ${{ steps.camunda-credentials.outputs.CAMUNDA_BASIC_AUTH_PASSWORD }}
+                  CAMUNDA_BASIC_AUTH_USER: ${{ fromJSON(steps.camunda-credentials.outputs.secrets).CAMUNDA_BASIC_AUTH_USER }}
+                  CAMUNDA_BASIC_AUTH_PASSWORD: ${{ fromJSON(steps.camunda-credentials.outputs.secrets).CAMUNDA_BASIC_AUTH_PASSWORD }}
               run: |
                   set -euo pipefail
                   # Preserve export's original behavior of masking substitution failures.
@@ -359,8 +357,8 @@ jobs:
                   auth-mode: basic
                   zeebe-rest-address: >-
                       http://${{ fromJson(steps.terraform-outputs.outputs.json_output).alb_endpoint.value }}
-                  basic-auth-user: ${{ steps.camunda-credentials.outputs.CAMUNDA_BASIC_AUTH_USER }}
-                  basic-auth-password: ${{ steps.camunda-credentials.outputs.CAMUNDA_BASIC_AUTH_PASSWORD }}
+                  basic-auth-user: ${{ fromJSON(steps.camunda-credentials.outputs.secrets).CAMUNDA_BASIC_AUTH_USER }}
+                  basic-auth-password: ${{ fromJSON(steps.camunda-credentials.outputs.secrets).CAMUNDA_BASIC_AUTH_PASSWORD }}
                   benchmark-duration: '300'
 
             # this is a workaround for test report not working as expected due to https://github.com/test-summary/action/issues/5
@@ -418,14 +416,13 @@ jobs:
               id: artifact-key
               continue-on-error: true # never block cleanup; upload is skipped without a key
               if: env.CLEANUP_CLUSTERS == 'true'
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
 
@@ -456,7 +453,7 @@ jobs:
               if: always() && env.CLEANUP_CLUSTERS == 'true'
               timeout-minutes: 125
               with:
-                  encryption-key: ${{ steps.artifact-key.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets || '{}').CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}
                   max-age-hours: 0
@@ -510,10 +507,14 @@ jobs:
                     echo "No file containing 'SNAPSHOT' or with FAIL found"
                     echo "SNAPSHOT_ERROR=false" >> "$GITHUB_OUTPUT"
                   fi
-            - name: Run test-summary
-              uses: test-summary/action@37b508cfee6d4d080eedd00b5bb240a6a784a6a5 # v2
+            - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
               with:
-                  paths: /tmp/testreports/**/*.xml
+                  persist-credentials: false
+                  sparse-checkout: .github/scripts
+
+            - name: Run test-summary
+              shell: bash
+              run: python3 .github/scripts/junit_summary.py "/tmp/testreports/**/*.xml" >> "$GITHUB_STEP_SUMMARY"
 
     report-success:
         name: Report success
