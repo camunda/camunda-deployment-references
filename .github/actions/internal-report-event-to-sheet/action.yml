@@ -97,21 +97,20 @@ runs:
           # Best-effort: a Vault hiccup must not turn the observed pipeline red.
           # On failure the SA key is empty and append_event.py no-ops (unless strict).
           continue-on-error: true
-          uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+          uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
           with:
               url: ${{ inputs.vault-addr }}
-              method: jwt
               path: ${{ inputs.vault-jwt-path }}
               role: ${{ inputs.vault-jwt-role }}
-              jwtGithubAudience: ${{ inputs.vault-jwt-audience }}
-              exportEnv: false
+              jwt_audience: ${{ inputs.vault-jwt-audience }}
+              export_env: 'false'
               secrets: |
                   secret/data/products/infrastructure-experience/ci/common GOOGLE_SHEETS_SA_KEY;
 
         - name: Append event row
           shell: bash
           env:
-              GOOGLE_SHEETS_SA_KEY: ${{ steps.secrets.outputs.GOOGLE_SHEETS_SA_KEY }}
+              GOOGLE_SHEETS_SA_KEY: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').GOOGLE_SHEETS_SA_KEY }}
               SHEET_SPREADSHEET_ID: ${{ inputs.spreadsheet-id }}
               SHEET_TAB: ${{ inputs.tab }}
               SHEET_STRICT: ${{ inputs.strict }}

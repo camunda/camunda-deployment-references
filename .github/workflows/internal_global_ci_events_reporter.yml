@@ -67,21 +67,20 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common GOOGLE_SHEETS_SA_KEY;
 
             - name: Bootstrap structure and dashboard
               shell: bash
               env:
-                  GOOGLE_SHEETS_SA_KEY: ${{ steps.secrets.outputs.GOOGLE_SHEETS_SA_KEY }}
+                  GOOGLE_SHEETS_SA_KEY: ${{ fromJSON(steps.secrets.outputs.secrets).GOOGLE_SHEETS_SA_KEY }}
                   SHEET_SPREADSHEET_ID: ${{ env.SHEET_ID }}
               run: |
                   set -uo pipefail
@@ -191,14 +190,13 @@ jobs:
             - name: Import Slack token
               id: slack-secret
               if: ${{ steps.dispatched.outputs.category == 'ci-never-started' }}
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common SLACK_BOT_TOKEN;
 
@@ -246,10 +244,9 @@ jobs:
 
             - name: Notify in Slack about the run that never started
               if: ${{ steps.dispatched.outputs.category == 'ci-never-started' }}
-              uses: slackapi/slack-github-action@dcb1066f776dd043e64d0e8ba94ca15cc7e1875d # v4.0.0
+              uses: camunda/infraex-common-config/.github/actions/slack-post-message@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
               with:
-                  method: chat.postMessage
-                  token: ${{ steps.slack-secret.outputs.SLACK_BOT_TOKEN }}
+                  token: ${{ fromJSON(steps.slack-secret.outputs.secrets).SLACK_BOT_TOKEN }}
                   payload: |
                       {
                         "channel": ${{ toJSON(steps.never-started.outputs.channel) }},

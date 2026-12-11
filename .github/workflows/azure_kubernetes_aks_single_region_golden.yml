@@ -67,14 +67,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common AZURE_CLIENT_ID;
                       secret/data/products/infrastructure-experience/ci/common AZURE_TENANT_ID;
@@ -95,11 +94,11 @@ jobs:
               run: echo "MODULE_DIR=./azure/kubernetes/${{ matrix.module }}" | tee -a "$GITHUB_ENV"
 
             - name: Azure Login with OIDC
-              uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+              uses: camunda/infraex-common-config/.github/actions/azure-login@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
               with:
-                  client-id: ${{ steps.secrets.outputs.AZURE_CLIENT_ID }}
-                  tenant-id: ${{ steps.secrets.outputs.AZURE_TENANT_ID }}
-                  subscription-id: ${{ steps.secrets.outputs.AZURE_SUBSCRIPTION_ID }}
+                  client-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
+                  tenant-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
+                  subscription-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_SUBSCRIPTION_ID }}
 
             - name: Run Terraform Golden Plan Comparison
               uses: ./.github/actions/internal-terraform-golden-plan
@@ -107,9 +106,9 @@ jobs:
                   GH_TOKEN: ${{ github.token }}
                   ARM_USE_OIDC: 'true'
                   ARM_USE_CLI: 'false'
-                  ARM_CLIENT_ID: ${{ steps.secrets.outputs.AZURE_CLIENT_ID }}
-                  ARM_TENANT_ID: ${{ steps.secrets.outputs.AZURE_TENANT_ID }}
-                  ARM_SUBSCRIPTION_ID: ${{ steps.secrets.outputs.AZURE_SUBSCRIPTION_ID }}
+                  ARM_CLIENT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
+                  ARM_TENANT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
+                  ARM_SUBSCRIPTION_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_SUBSCRIPTION_ID }}
               with:
                   module-dir: ${{ env.MODULE_DIR }}
                   s3-bucket-region: ${{ env.S3_BUCKET_REGION }}

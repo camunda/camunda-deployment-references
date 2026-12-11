@@ -80,12 +80,6 @@ inputs:
         description: The version of Terraform CLI to install. Defaults to `latest`.
         default: latest
 
-    tf-terraform-wrapper:
-        description: |
-            Whether or not to install a wrapper to wrap subsequent calls of the `terraform` binary
-            and expose its STDOUT, STDERR, and exit code
-            as outputs named `stdout`, `stderr`, and `exitcode` respectively. Defaults to `true`.
-        default: 'true'
 
     awscli-version:
         description: Version of the aws cli to use
@@ -116,7 +110,7 @@ runs:
           id: utility
           # see https://github.com/orgs/community/discussions/41927 it's not possible to optimize this yet
           # steps.uses  cannot access the github context.
-          uses: camunda/camunda-deployment-references/.github/actions/aws-utility-action@62969c8649c80af456bc33ec39970ede36989f1e # main
+          uses: camunda/camunda-deployment-references/.github/actions/aws-utility-action@8c962d48710994aa4553e5b4f30bfa8a3b29a1fa # ci/drop-third-party-actions
           with:
               awscli-version: ${{ inputs.awscli-version }}
               terraform-version: ${{ inputs.terraform-version }}
@@ -130,7 +124,6 @@ runs:
 
               tf-cli-config-credentials-hostname: ${{ inputs.tf-cli-config-credentials-hostname }}
               tf-cli-config-credentials-token: ${{ inputs.tf-cli-config-credentials-token }}
-              tf-terraform-wrapper: ${{ inputs.tf-terraform-wrapper }}
 
         - name: Checkout Repository Aurora modules
           uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

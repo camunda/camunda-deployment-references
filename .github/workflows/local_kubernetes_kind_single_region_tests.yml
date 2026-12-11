@@ -116,14 +116,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
                       secret/data/products/infrastructure-experience/ci/common DOCKERHUB_USER;
@@ -180,8 +179,8 @@ jobs:
                   # Create the pull secret to avoid Docker Hub rate limit
                   kubectl create secret docker-registry index-docker-io \
                       --docker-server=index.docker.io \
-                      --docker-username="${{ steps.secrets.outputs.DOCKERHUB_USER }}" \
-                      --docker-password="${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}" \
+                      --docker-username="${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_USER }}" \
+                      --docker-password="${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_PASSWORD }}" \
                       --namespace="${{ env.CAMUNDA_NAMESPACE }}"
 
             # Deploy prerequisite operators (Elasticsearch, PostgreSQL, Keycloak)
@@ -448,10 +447,10 @@ jobs:
               if: failure()
               uses: ./.github/actions/internal-debug-failed-pods
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   redact-values: |
                       ${{ steps.local-credentials.outputs.LOCAL_CLIENT_SECRET }}
-                      ${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}
+                      ${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_PASSWORD }}
                   namespace: ${{ env.CAMUNDA_NAMESPACE }}
                   # kind registers its kubectl context as `kind-<cluster name>`, so the
                   # bare CLUSTER_NAME makes every kubectl call here fail with

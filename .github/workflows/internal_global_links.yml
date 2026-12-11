@@ -28,21 +28,12 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
             - name: Link Checker
-              uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
+              uses: camunda/infraex-common-config/.github/actions/lychee-link-check@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
               with:
-                  fail: true
-                  args: -c ./lychee-links.toml . --verbose --no-progress '*.md' './**/*.md'
+                  config: ./lychee-links.toml
                   token: ${{ secrets.GITHUB_TOKEN }}
-
-            - name: Create Issue From File
-              if: failure() && env.IS_SCHEDULE == 'true'
-              uses: peter-evans/create-issue-from-file@fca9117c27cdc29c6c4db3b86c48e4115a786710 # v6
-              with:
-                  issue-number: 3472
-                  title: Link Checker Report
-                  content-filepath: ./lychee/out.md
-                  labels: report, automated issue
-                  assignees: '@camunda/smx-medic'
+                  report-issue: ${{ env.IS_SCHEDULE == 'true' }}
+                  issue-number: '3472'
 
             - name: Reopen Link Checker Report
               if: failure() && env.IS_SCHEDULE == 'true' && hashFiles('lychee/out.md') != ''
