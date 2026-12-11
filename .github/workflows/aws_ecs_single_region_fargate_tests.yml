@@ -421,7 +421,7 @@ jobs:
               if: always() && env.CLEANUP_CLUSTERS == 'true'
               timeout-minutes: 125
               with:
-                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets).CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets || '{}').CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}
                   max-age-hours: 0
