@@ -21,7 +21,7 @@ gh pr view N --json title,state,mergeCommit,commits,labels,baseRefName
 ```
 
 If the PR is not merged, stop and say so. Use `mergeCommit` for squash or merge
-commits, and the listed commits for a rebase merge.
+commits, and the listed commits for a rebase merge. The `git fetch origin pull/N/head` below makes those commits available even after the source branch is deleted.
 
 ## Steps, once per target branch
 
@@ -29,6 +29,7 @@ Use one worktree per target. Never reuse one worktree across branches
 (see `AGENTS.md`, "Session worktrees").
 
 ```bash
+git fetch origin pull/N/head   # keeps rebase-merged commits reachable if the source branch is gone
 git fetch origin
 git worktree add -b backport-N-to-stable/X.Y debug/wt-bpN-X.Y origin/stable/X.Y
 cd debug/wt-bpN-X.Y
@@ -75,8 +76,9 @@ git cherry-pick -x <sha>          # squash commit; for a merge commit add -m 1
 
 ## After the PRs exist
 
-- Run the `review-loop` skill on the source PR. It expands to the open sibling
-  backports through the `Backport of #N` body text.
+- Run the `review-loop` skill on the new backport PR numbers, never on the
+  merged source PR: the loop edits labels and titles and requests reviews, which
+  a merged PR rejects.
 - A valid review finding on one backport is valid on every sibling that has the
   same code. Fix it on each branch (cherry-pick the fix commit with `-x`), and
   reply on each thread.
