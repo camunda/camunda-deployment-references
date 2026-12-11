@@ -89,7 +89,9 @@ jobs:
               run: |
                   # We don't use set -euo pipefailas it's not working with this script
 
-                  test_functions=$(grep -rho 'func \(Test[^ ]*\)' ./aws/modules/.test/src/ | sed 's/func \(Test[^ ]*\)(t/\1/' | tr '\n' ',' | sed 's/,$//')
+                  : # Root package only: just aws-tf-modules-test runs go test -run on it, so the
+                  : # unit tests in subpackages (utils/) would match nothing yet hold a capacity slot.
+                  test_functions=$(grep -ho 'func \(Test[^ ]*\)' ./aws/modules/.test/src/*_test.go | sed 's/func \(Test[^ ]*\)(t/\1/' | tr '\n' ',' | sed 's/,$//')
                   echo "test_functions=$test_functions"
 
                   : # Extract test names marked to be skipped from the commit message description
@@ -245,7 +247,14 @@ jobs:
               run: |
                   set -euo pipefail
 
-                  sed 's/&#xA;/\n/g' < "./aws/modules/.test/src/${{ matrix.test_function }}_unit-tests.xml" |
+                  src="./aws/modules/.test/src/${{ matrix.test_function }}_unit-tests.xml"
+                  : # Without a report (the test did not run), write nothing: an empty file breaks test-summary
+                  if [ ! -s "$src" ]; then
+                    echo "::warning::No test report at $src, the test did not run"
+                    exit 0
+                  fi
+
+                  sed 's/&#xA;/\n/g' < "$src" |
                   grep -E -v '^.*logger\.go.*$' |
                   sed 's/\n/&#xA;/g' > "./aws/modules/.test/src/${{ matrix.test_function }}_unit-tests_filtered.xml"
 
