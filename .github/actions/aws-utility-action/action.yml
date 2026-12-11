@@ -48,9 +48,6 @@ inputs:
             file
         required: false
 
-    tf-terraform-wrapper:
-        description: Whether or not to install a wrapper for Terraform CLI
-        default: 'true'
 
 outputs:
     terraform-state-url:

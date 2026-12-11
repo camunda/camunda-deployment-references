@@ -173,7 +173,7 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
@@ -304,25 +304,13 @@ jobs:
             ## Write for matrix outputs workaround
             - name: Write matrix outputs
               if: always()
-              env:
-                  MATRIX_STEP_NAME: ${{ github.job }}
-                  MATRIX_KEY: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
-                  OUTPUT_OUTPUTS_RAW: ${{ matrix.distro.type != 'openshift' && steps.encrypt_outputs.outputs.encrypted_file_base64 || '' }}
-                  OUTPUT_KUBECONFIG_ENCRYPTED: ${{ steps.export_kube_config.outputs.encrypted_file_base64 }}
-              run: |
-                  jq -cn \
-                      --arg key "$MATRIX_KEY" \
-                      --arg outputs_raw "$OUTPUT_OUTPUTS_RAW" \
-                      --arg kubeconfig_encrypted "$OUTPUT_KUBECONFIG_ENCRYPTED" \
-                      '{($key): ($ARGS.named | del(.key))}' > "$MATRIX_STEP_NAME"
-
-            - name: Upload matrix outputs
-              if: always()
-              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+              uses: camunda/infraex-common-config/.github/actions/matrix-outputs-write@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
               with:
-                  name: matrix-outputs-${{ github.job }}-${{ matrix.distro.name }}-${{ matrix.scenario.name }}
-                  path: ${{ github.job }}
-                  if-no-files-found: error
+                  matrix-step-name: ${{ github.job }}
+                  matrix-key: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
+                  outputs: |
+                      outputs_raw: ${{ matrix.distro.type != 'openshift' && steps.encrypt_outputs.outputs.encrypted_file_base64 || '' }}
+                      kubeconfig_encrypted: ${{ steps.export_kube_config.outputs.encrypted_file_base64 }}
 
 
             - name: Submit build status
@@ -383,29 +371,13 @@ jobs:
 
             - name: Install CLI tools from OpenShift Mirror
               if: matrix.distro.type == 'openshift'
-              env:
-                  OC_VERSION: ${{ matrix.distro.version }}
-              shell: bash
-              run: |
-                  set -euo pipefail
-                  # A full x.y.z version is an exact release, x.y follows the stable channel of that minor
-                  case "${OC_VERSION}" in
-                    *.*.*) release_dir="${OC_VERSION}" ;;
-                    *) release_dir="stable-${OC_VERSION}" ;;
-                  esac
-                  base_url="https://mirror.openshift.com/pub/openshift-v4/clients/ocp/${release_dir}"
-                  cd "${RUNNER_TEMP}"
-                  curl -fsSL --retry 3 -O "${base_url}/openshift-client-linux.tar.gz"
-                  curl -fsSL --retry 3 -O "${base_url}/sha256sum.txt"
-                  grep ' openshift-client-linux.tar.gz$' sha256sum.txt | sha256sum --check --strict
-                  mkdir -p oc-bin
-                  tar -xzf openshift-client-linux.tar.gz -C oc-bin oc
-                  sudo install -m 0755 oc-bin/oc /usr/local/bin/oc
-                  oc version --client
+              uses: camunda/infraex-common-config/.github/actions/install-oc@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+              with:
+                  version: ${{ matrix.distro.version }}
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
@@ -1051,7 +1023,7 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               if: env.CLEANUP_CLUSTERS == 'true'
               with:
                   url: ${{ secrets.VAULT_ADDR }}
