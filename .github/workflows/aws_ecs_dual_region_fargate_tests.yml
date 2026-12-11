@@ -431,7 +431,7 @@ jobs:
               if: failure()
               uses: ./.github/actions/internal-debug-failed-ecs-tasks
               with:
-                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets).CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets || '{}').CI_ENCRYPTION_KEY }}
                   cluster-name: ${{ env.CLUSTER_0 || format('{0}-r0-cluster', needs.triage.outputs.cluster_name) }}
                   aws-region: ${{ env.REGION_0 }}
                   artifact-suffix: tests-r0
@@ -440,7 +440,7 @@ jobs:
               if: failure()
               uses: ./.github/actions/internal-debug-failed-ecs-tasks
               with:
-                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets).CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets || '{}').CI_ENCRYPTION_KEY }}
                   cluster-name: ${{ env.CLUSTER_1 || format('{0}-r1-cluster', needs.triage.outputs.cluster_name) }}
                   aws-region: ${{ env.REGION_1 }}
                   artifact-suffix: tests-r1
@@ -533,7 +533,7 @@ jobs:
                   TF_VAR_region_0: ${{ env.REGION_0 }}
                   TF_VAR_region_1: ${{ env.REGION_1 }}
               with:
-                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets).CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets || '{}').CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}
                   tf-bucket-key-prefix: ${{ needs.triage.outputs.backend_key_prefix }}

@@ -110,7 +110,7 @@ runs:
         - name: Append event row
           shell: bash
           env:
-              GOOGLE_SHEETS_SA_KEY: ${{ fromJSON(steps.secrets.outputs.secrets).GOOGLE_SHEETS_SA_KEY }}
+              GOOGLE_SHEETS_SA_KEY: ${{ fromJSON(steps.secrets.outputs.secrets || '{}').GOOGLE_SHEETS_SA_KEY }}
               SHEET_SPREADSHEET_ID: ${{ inputs.spreadsheet-id }}
               SHEET_TAB: ${{ inputs.tab }}
               SHEET_STRICT: ${{ inputs.strict }}

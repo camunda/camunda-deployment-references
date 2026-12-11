@@ -257,7 +257,7 @@ jobs:
 
             - name: Write matrix outputs
               if: always() && steps.create_cluster.outcome == 'success'
-              uses: camunda/infraex-common-config/.github/actions/matrix-outputs-write@13da4175c5bc6b36e564f53ef73bd67fc10c8bc1 # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/matrix-outputs-write@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
               with:
                   matrix-step-name: ${{ github.job }}
                   matrix-key: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
@@ -676,7 +676,7 @@ jobs:
               if: always() && env.CLEANUP_CLUSTERS == 'true'
               timeout-minutes: 125
               with:
-                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets).CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets || '{}').CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}
                   max-age-hours: 0

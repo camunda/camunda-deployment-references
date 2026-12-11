@@ -190,7 +190,7 @@ jobs:
 
             - name: Post alpha availability to Slack
               if: steps.check.outputs.has_alpha == 'true'
-              uses: camunda/infraex-common-config/.github/actions/slack-post-message@13da4175c5bc6b36e564f53ef73bd67fc10c8bc1 # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/slack-post-message@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
               with:
                   token: ${{ fromJSON(steps.secrets.outputs.secrets).SLACK_BOT_TOKEN }}
                   payload: |
@@ -212,7 +212,7 @@ jobs:
                             "type": "section",
                             "text": {
                               "type": "mrkdwn",
-                              "text": "These images have `alpha1` on Docker Hub but the repo still uses `SNAPSHOT`:\n```\n${{ steps.check.outputs.available_images }}```"
+                              "text": ${{ toJSON(format('These images have `alpha1` on Docker Hub but the repo still uses `SNAPSHOT`:{0}```{0}{1}```', fromJSON('"\n"'), steps.check.outputs.available_images)) }}
                             }
                           },
                           {

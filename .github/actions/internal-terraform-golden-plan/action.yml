@@ -111,7 +111,8 @@ runs:
               echo "diff_file=${diff_file}" >> "$GITHUB_OUTPUT"
 
         - name: Post diff on PR
-          if: always() && github.event_name == 'pull_request' && env.update_or_create_diff_comment == 'true'
+          if: always() && github.event_name == 'pull_request' && env.update_or_create_diff_comment == 'true' && steps.diff.outcome == 'success' && steps.diff.outcome
+              == 'success'
           shell: bash
           env:
               GH_TOKEN: ${{ github.token }}

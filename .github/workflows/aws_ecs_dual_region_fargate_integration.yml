@@ -175,7 +175,7 @@ jobs:
                   TF_VAR_region_0: eu-west-2
                   TF_VAR_region_1: eu-west-3
               with:
-                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets).CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets || '{}').CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BACKEND_REGION }}
                   tf-bucket-key-prefix: aws/containers/ecs-dual-region-fargate/
