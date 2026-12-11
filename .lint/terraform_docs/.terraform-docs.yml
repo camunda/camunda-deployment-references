@@ -1,7 +1,7 @@
 ---
 # Configuration documentation https://terraform-docs.io/user-guide/configuration/
 formatter: markdown table    # Required
-version: '' # version is managed by asdf
+version: '' # version is managed by .tool-versions
 
 header-from: main.tf
 footer-from: ''

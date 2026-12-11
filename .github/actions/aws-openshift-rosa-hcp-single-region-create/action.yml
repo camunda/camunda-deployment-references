@@ -114,7 +114,7 @@ runs:
               fetch-depth: 0
 
         - name: Install asdf tools with cache for the project
-          uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
+          uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@097b4173c8a76441f2b443eb183d8422e32e2cf1 # infraex-common-config#692
 
         # TODO: when available on asdf, migrate this to it
         - name: Install ROSA CLI
