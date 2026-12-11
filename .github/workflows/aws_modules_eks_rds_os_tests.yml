@@ -180,12 +180,6 @@ jobs:
                       eks-clusters=1
                       opensearch-domains=1
 
-            - name: Get go.mod details
-              uses: Eun/go-mod-details@b719cd324463e2037cf3a0dd1dd6091bdc2730f4 # v1
-              id: go-mod-details
-              with:
-                  modfile: ${{ github.workspace }}/aws/modules/.test/src/go.mod
-
             - name: Prepare ci tags
               id: prepare-ci-tags
               run: |
@@ -285,9 +279,27 @@ jobs:
                   merge-multiple: true
 
             - name: Run test-summary
-              uses: test-summary/action@37b508cfee6d4d080eedd00b5bb240a6a784a6a5 # v2
-              with:
-                  paths: /tmp/testreports/**/*.xml
+              env:
+                  REPORT_GLOB: /tmp/testreports/**/*.xml
+              shell: bash
+              run: |
+                  python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+                  import glob, os, xml.etree.ElementTree as ET
+                  totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+                  failed = []
+                  for path in glob.glob(os.environ["REPORT_GLOB"], recursive=True):
+                      for case in ET.parse(path).getroot().iter("testcase"):
+                          totals["tests"] += 1
+                          if case.find("failure") is not None or case.find("error") is not None:
+                              totals["failures"] += 1
+                              failed.append(f'{case.get("classname", "")} {case.get("name", "")}'.strip())
+                          elif case.find("skipped") is not None:
+                              totals["skipped"] += 1
+                  print("## Test summary")
+                  print(f'{totals["tests"]} tests, {totals["failures"]} failed, {totals["skipped"]} skipped')
+                  for name in failed:
+                      print(f"- :x: {name}")
+                  PY
 
     cleanup-resources:
         runs-on: ubuntu-latest
