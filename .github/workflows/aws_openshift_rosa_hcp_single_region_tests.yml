@@ -131,14 +131,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common AWS_ACCESS_KEY;
                       secret/data/products/infrastructure-experience/ci/common AWS_SECRET_KEY;
@@ -149,8 +148,8 @@ jobs:
             - name: Add profile credentials to ~/.aws/credentials
               shell: bash
               run: |
-                  aws configure set aws_access_key_id ${{ steps.secrets.outputs.AWS_ACCESS_KEY }} --profile ${{ env.AWS_PROFILE }}
-                  aws configure set aws_secret_access_key ${{ steps.secrets.outputs.AWS_SECRET_KEY }} --profile ${{ env.AWS_PROFILE }}
+                  aws configure set aws_access_key_id ${{ fromJSON(steps.secrets.outputs.secrets).AWS_ACCESS_KEY }} --profile ${{ env.AWS_PROFILE }}
+                  aws configure set aws_secret_access_key ${{ fromJSON(steps.secrets.outputs.secrets).AWS_SECRET_KEY }} --profile ${{ env.AWS_PROFILE }}
                   aws configure set region ${{ env.AWS_REGION }} --profile ${{ env.AWS_PROFILE }}
 
             - name: Set current target branch
@@ -167,10 +166,10 @@ jobs:
               # Do not interrupt tests; otherwise, the Terraform state may become inconsistent.
               if: always() && success()
               with:
-                  rh-token: ${{ steps.secrets.outputs.RH_OPENSHIFT_TOKEN }}
+                  rh-token: ${{ fromJSON(steps.secrets.outputs.secrets).RH_OPENSHIFT_TOKEN }}
                   cluster-name: ${{ matrix.distro.clusterName }}-${{matrix.scenario.shortName }}
-                  admin-username: ${{ steps.secrets.outputs.CI_OPENSHIFT_MAIN_USERNAME }}
-                  admin-password: ${{ steps.secrets.outputs.CI_OPENSHIFT_MAIN_PASSWORD }}
+                  admin-username: ${{ fromJSON(steps.secrets.outputs.secrets).CI_OPENSHIFT_MAIN_USERNAME }}
+                  admin-password: ${{ fromJSON(steps.secrets.outputs.secrets).CI_OPENSHIFT_MAIN_PASSWORD }}
                   aws-region: ${{ env.AWS_REGION }}
                   s3-backend-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   s3-bucket-region: ${{ env.S3_BUCKET_REGION }}
@@ -200,16 +199,26 @@ jobs:
               uses: ./.github/actions/internal-generic-encrypt-export
               with:
                   file_path: ${{ runner.temp }}/kubeconfig.yaml
-                  encryption_key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption_key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
 
             ## Write for matrix outputs workaround
-            - uses: cloudposse/github-action-matrix-outputs-write@ed06cf3a6bf23b8dce36d1cf0d63123885bb8375 # v1
-              id: out
+            - name: Write matrix outputs
+              env:
+                  MATRIX_STEP_NAME: ${{ github.job }}
+                  MATRIX_KEY: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
+                  OUTPUT_KUBECONFIG_ENCRYPTED: ${{ steps.export_kube_config.outputs.encrypted_file_base64 }}
+              run: |
+                  jq -cn \
+                      --arg key "$MATRIX_KEY" \
+                      --arg kubeconfig_encrypted "$OUTPUT_KUBECONFIG_ENCRYPTED" \
+                      '{($key): ($ARGS.named | del(.key))}' > "$MATRIX_STEP_NAME"
+
+            - name: Upload matrix outputs
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               with:
-                  matrix-step-name: ${{ github.job }}
-                  matrix-key: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
-                  outputs: |-
-                      kubeconfig_encrypted: ${{ steps.export_kube_config.outputs.encrypted_file_base64 }}
+                  name: matrix-outputs-${{ github.job }}-${{ matrix.distro.name }}-${{ matrix.scenario.name }}
+                  path: ${{ github.job }}
+                  if-no-files-found: error
 
     access-info:
         name: Read kube configs from matrix
@@ -248,20 +257,35 @@ jobs:
               uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@e2923304b40dfc031b3f595bcc1445e90c981adb # 3.0.0
 
             - name: Install CLI tools from OpenShift Mirror
-              uses: redhat-actions/openshift-tools-installer@144527c7d98999f2652264c048c7a9bd103f8a82 # v1
-              with:
-                  oc: ${{ matrix.distro.version }}
+              env:
+                  OC_VERSION: ${{ matrix.distro.version }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  # A full x.y.z version is an exact release, x.y follows the stable channel of that minor
+                  case "${OC_VERSION}" in
+                    *.*.*) release_dir="${OC_VERSION}" ;;
+                    *) release_dir="stable-${OC_VERSION}" ;;
+                  esac
+                  base_url="https://mirror.openshift.com/pub/openshift-v4/clients/ocp/${release_dir}"
+                  cd "${RUNNER_TEMP}"
+                  curl -fsSL --retry 3 -O "${base_url}/openshift-client-linux.tar.gz"
+                  curl -fsSL --retry 3 -O "${base_url}/sha256sum.txt"
+                  grep ' openshift-client-linux.tar.gz$' sha256sum.txt | sha256sum --check --strict
+                  mkdir -p oc-bin
+                  tar -xzf openshift-client-linux.tar.gz -C oc-bin oc
+                  sudo install -m 0755 oc-bin/oc /usr/local/bin/oc
+                  oc version --client
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common DOCKERHUB_USER;
                       secret/data/products/infrastructure-experience/ci/common DOCKERHUB_PASSWORD;
@@ -279,7 +303,7 @@ jobs:
                           matrix.scenario.name
                         )
                       ] }}
-                  encryption_key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption_key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
 
             - name: 🔐 Login into the cluster
               timeout-minutes: 2
@@ -297,39 +321,45 @@ jobs:
 
             - name: 🏗️ Prepare a fresh namespace for the tests
               # we need to retry due as the cluster has just been created and the OIDC provider may not be available yet
-              uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3
-              with:
-                  timeout_minutes: 10
-                  max_attempts: 40
-                  shell: bash
-                  retry_wait_seconds: 15
-                  command: |
-                      set -o errexit # this is required https://github.com/nick-fields/retry/issues/133
-                      set -o pipefail
+              shell: bash
+              run: |
+                  attempt_script="$(mktemp "${RUNNER_TEMP}/attempt.XXXXXX")"
+                  trap 'rm -f "${attempt_script}"' EXIT
+                  cat > "${attempt_script}" <<'ATTEMPT_EOF'
+                  set -o errexit # this is required https://github.com/nick-fields/retry/issues/133
+                  set -o pipefail
 
-                      cd ./aws/openshift/rosa-hcp-single-region/
-                      source ./procedure/gather-cluster-login-id.sh
-                      cd -
+                  cd ./aws/openshift/rosa-hcp-single-region/
+                  source ./procedure/gather-cluster-login-id.sh
+                  cd -
 
-                      echo "CLUSTER_NAME=$CLUSTER_NAME"
-                      echo "CLUSTER_API_URL=$CLUSTER_API_URL"
+                  echo "CLUSTER_NAME=$CLUSTER_NAME"
+                  echo "CLUSTER_API_URL=$CLUSTER_API_URL"
 
-                      # Delete the namespace to ensure a fresh start
-                      if kubectl get namespace "$TEST_NAMESPACE" &>/dev/null; then
-                        kubectl delete namespace "$TEST_NAMESPACE" --wait
-                        while kubectl get namespace "$TEST_NAMESPACE" &>/dev/null; do
-                          echo "Namespace $TEST_NAMESPACE still being deleted, waiting..."
-                          sleep 5
-                        done
-                      fi
+                  # Delete the namespace to ensure a fresh start
+                  if kubectl get namespace "$TEST_NAMESPACE" &>/dev/null; then
+                    kubectl delete namespace "$TEST_NAMESPACE" --wait
+                    while kubectl get namespace "$TEST_NAMESPACE" &>/dev/null; do
+                      echo "Namespace $TEST_NAMESPACE still being deleted, waiting..."
+                      sleep 5
+                    done
+                  fi
 
-                      oc new-project "$TEST_NAMESPACE" \
-                        --description="Integration project of $TEST_NAMESPACE" \
-                        --display-name="$TEST_NAMESPACE"
+                  oc new-project "$TEST_NAMESPACE" \
+                    --description="Integration project of $TEST_NAMESPACE" \
+                    --display-name="$TEST_NAMESPACE"
 
-                      echo "Sleeping 30s"
-                      sleep 30
-
+                  echo "Sleeping 30s"
+                  sleep 30
+                  ATTEMPT_EOF
+                  for attempt in $(seq 1 40); do
+                    if timeout 10m bash "${attempt_script}"; then
+                      exit 0
+                    fi
+                    echo "Attempt ${attempt}/40 failed"
+                    if [ "${attempt}" -lt 40 ]; then sleep 15; fi
+                  done
+                  exit 1
             - name: 🛠️ Assemble deployment values of generic/openshift/single-region
               run: |
                   set -o errexit
@@ -395,13 +425,13 @@ jobs:
                     # Create the pull secrets described in generic/kubernetes/single-region/tests/helm-values/registry.yml
                     kubectl create secret docker-registry index-docker-io \
                         --docker-server=index.docker.io \
-                        --docker-username="${{ steps.secrets.outputs.DOCKERHUB_USER }}" \
-                        --docker-password="${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}" \
+                        --docker-username="${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_USER }}" \
+                        --docker-password="${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_PASSWORD }}" \
                         --namespace="$TEST_NAMESPACE"
 
                     kubectl create secret generic identity-secret-for-components-integration \
-                        --from-literal=identity-admin-client-id="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_ID }}" \
-                        --from-literal=identity-admin-client-secret="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}" \
+                        --from-literal=identity-admin-client-id="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}" \
+                        --from-literal=identity-admin-client-secret="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}" \
                         --namespace="$TEST_NAMESPACE"
                   fi
 
@@ -440,8 +470,8 @@ jobs:
 
                   # setup docker registry secret for tests
                   echo "TEST_CREATE_DOCKER_LOGIN_SECRET=true" | tee -a "$GITHUB_ENV"
-                  echo "TEST_DOCKER_USERNAME_CAMUNDA_CLOUD=${{ steps.secrets.outputs.DOCKERHUB_USERNAME }}" | tee -a "$GITHUB_ENV"
-                  echo "TEST_DOCKER_PASSWORD_CAMUNDA_CLOUD=${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}" | tee -a "$GITHUB_ENV"
+                  echo "TEST_DOCKER_USERNAME_CAMUNDA_CLOUD=${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_USERNAME }}" | tee -a "$GITHUB_ENV"
+                  echo "TEST_DOCKER_PASSWORD_CAMUNDA_CLOUD=${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_PASSWORD }}" | tee -a "$GITHUB_ENV"
 
                   CI_TASKS_BASE_DIR="$TESTS_CAMUNDA_HELM_CHART_REPO_PATH/test/integration/scenarios/"
                   echo "CI_TASKS_BASE_DIR=$CI_TASKS_BASE_DIR" | tee -a "$GITHUB_ENV"
@@ -459,8 +489,8 @@ jobs:
                   # Enable the ingress tests
                   # shellcheck disable=SC2129
                   echo "VENOM_VAR_TEST_INGRESS_HOST=$TEST_INGRESS_HOST" >> "$VARIABLES_ENV_FILE"
-                  echo "VENOM_VAR_TEST_CLIENT_ID=${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_ID }}" >> "$VARIABLES_ENV_FILE"
-                  echo "VENOM_VAR_TEST_CLIENT_SECRET=${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}" >> "$VARIABLES_ENV_FILE"
+                  echo "VENOM_VAR_TEST_CLIENT_ID=${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}" >> "$VARIABLES_ENV_FILE"
+                  echo "VENOM_VAR_TEST_CLIENT_SECRET=${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}" >> "$VARIABLES_ENV_FILE"
                   echo "VENOM_EXTRA_ARGS=--var-from-file=./vars/variables-ingress-combined.yaml" >> "$VARIABLES_ENV_FILE"
                   ZEEBE_VERSION=$(yq '.zeebe.image.tag' "$TEST_CHART_DIR_STATIC/values.yaml")
                   # shellcheck disable=SC2129
@@ -536,8 +566,8 @@ jobs:
                   set -euxo pipefail # tolerate, nothing.
 
                   echo "Show zeebe cluster topology using generic/kubernetes/single-region/procedure/check-zeebe-cluster-topology.sh:"
-                  export ZEEBE_CLIENT_ID="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_ID }}"
-                  export ZEEBE_CLIENT_SECRET="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}"
+                  export ZEEBE_CLIENT_ID="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}"
+                  export ZEEBE_CLIENT_SECRET="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}"
                   export DOMAIN_NAME="$CAMUNDA_DOMAIN"
 
                   # Execute the script and capture the output in a variable
@@ -640,15 +670,14 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               if: env.CLEANUP_CLUSTERS == 'true'
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common AWS_ACCESS_KEY;
                       secret/data/products/infrastructure-experience/ci/common AWS_SECRET_KEY;
@@ -658,8 +687,8 @@ jobs:
               shell: bash
               if: env.CLEANUP_CLUSTERS == 'true'
               run: |
-                  aws configure set aws_access_key_id ${{ steps.secrets.outputs.AWS_ACCESS_KEY }} --profile ${{ env.AWS_PROFILE }}
-                  aws configure set aws_secret_access_key ${{ steps.secrets.outputs.AWS_SECRET_KEY }} --profile ${{ env.AWS_PROFILE }}
+                  aws configure set aws_access_key_id ${{ fromJSON(steps.secrets.outputs.secrets).AWS_ACCESS_KEY }} --profile ${{ env.AWS_PROFILE }}
+                  aws configure set aws_secret_access_key ${{ fromJSON(steps.secrets.outputs.secrets).AWS_SECRET_KEY }} --profile ${{ env.AWS_PROFILE }}
                   aws configure set region ${{ env.AWS_REGION }} --profile ${{ env.AWS_PROFILE }}
 
             - name: Set current target branch
@@ -675,7 +704,7 @@ jobs:
               if: always() && env.CLEANUP_CLUSTERS == 'true'
               timeout-minutes: 125
               env:
-                  RHCS_TOKEN: ${{ steps.secrets.outputs.RH_OPENSHIFT_TOKEN }}
+                  RHCS_TOKEN: ${{ fromJSON(steps.secrets.outputs.secrets).RH_OPENSHIFT_TOKEN }}
               with:
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}

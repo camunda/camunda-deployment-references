@@ -43,14 +43,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common AWS_ACCESS_KEY;
                       secret/data/products/infrastructure-experience/ci/common AWS_SECRET_KEY;
@@ -58,8 +57,8 @@ jobs:
             - name: Add profile credentials to ~/.aws/credentials
               shell: bash
               run: |
-                  aws configure set aws_access_key_id ${{ steps.secrets.outputs.AWS_ACCESS_KEY }} --profile ${{ env.AWS_PROFILE }}
-                  aws configure set aws_secret_access_key ${{ steps.secrets.outputs.AWS_SECRET_KEY }} --profile ${{ env.AWS_PROFILE }}
+                  aws configure set aws_access_key_id ${{ fromJSON(steps.secrets.outputs.secrets).AWS_ACCESS_KEY }} --profile ${{ env.AWS_PROFILE }}
+                  aws configure set aws_secret_access_key ${{ fromJSON(steps.secrets.outputs.secrets).AWS_SECRET_KEY }} --profile ${{ env.AWS_PROFILE }}
                   aws configure set region ${{ env.AWS_REGION }} --profile ${{ env.AWS_PROFILE }}
 
             - name: Compute golden
@@ -81,20 +80,35 @@ jobs:
 
             - name: Post diff on PR
               if: failure() && github.event_name == 'pull_request'
-              uses: int128/diff-action@4829f22189ff4c107f497424c0eb2778f6a167c3 # v1
-              with:
-                  base: ${{ env.MODULE_DIR }}test/golden/tfplan-golden.json
-                  head: ${{ env.MODULE_DIR }}compare/tfplan-golden.json
-                  comment-header: |
-                      ## Module ${{ env.MODULE_DIR }} - Terraform Golden Plan Diff
-
-                  comment-footer: |
-                      🖲 **Check the delta diff**
-                      in the [workflow run](${{github.server_url}}/${{github.repository}}/actions/runs/${{github.run_id}}) for a detailed comparison.
-
-                      If the changes are expected, you can use the uploaded artifact on the workflow to update the golden file on your branch.
-
-                      📟 **Alternatively, run the following command locally** to update the golden file:
-                      ```sh
-                      just regenerate-golden-file "${{ env.MODULE_DIR }}" "${{ env.S3_BUCKET_REGION }}" "${{ env.S3_BACKEND_BUCKET }}" "${{ env.S3_BUCKET_KEY }}"
-                      ```
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  PR_NUMBER: ${{ github.event.pull_request.number }}
+                  RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+              run: |
+                  set -euo pipefail
+                  diff_file="${RUNNER_TEMP}/tfplan-golden.diff"
+                  diff --unified "${MODULE_DIR}test/golden/tfplan-golden.json" "${MODULE_DIR}compare/tfplan-golden.json" > "${diff_file}" || [[ $? -eq 1 ]]
+                  # GitHub rejects comments above 65536 characters
+                  if [[ "$(wc -c < "${diff_file}")" -gt 50000 ]]; then
+                      head -c 50000 "${diff_file}" > "${diff_file}.cut"
+                      printf '\n... (diff truncated)\n' >> "${diff_file}.cut"
+                      mv "${diff_file}.cut" "${diff_file}"
+                  fi
+                  body_file="${RUNNER_TEMP}/golden-plan-comment.md"
+                  {
+                      echo "## Module ${MODULE_DIR} - Terraform Golden Plan Diff"
+                      printf '%s\n' '```diff'
+                      cat "${diff_file}"
+                      printf '%s\n' '```'
+                      echo
+                      echo "🖲 **Check the delta diff**"
+                      echo "in the [workflow run](${RUN_URL}) for a detailed comparison."
+                      echo
+                      echo "If the changes are expected, you can use the uploaded artifact on the workflow to update the golden file on your branch."
+                      echo
+                      echo "📟 **Alternatively, run the following command locally** to update the golden file:"
+                      printf '%s\n' '```sh'
+                      echo "just regenerate-golden-file \"${MODULE_DIR}\" \"${S3_BUCKET_REGION}\" \"${S3_BACKEND_BUCKET}\" \"${S3_BUCKET_KEY}\""
+                      printf '%s\n' '```'
+                  } > "${body_file}"
+                  gh pr comment "${PR_NUMBER}" --body-file "${body_file}"

@@ -102,9 +102,25 @@ runs:
               rosa version
 
         - name: Install CLI tools from OpenShift Mirror
-          uses: redhat-actions/openshift-tools-installer@144527c7d98999f2652264c048c7a9bd103f8a82 # v1
-          with:
-              oc: ${{ inputs.openshift-version }}
+          env:
+              OC_VERSION: ${{ inputs.openshift-version }}
+          shell: bash
+          run: |
+              set -euo pipefail
+              # A full x.y.z version is an exact release, x.y follows the stable channel of that minor
+              case "${OC_VERSION}" in
+                *.*.*) release_dir="${OC_VERSION}" ;;
+                *) release_dir="stable-${OC_VERSION}" ;;
+              esac
+              base_url="https://mirror.openshift.com/pub/openshift-v4/clients/ocp/${release_dir}"
+              cd "${RUNNER_TEMP}"
+              curl -fsSL --retry 3 -O "${base_url}/openshift-client-linux.tar.gz"
+              curl -fsSL --retry 3 -O "${base_url}/sha256sum.txt"
+              grep ' openshift-client-linux.tar.gz$' sha256sum.txt | sha256sum --check --strict
+              mkdir -p oc-bin
+              tar -xzf openshift-client-linux.tar.gz -C oc-bin oc
+              sudo install -m 0755 oc-bin/oc /usr/local/bin/oc
+              oc version --client
 
         - name: Set AWS Region and associated AZs
           id: construct_azs
@@ -252,41 +268,52 @@ runs:
 
         - name: Login and generate kubeconfig
           # we need to retry due as the cluster has just been created and the OIDC provider may not be available yet
-          uses: nick-fields/retry@ce71cc2ab81d554ebbe88c79ab5975992d79ba08 # v3
           id: kube_config
           if: inputs.login == 'true'
-          with:
-              timeout_minutes: 10
-              max_attempts: 40
-              shell: bash
-              retry_wait_seconds: 15
-              command: |
-                  : # see https://github.com/nick-fields/retry/issues/133
-                  set -o errexit
-                  set -o pipefail
+          env:
+              INPUTS_ADMIN_PASSWORD: ${{ inputs.admin-password }}
+              INPUTS_ADMIN_USERNAME: ${{ inputs.admin-username }}
+              INPUTS_CLUSTER_NAME: ${{ inputs.cluster-name }}
+              STEPS_CLUSTER_INFO_OUTPUTS_CLUSTER_API: ${{ steps.cluster_info.outputs.cluster_api }}
+          shell: bash
+          run: |
+              attempt_script="$(mktemp "${RUNNER_TEMP}/attempt.XXXXXX")"
+              trap 'rm -f "${attempt_script}"' EXIT
+              cat > "${attempt_script}" <<'ATTEMPT_EOF'
+              : # see https://github.com/nick-fields/retry/issues/133
+              set -o errexit
+              set -o pipefail
 
-                  # Check if the user is already a cluster-admin
-                  if ! rosa list users --cluster="${{ inputs.cluster-name }}" | grep -q "${{ inputs.admin-username }}"; then
-                    rosa grant user cluster-admin --cluster="${{ inputs.cluster-name }}" --user="${{ inputs.admin-username }}"
-                  else
-                    echo "✅ User '${{ inputs.admin-username }}' is already a cluster-admin on '${{ inputs.cluster-name }}'."
-                  fi
+              # Check if the user is already a cluster-admin
+              if ! rosa list users --cluster="${INPUTS_CLUSTER_NAME}" | grep -q "${INPUTS_ADMIN_USERNAME}"; then
+                rosa grant user cluster-admin --cluster="${INPUTS_CLUSTER_NAME}" --user="${INPUTS_ADMIN_USERNAME}"
+              else
+                echo "✅ User '${INPUTS_ADMIN_USERNAME}' is already a cluster-admin on '${INPUTS_CLUSTER_NAME}'."
+              fi
 
-                  oc login --username "${{ inputs.admin-username }}" --password "${{ inputs.admin-password }}" "${{ steps.cluster_info.outputs.cluster_api }}"
-                  oc whoami
+              oc login --username "${INPUTS_ADMIN_USERNAME}" --password "${INPUTS_ADMIN_PASSWORD}" "${STEPS_CLUSTER_INFO_OUTPUTS_CLUSTER_API}"
+              oc whoami
 
-                  echo "Show existing contexts"
-                  kubectl config get-contexts
-                  if kubectl config get-contexts -o name | grep -qx '${{ inputs.cluster-name }}'; then
-                      echo "Context '${{ inputs.cluster-name }}' already exists. No changes made."
-                  else
-                      echo "Renaming oc config current context to '${{ inputs.cluster-name }}'"
-                      kubectl config delete-context '${{ inputs.cluster-name }}' 2>/dev/null || true
-                      kubectl config rename-context "$(oc config current-context)" "${{ inputs.cluster-name }}"
-                  fi
+              echo "Show existing contexts"
+              kubectl config get-contexts
+              if kubectl config get-contexts -o name | grep -qx "${INPUTS_CLUSTER_NAME}"; then
+                  echo "Context '${INPUTS_CLUSTER_NAME}' already exists. No changes made."
+              else
+                  echo "Renaming oc config current context to '${INPUTS_CLUSTER_NAME}'"
+                  kubectl config delete-context "${INPUTS_CLUSTER_NAME}" 2>/dev/null || true
+                  kubectl config rename-context "$(oc config current-context)" "${INPUTS_CLUSTER_NAME}"
+              fi
 
-                  kubectl config use "${{ inputs.cluster-name }}"
-
+              kubectl config use "${INPUTS_CLUSTER_NAME}"
+              ATTEMPT_EOF
+              for attempt in $(seq 1 40); do
+                if timeout 10m bash "${attempt_script}"; then
+                  exit 0
+                fi
+                echo "Attempt ${attempt}/40 failed"
+                if [ "${attempt}" -lt 40 ]; then sleep 15; fi
+              done
+              exit 1
         - name: Clean up cloned modules
           if: always()
           shell: bash
