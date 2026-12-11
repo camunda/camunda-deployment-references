@@ -458,7 +458,7 @@ runs:
           shell: bash
           run: |
               attempt_script="$(mktemp "${RUNNER_TEMP}/attempt.XXXXXX")"
-              trap \'rm -f "${attempt_script}"\' EXIT
+              trap 'rm -f "${attempt_script}"' EXIT
               cat > "${attempt_script}" <<'ATTEMPT_EOF'
               set -o errexit
               set -o pipefail
