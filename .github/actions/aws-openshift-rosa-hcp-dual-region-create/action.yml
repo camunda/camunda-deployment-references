@@ -157,9 +157,9 @@ runs:
               INPUTS_ROSA_CLI_VERSION: ${{ inputs.rosa-cli-version }}
 
         - name: Install CLI tools from OpenShift Mirror
-          uses: redhat-actions/openshift-tools-installer@bf1d8fd8fa963cff1d33688473e51f948748991e # v3
+          uses: camunda/infraex-common-config/.github/actions/install-oc@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
           with:
-              oc: ${{ inputs.openshift-version-cluster-0 }}
+              version: ${{ inputs.openshift-version-cluster-0 }}
 
         - name: Login to Red Hat Hybrid Cloud Console
           shell: bash
@@ -426,69 +426,81 @@ runs:
 
         - name: Login and generate kubeconfig on the clusters
           # we need to retry due as the cluster has just been created and the OIDC provider may not be available yet
-          uses: nick-fields/retry@ad984534de44a9489a53aefd81eb77f87c70dc60 # v4
           id: kube_config
           if: inputs.login == 'true'
+          uses: camunda/infraex-common-config/.github/actions/retry@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
+          env:
+              INPUTS_ADMIN_USERNAME_CLUSTER_0: ${{ inputs.admin-username-cluster-0 }}
+              INPUTS_ADMIN_USERNAME_CLUSTER_1: ${{ inputs.admin-username-cluster-1 }}
+              INPUTS_CLUSTER_NAME_0: ${{ inputs.cluster-name-0 }}
+              INPUTS_CLUSTER_NAME_1: ${{ inputs.cluster-name-1 }}
+              STEPS_TERRAFORM_OUTPUTS_CLUSTERS_OUTPUTS_CLUSTER_0_OPENSHIFT_API_URL: ${{ steps.terraform_outputs_clusters.outputs.cluster_0_openshift_api_url
+                  }}
+              STEPS_TERRAFORM_OUTPUTS_CLUSTERS_OUTPUTS_CLUSTER_1_OPENSHIFT_API_URL: ${{ steps.terraform_outputs_clusters.outputs.cluster_1_openshift_api_url
+                  }}
+              STEPS_TERRAFORM_OUTPUTS_CLUSTERS_OUTPUTS_ROSA_CLUSTER_0_ADMIN_PASSWORD: ${{ steps.terraform_outputs_clusters.outputs.rosa_cluster_0_admin_password
+                  }}
+              STEPS_TERRAFORM_OUTPUTS_CLUSTERS_OUTPUTS_ROSA_CLUSTER_1_ADMIN_PASSWORD: ${{ steps.terraform_outputs_clusters.outputs.rosa_cluster_1_admin_password
+                  }}
           with:
-              timeout_minutes: 10
-              max_attempts: 40
-              shell: bash
-              retry_wait_seconds: 15
+              max-attempts: 40
+              timeout-minutes: 10
+              retry-wait-seconds: 15
               command: |
                   set -o errexit
                   set -o pipefail
 
-                  ADMIN_PASSWORD_0="${{ steps.terraform_outputs_clusters.outputs.rosa_cluster_0_admin_password }}"
+                  ADMIN_PASSWORD_0="${STEPS_TERRAFORM_OUTPUTS_CLUSTERS_OUTPUTS_ROSA_CLUSTER_0_ADMIN_PASSWORD}"
                   echo "::add-mask::${ADMIN_PASSWORD_0}"
 
-                  ADMIN_PASSWORD_1="${{ steps.terraform_outputs_clusters.outputs.rosa_cluster_1_admin_password }}"
+                  ADMIN_PASSWORD_1="${STEPS_TERRAFORM_OUTPUTS_CLUSTERS_OUTPUTS_ROSA_CLUSTER_1_ADMIN_PASSWORD}"
                   echo "::add-mask::${ADMIN_PASSWORD_1}"
 
                   # Cluster 0
 
-                  if ! rosa list users --cluster="${{ inputs.cluster-name-0 }}" | grep -q "${{ inputs.admin-username-cluster-0 }}"; then
-                    rosa grant user cluster-admin --cluster="${{ inputs.cluster-name-0 }}" --user="${{ inputs.admin-username-cluster-0 }}"
+                  if ! rosa list users --cluster="${INPUTS_CLUSTER_NAME_0}" | grep -q "${INPUTS_ADMIN_USERNAME_CLUSTER_0}"; then
+                    rosa grant user cluster-admin --cluster="${INPUTS_CLUSTER_NAME_0}" --user="${INPUTS_ADMIN_USERNAME_CLUSTER_0}"
                   else
-                    echo "✅ User '${{ inputs.admin-username-cluster-0 }}' is already a cluster-admin on '${{ inputs.cluster-name-0 }}'."
+                    echo "✅ User '${INPUTS_ADMIN_USERNAME_CLUSTER_0}' is already a cluster-admin on '${INPUTS_CLUSTER_NAME_0}'."
                   fi
 
-                  echo "Logging in to Cluster 0: ${{ inputs.cluster-name-0 }}"
-                  oc login --username "${{ inputs.admin-username-cluster-0 }}" --password "${ADMIN_PASSWORD_0}" \
-                    "${{ steps.terraform_outputs_clusters.outputs.cluster_0_openshift_api_url }}"
+                  echo "Logging in to Cluster 0: ${INPUTS_CLUSTER_NAME_0}"
+                  oc login --username "${INPUTS_ADMIN_USERNAME_CLUSTER_0}" --password "${ADMIN_PASSWORD_0}" \
+                    "${STEPS_TERRAFORM_OUTPUTS_CLUSTERS_OUTPUTS_CLUSTER_0_OPENSHIFT_API_URL}"
 
 
                   oc whoami
                   echo "Show existing contexts"
                   kubectl config get-contexts
-                  if kubectl config get-contexts -o name | grep -qx '${{ inputs.cluster-name-0 }}'; then
-                      echo "Context '${{ inputs.cluster-name-0 }}' already exists. No changes made."
+                  if kubectl config get-contexts -o name | grep -qx "${INPUTS_CLUSTER_NAME_0}"; then
+                      echo "Context '${INPUTS_CLUSTER_NAME_0}' already exists. No changes made."
                   else
-                      echo "Renaming oc config current context to '${{ inputs.cluster-name-0 }}'"
-                      kubectl config delete-context '${{ inputs.cluster-name-0 }}' 2>/dev/null || true
-                      kubectl config rename-context "$(oc config current-context)" "${{ inputs.cluster-name-0 }}"
+                      echo "Renaming oc config current context to '${INPUTS_CLUSTER_NAME_0}'"
+                      kubectl config delete-context "${INPUTS_CLUSTER_NAME_0}" 2>/dev/null || true
+                      kubectl config rename-context "$(oc config current-context)" "${INPUTS_CLUSTER_NAME_0}"
                   fi
 
                   # Cluster 1
 
-                  if ! rosa list users --cluster="${{ inputs.cluster-name-1 }}" | grep -q "${{ inputs.admin-username-cluster-1 }}"; then
-                    rosa grant user cluster-admin --cluster="${{ inputs.cluster-name-1 }}" --user="${{ inputs.admin-username-cluster-1 }}"
+                  if ! rosa list users --cluster="${INPUTS_CLUSTER_NAME_1}" | grep -q "${INPUTS_ADMIN_USERNAME_CLUSTER_1}"; then
+                    rosa grant user cluster-admin --cluster="${INPUTS_CLUSTER_NAME_1}" --user="${INPUTS_ADMIN_USERNAME_CLUSTER_1}"
                   else
-                    echo "✅ User '${{ inputs.admin-username-cluster-1 }}' is already a cluster-admin on '${{ inputs.cluster-name-1 }}'."
+                    echo "✅ User '${INPUTS_ADMIN_USERNAME_CLUSTER_1}' is already a cluster-admin on '${INPUTS_CLUSTER_NAME_1}'."
                   fi
 
-                  echo "Logging in to Cluster 1: ${{ inputs.cluster-name-1 }}"
-                  oc login --username "${{ inputs.admin-username-cluster-1 }}" --password "${ADMIN_PASSWORD_1}" \
-                    "${{ steps.terraform_outputs_clusters.outputs.cluster_1_openshift_api_url }}"
+                  echo "Logging in to Cluster 1: ${INPUTS_CLUSTER_NAME_1}"
+                  oc login --username "${INPUTS_ADMIN_USERNAME_CLUSTER_1}" --password "${ADMIN_PASSWORD_1}" \
+                    "${STEPS_TERRAFORM_OUTPUTS_CLUSTERS_OUTPUTS_CLUSTER_1_OPENSHIFT_API_URL}"
 
                   oc whoami
                   echo "Show existing contexts"
                   kubectl config get-contexts
-                  if kubectl config get-contexts -o name | grep -qx '${{ inputs.cluster-name-1 }}'; then
-                      echo "Context '${{ inputs.cluster-name-1 }}' already exists. No changes made."
+                  if kubectl config get-contexts -o name | grep -qx "${INPUTS_CLUSTER_NAME_1}"; then
+                      echo "Context '${INPUTS_CLUSTER_NAME_1}' already exists. No changes made."
                   else
-                      echo "Renaming oc config current context to '${{ inputs.cluster-name-1 }}'"
-                      kubectl config delete-context '${{ inputs.cluster-name-1 }}' 2>/dev/null || true
-                      kubectl config rename-context "$(oc config current-context)" "${{ inputs.cluster-name-1 }}"
+                      echo "Renaming oc config current context to '${INPUTS_CLUSTER_NAME_1}'"
+                      kubectl config delete-context "${INPUTS_CLUSTER_NAME_1}" 2>/dev/null || true
+                      kubectl config rename-context "$(oc config current-context)" "${INPUTS_CLUSTER_NAME_1}"
                   fi
 
         ### VPC Peering

@@ -49,14 +49,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common DOCKERHUB_USER;
                       secret/data/products/infrastructure-experience/ci/common DOCKERHUB_PASSWORD;
@@ -144,8 +143,8 @@ jobs:
               env:
                   CAMUNDA_VERSION: ${{ steps.version.outputs.camunda_version }}
                   IMAGES: ${{ steps.scan.outputs.images }}
-                  DOCKERHUB_USER: ${{ steps.secrets.outputs.DOCKERHUB_USER }}
-                  DOCKERHUB_PASSWORD: ${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}
+                  DOCKERHUB_USER: ${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_USER }}
+                  DOCKERHUB_PASSWORD: ${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_PASSWORD }}
 
             - name: Create GitHub Issue
               if: steps.check.outputs.has_alpha == 'true' && github.event_name != 'pull_request'
@@ -191,10 +190,9 @@ jobs:
 
             - name: Post alpha availability to Slack
               if: steps.check.outputs.has_alpha == 'true'
-              uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+              uses: camunda/infraex-common-config/.github/actions/slack-post-message@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
               with:
-                  method: chat.postMessage
-                  token: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
+                  token: ${{ fromJSON(steps.secrets.outputs.secrets).SLACK_BOT_TOKEN }}
                   payload: |
                       {
                         "channel": "${{ steps.slack-channel.outputs.channel }}",
@@ -214,7 +212,9 @@ jobs:
                             "type": "section",
                             "text": {
                               "type": "mrkdwn",
-                              "text": "These images have `alpha1` on Docker Hub but the repo still uses `SNAPSHOT`:\n```\n${{ steps.check.outputs.available_images }}```"
+                              "text": ${{ toJSON(format(
+                                  'These images have `alpha1` on Docker Hub but the repo still uses `SNAPSHOT`:{0}```{0}{1}```',
+                                  fromJSON('"\n"'), steps.check.outputs.available_images)) }}
                             }
                           },
                           {

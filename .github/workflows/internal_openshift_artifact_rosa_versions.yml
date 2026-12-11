@@ -40,14 +40,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common RH_OPENSHIFT_TOKEN;
 
@@ -76,7 +75,7 @@ jobs:
                   # sso.redhat.com sits behind a CDN that intermittently answers with an HTML
                   # error page at midnight UTC; retry with a growing delay before failing.
                   for attempt in 1 2 3 4 5 6; do
-                    rosa login --token=${{ steps.secrets.outputs.RH_OPENSHIFT_TOKEN }} && break
+                    rosa login --token=${{ fromJSON(steps.secrets.outputs.secrets).RH_OPENSHIFT_TOKEN }} && break
                     if [ "${attempt}" = 6 ]; then
                       echo "::error::rosa login failed after ${attempt} attempts."
                       exit 1
@@ -115,14 +114,13 @@ jobs:
             - name: Import the SMX - Misc App key from Vault
               id: app-key
               if: github.event_name != 'pull_request'
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common GITHUB_APP_ID;
                       secret/data/products/infrastructure-experience/ci/common GITHUB_APP_PRIVATE_KEY;
@@ -132,8 +130,8 @@ jobs:
               if: github.event_name != 'pull_request'
               uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
               with:
-                  app-id: ${{ steps.app-key.outputs.GITHUB_APP_ID }}
-                  private-key: ${{ steps.app-key.outputs.GITHUB_APP_PRIVATE_KEY }}
+                  app-id: ${{ fromJSON(steps.app-key.outputs.secrets).GITHUB_APP_ID }}
+                  private-key: ${{ fromJSON(steps.app-key.outputs.secrets).GITHUB_APP_PRIVATE_KEY }}
                   permission-contents: write
 
             - name: Commit and push ROSA versions file to gh-pages
