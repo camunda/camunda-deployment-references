@@ -275,7 +275,7 @@ jobs:
 
             ## Write for matrix outputs workaround
             - name: Write matrix outputs
-              uses: camunda/infraex-common-config/.github/actions/matrix-outputs-write@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/matrix-outputs-write@13da4175c5bc6b36e564f53ef73bd67fc10c8bc1 # feat/shared-composites
               with:
                   matrix-step-name: ${{ github.job }}
                   matrix-key: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
@@ -354,7 +354,7 @@ jobs:
               uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
 
             - name: Install CLI tools from OpenShift Mirror
-              uses: camunda/infraex-common-config/.github/actions/install-oc@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/install-oc@13da4175c5bc6b36e564f53ef73bd67fc10c8bc1 # feat/shared-composites
               with:
                   version: ${{ matrix.distro.version }}
 

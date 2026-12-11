@@ -205,7 +205,7 @@ jobs:
 
             - name: Azure Login with OIDC
               timeout-minutes: 10
-              uses: camunda/infraex-common-config/.github/actions/azure-login@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/azure-login@13da4175c5bc6b36e564f53ef73bd67fc10c8bc1 # feat/shared-composites
               with:
                   client-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
                   tenant-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
@@ -287,7 +287,7 @@ jobs:
               if: failure() && steps.create_cluster.outcome == 'failure'
               continue-on-error: true
               timeout-minutes: 10
-              uses: camunda/infraex-common-config/.github/actions/azure-login@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/azure-login@13da4175c5bc6b36e564f53ef73bd67fc10c8bc1 # feat/shared-composites
               with:
                   client-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
                   tenant-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
@@ -401,7 +401,7 @@ jobs:
             # Write for matrix outputs workaround
             - name: Write matrix outputs
               if: always()
-              uses: camunda/infraex-common-config/.github/actions/matrix-outputs-write@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/matrix-outputs-write@13da4175c5bc6b36e564f53ef73bd67fc10c8bc1 # feat/shared-composites
               with:
                   matrix-step-name: ${{ github.job }}
                   matrix-key: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
@@ -527,7 +527,7 @@ jobs:
 
             - name: Azure Login with OIDC
               timeout-minutes: 10
-              uses: camunda/infraex-common-config/.github/actions/azure-login@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/azure-login@13da4175c5bc6b36e564f53ef73bd67fc10c8bc1 # feat/shared-composites
               with:
                   client-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
                   tenant-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
@@ -1117,7 +1117,7 @@ jobs:
             - name: Azure Login with OIDC
               if: env.CLEANUP_CLUSTERS == 'true'
               timeout-minutes: 10
-              uses: camunda/infraex-common-config/.github/actions/azure-login@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/azure-login@13da4175c5bc6b36e564f53ef73bd67fc10c8bc1 # feat/shared-composites
               with:
                   client-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
                   tenant-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
