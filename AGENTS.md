@@ -70,7 +70,8 @@ silently breaks the others.
 - Worktrees live under `debug/` because it is gitignored (see `.gitignore`), so
   they are invisible to `pre-commit run --all-files`, `terraform fmt -recursive`
   and the README generators running in the parent checkout.
-- Backports: one worktree per target branch, e.g. `debug/wt-<slug>-8.8` tracking
+- Backports are manual: follow `.github/skills/backport/SKILL.md`; no workflow
+  creates them. Use one worktree per target branch, e.g. `debug/wt-<slug>-8.8` tracking
   `stable/8.8` — never reuse a single worktree across branches.
 - Clean up once the PR is merged or abandoned (from the main checkout):
 
