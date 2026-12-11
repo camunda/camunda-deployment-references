@@ -1,6 +1,6 @@
 ---
 name: backport
-description: 'Backport a merged pull request to one or more stable/X.Y branches by hand: cherry-pick in a dedicated worktree, push a backport branch, and open a PR titled `[Backport stable/X.Y] <title>`. Resolve conflicts. Keep review findings in sync across the sibling backports. USE WHEN: the user says "backport", "backport #N to stable/8.9", "cherry-pick to the stable branches". DO NOT USE FOR: merging PRs, or driving a backport to review-ready (use review-loop after the PRs exist).'
+description: 'Backport a merged pull request to one or more stable/X.Y branches by hand: cherry-pick in a dedicated worktree, push a backport branch, and open a PR titled `[Backport stable/X.Y] <title>`. Resolve conflicts. Keep review findings in sync across the sibling backports. USE WHEN: the user says "backport", "backport #N to stable/8.9", "cherry-pick to the stable branches". DO NOT USE FOR: merging PRs, or driving a backport to review-ready.'
 argument-hint: '<pr-number|pr-url> <stable/X.Y> [<stable/X.Y> ...]'
 ---
 
@@ -67,8 +67,8 @@ git cherry-pick -x <sha>          # squash commit; for a merge commit add -m 1
      trailing ` [ready]`** from the source title: a backport nobody reviewed
      must not claim to be ready.
    - Body: keep the exact sentence ``Backport of #N to `stable/X.Y`.`` The
-     `ci-feedback-loop review` tooling searches for `Backport of #N` to find
-     siblings. Add `relates to #N` and any issue the source PR closes or references.
+     sibling lookup searches for `Backport of #N` to find
+     the siblings. Add `relates to #N` and any issue the source PR closes or references.
    - Copy the source PR assignees. Apply the `skip_` labels that suit the
      diff (see `AGENTS.md`, "CI cost and skip labels").
    - If you left conflicts you could not resolve, do not push them silently:
