@@ -975,7 +975,7 @@
                     "launch_template": [],
                     "node_group_name": "services",
                     "region": "eu-west-2",
-                    "release_version": "1.35.9-SUFFIX",
+                    "release_version": "1.35.11-SUFFIX",
                     "remote_access": [],
                     "scaling_config": [
                       {
@@ -4001,7 +4001,7 @@
                     "launch_template": [],
                     "node_group_name": "services",
                     "region": "eu-west-3",
-                    "release_version": "1.35.9-SUFFIX",
+                    "release_version": "1.35.11-SUFFIX",
                     "remote_access": [],
                     "scaling_config": [
                       {
