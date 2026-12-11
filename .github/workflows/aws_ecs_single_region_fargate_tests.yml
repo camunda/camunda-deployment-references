@@ -95,7 +95,7 @@ jobs:
                   fetch-depth: 0
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f85bd911ad21e1b699f1ab2ecae1a6b9b466d400 # infraex-common-config#692
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f1d3157ec07445a380eb6894f055c7f57df87580 # infraex-common-config#692
 
             - name: Define tests matrix
               uses: ./.github/actions/internal-tests-matrix
@@ -142,7 +142,7 @@ jobs:
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f85bd911ad21e1b699f1ab2ecae1a6b9b466d400 # infraex-common-config#692
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f1d3157ec07445a380eb6894f055c7f57df87580 # infraex-common-config#692
 
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli
@@ -278,7 +278,7 @@ jobs:
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
 
             - name: Install asdf tools with cache for the project
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f85bd911ad21e1b699f1ab2ecae1a6b9b466d400 # infraex-common-config#692
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f1d3157ec07445a380eb6894f055c7f57df87580 # infraex-common-config#692
 
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli
@@ -486,7 +486,7 @@ jobs:
 
             - name: Install asdf tools with cache
               if: env.CLEANUP_CLUSTERS == 'true'
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f85bd911ad21e1b699f1ab2ecae1a6b9b466d400 # infraex-common-config#692
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f1d3157ec07445a380eb6894f055c7f57df87580 # infraex-common-config#692
 
             - name: Configure AWS CLI
               if: env.CLEANUP_CLUSTERS == 'true'
