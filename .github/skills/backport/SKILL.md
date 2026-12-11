@@ -88,7 +88,7 @@ worktree lands next to the others under `debug/`.
   same code. Fix it on each branch (cherry-pick the fix commit with `-x`), and
   reply on each thread.
 - Add ` [ready]` to a backport title only after its own review is clean and CI
-  is green, as in `AGENTS.md`, "PR review rules".
+  is green. Never merge a PR yourself.
 - A `stable/X.Y` branch can need extra work that `main` does not: a release-notes
   entry (`RELEASE-NOTES.md`) or a different version pin. Check both.
 
