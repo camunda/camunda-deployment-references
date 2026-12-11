@@ -36,13 +36,12 @@ runs:
     using: composite
     steps:
         - name: 🔐 Import wildcard certificate from Vault
-          uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+          uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
           with:
               url: ${{ inputs.vault-addr }}
-              method: jwt
               path: ${{ inputs.vault-jwt-path }}
               role: ${{ inputs.vault-jwt-role }}
-              jwtGithubAudience: ${{ inputs.vault-jwt-audience }}
+              jwt_audience: ${{ inputs.vault-jwt-audience }}
               secrets: |
                   secret/data/products/infrastructure-experience/certificates/${{ inputs.tld }}/wildcard full_chain | WILDCARD_CERT ;
                   secret/data/products/infrastructure-experience/certificates/${{ inputs.tld }}/wildcard private_key | WILDCARD_KEY

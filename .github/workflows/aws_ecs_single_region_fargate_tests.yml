@@ -130,14 +130,13 @@ jobs:
             - name: Import artifact encryption key
               id: artifact-key
               continue-on-error: true # never block cleanup; upload is skipped without a key
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
 
@@ -229,7 +228,7 @@ jobs:
               timeout-minutes: 10
               uses: ./.github/actions/internal-debug-failed-ecs-tasks
               with:
-                  encryption-key: ${{ steps.artifact-key.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets).CI_ENCRYPTION_KEY }}
                   cluster-name: ${{ steps.compute_cluster_name.outputs.ecs-cluster }}
                   aws-region: ${{ env.AWS_REGION }}
                   artifact-suffix: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
@@ -266,14 +265,13 @@ jobs:
             - name: Import artifact encryption key
               id: artifact-key
               continue-on-error: true # never block cleanup; upload is skipped without a key
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
 
@@ -431,7 +429,7 @@ jobs:
               timeout-minutes: 10
               uses: ./.github/actions/internal-debug-failed-ecs-tasks
               with:
-                  encryption-key: ${{ steps.artifact-key.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets).CI_ENCRYPTION_KEY }}
                   cluster-name: ${{ steps.compute_cluster_name.outputs.ecs-cluster }}
                   aws-region: ${{ env.AWS_REGION }}
                   artifact-suffix: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}-${{ matrix.declination.name }}
@@ -473,14 +471,13 @@ jobs:
               id: artifact-key
               continue-on-error: true # never block cleanup; upload is skipped without a key
               if: env.CLEANUP_CLUSTERS == 'true'
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
 
@@ -511,7 +508,7 @@ jobs:
               if: always() && env.CLEANUP_CLUSTERS == 'true'
               timeout-minutes: 125
               with:
-                  encryption-key: ${{ steps.artifact-key.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets).CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}
                   max-age-hours: 0

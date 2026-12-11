@@ -21,7 +21,7 @@ A set of utility steps to be used across different workflows, including:
 | `tf-state-key` | <p>Key use to store the tfstate file (e.g.: /tfstates/terraform.tfstate)</p> | `true` | `""` |
 | `tf-cli-config-credentials-hostname` | <p>The hostname of a HCP Terraform/Terraform Enterprise instance to place within the credentials block of the Terraform CLI configuration file</p> | `false` | `app.terraform.io` |
 | `tf-cli-config-credentials-token` | <p>The API token for a HCP Terraform/Terraform Enterprise instance to place within the credentials block of the Terraform CLI configuration file</p> | `false` | `""` |
-| `tf-terraform-wrapper` | <p>Whether or not to install a wrapper for Terraform CLI</p> | `false` | `true` |
+| `tf-terraform-wrapper` | <p>Deprecated, no longer used. The Terraform CLI is installed without a wrapper.</p> | `false` | `true` |
 
 
 ## Outputs
@@ -94,7 +94,7 @@ This action is a `composite` action.
     # Default: ""
 
     tf-terraform-wrapper:
-    # Whether or not to install a wrapper for Terraform CLI
+    # Deprecated, no longer used. The Terraform CLI is installed without a wrapper.
     #
     # Required: false
     # Default: true

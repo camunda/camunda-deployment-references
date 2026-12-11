@@ -88,14 +88,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
                       secret/data/products/infrastructure-experience/ci/common RH_OPENSHIFT_TOKEN;
@@ -118,11 +117,11 @@ jobs:
               timeout-minutes: 125
               uses: ./.github/actions/aws-generic-terraform-cleanup
               env:
-                  RHCS_TOKEN: ${{ steps.secrets.outputs.RH_OPENSHIFT_TOKEN }}
+                  RHCS_TOKEN: ${{ fromJSON(steps.secrets.outputs.secrets).RH_OPENSHIFT_TOKEN }}
                   CLUSTER_0_AWS_REGION: ${{ env.CLUSTER_0_AWS_REGION }}
                   CLUSTER_1_AWS_REGION: ${{ env.CLUSTER_1_AWS_REGION }}
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}
                   max-age-hours: ${{ env.MAX_AGE_HOURS_CLUSTER }}
@@ -155,11 +154,11 @@ jobs:
               timeout-minutes: 125
               uses: ./.github/actions/aws-generic-terraform-cleanup
               env:
-                  RHCS_TOKEN: ${{ steps.secrets.outputs.RH_OPENSHIFT_TOKEN }}
+                  RHCS_TOKEN: ${{ fromJSON(steps.secrets.outputs.secrets).RH_OPENSHIFT_TOKEN }}
                   CLUSTER_0_AWS_REGION: ${{ env.CLUSTER_0_AWS_REGION }}
                   CLUSTER_1_AWS_REGION: ${{ env.CLUSTER_1_AWS_REGION }}
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}
                   max-age-hours: 0 # the previous step alters the age and resets it to 0
@@ -204,11 +203,9 @@ jobs:
 
             - name: Notify in Slack about ROSA clusters stuck in deletion
               if: ${{ steps.stuck_clusters.outputs.text != '' }}
-              uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
-              with:
-                  method: chat.postMessage
-                  token: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
-                  payload: |
+              env:
+                  SLACK_BOT_TOKEN: ${{ fromJSON(steps.secrets.outputs.secrets).SLACK_BOT_TOKEN }}
+                  SLACK_PAYLOAD: |
                       {
                         "channel": ${{ toJSON(env.IS_SCHEDULE == 'true' && 'C076N4G1162' || 'C07E4FF6YMB') }},
                         "unfurl_links": false,
@@ -216,6 +213,12 @@ jobs:
                         "text": ${{ toJSON(steps.stuck_clusters.outputs.text) }}
                       }
 
+              run: |
+                  response="$(curl --fail --silent --show-error --retry 3 --request POST \
+                      --header "Authorization: Bearer ${SLACK_BOT_TOKEN}" \
+                      --header 'Content-type: application/json; charset=utf-8' \
+                      --data "${SLACK_PAYLOAD}" https://slack.com/api/chat.postMessage)"
+                  echo "${response}" | jq -e '.ok == true' > /dev/null || { echo "::error::Slack API error: $(echo "${response}" | jq -r '.error')"; exit 1; }
             - name: Notify in Slack in case of failure
               id: slack-notification
               if: ${{ failure() && steps.retry_delete_clusters.outcome == 'failure' }}

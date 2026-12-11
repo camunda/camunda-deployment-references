@@ -158,9 +158,25 @@ runs:
 
         - name: Install CLI tools from OpenShift Mirror
           if: ${{ inputs.openshift == 'true' }}
-          uses: redhat-actions/openshift-tools-installer@bf1d8fd8fa963cff1d33688473e51f948748991e # v3
-          with:
-              oc: ${{ inputs.openshift-version }}
+          env:
+              OC_VERSION: ${{ inputs.openshift-version }}
+          shell: bash
+          run: |
+              set -euo pipefail
+              # A full x.y.z version is an exact release, x.y follows the stable channel of that minor
+              case "${OC_VERSION}" in
+                *.*.*) release_dir="${OC_VERSION}" ;;
+                *) release_dir="stable-${OC_VERSION}" ;;
+              esac
+              base_url="https://mirror.openshift.com/pub/openshift-v4/clients/ocp/${release_dir}"
+              cd "${RUNNER_TEMP}"
+              curl -fsSL --retry 3 -O "${base_url}/openshift-client-linux.tar.gz"
+              curl -fsSL --retry 3 -O "${base_url}/sha256sum.txt"
+              grep ' openshift-client-linux.tar.gz$' sha256sum.txt | sha256sum --check --strict
+              mkdir -p oc-bin
+              tar -xzf openshift-client-linux.tar.gz -C oc-bin oc
+              sudo install -m 0755 oc-bin/oc /usr/local/bin/oc
+              oc version --client
 
         - name: Delete Resources
           id: delete_resources
