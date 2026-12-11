@@ -58,7 +58,7 @@ runs:
               INPUTS_ROSA_CLI_VERSION: ${{ inputs.rosa-cli-version }}
 
         - name: Install CLI tools from OpenShift Mirror
-          uses: camunda/infraex-common-config/.github/actions/install-oc@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+          uses: camunda/infraex-common-config/.github/actions/install-oc@13da4175c5bc6b36e564f53ef73bd67fc10c8bc1 # feat/shared-composites
           with:
               version: ${{ inputs.openshift-version }}
 
