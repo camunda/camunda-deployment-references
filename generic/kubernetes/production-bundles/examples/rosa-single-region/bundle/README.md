@@ -53,7 +53,7 @@ Notes:
 - `deploy-helm.sh`: checks the placeholders and the chart, substitutes the placeholders and installs
   each release.
 - `reference/`: the Terraform and procedures of `aws/openshift/rosa-hcp-single-region` and what they use,
-  copied from camunda-deployment-references at `620ca3073bd7b9b48502fac2c0fb9b10710562f7`.
+  copied from camunda-deployment-references at `10be7838b93412922273b696d253c1c3058f544b`.
 
 ## 1. Fill in the placeholders
 

@@ -5,7 +5,7 @@
   "generator": {
     "name": "generic/kubernetes/production-bundles/tools/bundle.py",
     "catalogVersion": "0.2.0",
-    "catalogSha256": "88f9e6149de6ca3d8de95c6566c070fe48e78fab0cc5bef1d53f53a5f0492a25"
+    "catalogSha256": "88b9a6e18bb18fb10aa40db37a5b34054994bea0da2ef07e5cf044436c0a7052"
   },
   "graph": {
     "version": 2,
@@ -21,9 +21,9 @@
     "appVersion": "8.11.x",
     "source": {
       "repository": "https://github.com/camunda/camunda-platform-helm",
-      "commit": "34fc62928022f29100689b86f252c2e082864420",
+      "commit": "ece677d549953c0550c77b96f0dd1ffe3e73945a",
       "path": "charts/camunda-platform-8.11",
-      "tree": "30504a218fa0a9d46b6d9be32433d4b6c33f043b"
+      "tree": "f5497856bb8f275983809edbfb8c0fe1a84f4ad4"
     }
   },
   "images": [
@@ -32,14 +32,14 @@
       "valuesPath": "orchestration.image",
       "repository": "camunda/camunda",
       "tag": "8.11-SNAPSHOT",
-      "digest": "sha256:fbd09a4927efa06cea2c9f6e5d54effa499569453392a38655aeeb5e42597fe5"
+      "digest": "sha256:5678401f13c140b9c142fd0a59bbf409aed912baf4d7c3dfbd72abdd8a4a39a4"
     },
     {
       "component": "connectors",
       "valuesPath": "connectors.image",
       "repository": "camunda/connectors-bundle",
       "tag": "8.11-SNAPSHOT",
-      "digest": "sha256:ada024641279896cd064db18d1dc1bf71f86fefaa5deace243e6810446392eb0"
+      "digest": "sha256:6b8a2d79ca530c60780ce1ec0a491a0ad5135b2f919127049dd55343213c2571"
     },
     {
       "component": "management-identity",
@@ -53,7 +53,7 @@
       "valuesPath": "camundaHub.restapi.image",
       "repository": "camunda/hub",
       "tag": "SNAPSHOT",
-      "digest": "sha256:29e2de0b9b7fbc6186e1b9a381512b3400076b9917e615370e4aac7e4921f953"
+      "digest": "sha256:89710c8a24a2a6f1682edaedb1a8585501a7a98658fa91504d055138ba192391"
     },
     {
       "component": "hub",
@@ -341,7 +341,7 @@
   ],
   "reference": {
     "repository": "https://github.com/camunda/camunda-deployment-references",
-    "commit": "620ca3073bd7b9b48502fac2c0fb9b10710562f7",
+    "commit": "10be7838b93412922273b696d253c1c3058f544b",
     "path": "azure/kubernetes/aks-single-region-rdbms",
     "terraform": [
       "azure/kubernetes/aks-single-region-rdbms"
@@ -373,10 +373,11 @@
   },
   "thirdParty": [],
   "files": {
-    "README.md": "a5a6193f2866223a8246cf8ca972673770a62cc565a9a936f3fec0440a4554f5",
-    "deploy-helm.sh": "09d3923c841f64327253f53c15d1118e61abddf33b8326d8883dee66d583a8d4",
-    "helm/camunda.values.yml": "f1fc294f2e6c429aba1c83cbb36d2eed289c0efe3d9d7c6da9fd233a1e01bff1",
+    "README.md": "b3814146d7b6c7097d6de69c5bf855d4e45ec8066d088d283c5f97ac6d5c1530",
+    "deploy-helm.sh": "a4b2aaed4f2d56a5a7d8ac1de701f3b11e4a9ee55de207bf7b312cafeba6d588",
+    "helm/camunda.values.yml": "91a73258ecc9baae66d4c3a82d1e4e79a805bf41bb28680990abfcb01c5c857f",
     "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",
+    "reference/azure/kubernetes/aks-single-region-rdbms/.terraform.lock.hcl": "79b649b0e16c89fa545302b21c9b2eaef09b2ac3e9a745ee809610e81007af50",
     "reference/azure/kubernetes/aks-single-region-rdbms/README.md": "01708acb1b8cccb0e4279574e12118d4a76102c69737c475dfd3f5392969d8cd",
     "reference/azure/kubernetes/aks-single-region-rdbms/aks.tf": "00857a646ba3809413280c56415a68148d60b275db43792969a2af3abece4c08",
     "reference/azure/kubernetes/aks-single-region-rdbms/config.tf": "16e3b38bea49743f1c3506405c53dfc96d5af34d0809d322e7d30e86479a730d",
@@ -406,7 +407,7 @@
     "reference/azure/kubernetes/aks-single-region-rdbms/procedure/vars-create-db.sh": "7dd22a85f81df59f213d95ecc9089d0d284237193a18353e7b62fbb35c9d792a",
     "reference/azure/kubernetes/aks-single-region-rdbms/providers.tf": "ebfc29666e893c89fb84560ff9b45425703b812d409c7b6aef75ad59b65aaa32",
     "reference/azure/kubernetes/aks-single-region-rdbms/rg.tf": "6bb9f431fb4a05947f83e30b354672dc3452b565520b15d1a89f2ed46de54bc3",
-    "reference/azure/kubernetes/aks-single-region-rdbms/variables.tf": "319eb41bc662f21d4b3870f45147fc7fa4f27a0a699a4fccfb41a44327ddbb32",
+    "reference/azure/kubernetes/aks-single-region-rdbms/variables.tf": "25c21bba00e6dd491e155a5402808c0a34bdf669f75d1ddef2af679e49217902",
     "reference/azure/kubernetes/aks-single-region/procedure/check-env-variables.sh": "f462c5a1d2aedb1f261fbe9166e40ca535f14a3c25c9da3585848e15e46cc2bb",
     "reference/azure/kubernetes/aks-single-region/procedure/create-external-db-secrets.sh": "f637587adc596bdb288ead51a0ac5a7b128bf653afba36e77b72b86b6ce72578",
     "reference/azure/kubernetes/aks-single-region/procedure/create-setup-db-secret.sh": "fe176cb254dcf401bad4d0f32359828a4209d9ff6589d07ae1b59de21a180e07",
@@ -451,7 +452,7 @@
     "reference/azure/modules/postgres-db/outputs.tf": "b0943f2739ad3f40b3425a3a7b81f80b7aebd44d959eb0df168c368776687cf6",
     "reference/azure/modules/postgres-db/private_endpoint.tf": "9905b7f6ab7068a96c4a9da447809948d583f87c704257f2720966985504d1a5",
     "reference/azure/modules/postgres-db/providers.tf": "a7e20330e931aba3e8bac18885612b8e1d9575511a301834461a622053755268",
-    "reference/azure/modules/postgres-db/variables.tf": "4f1c718f492a8d9ce8c88a62b26898f30e01508dd17830488480d286d13dd531",
+    "reference/azure/modules/postgres-db/variables.tf": "d929306d6fd34d5e2c340cf0595c20a7d53a6626ae1e4d6e440fd128b0d3ea90",
     "reference/generic/kubernetes/operator-based/keycloak/camunda-keycloak-domain-values.yml": "8b6db148b46bc6ebf7a4307a68e18a161f7d9d14aa21b622f611ad1ad0034863",
     "reference/generic/kubernetes/operator-based/keycloak/camunda-keycloak-no-domain-values.yml": "a41a7d313c4349de46e89669cba2b203dd10489ad8d784bc2128dbd5896f07f7",
     "reference/generic/kubernetes/operator-based/keycloak/deploy.sh": "b1aa62959037978dea99733ceb9ba76d44a98748ca813be184154b7aea6c3f23",
@@ -467,7 +468,7 @@
     "reference/generic/kubernetes/operator-based/postgresql/postgresql-orchestration-cluster.yml": "756b8486baca6cd8813da4d25da98d0fddec79073583f96f6b8867768b247e9b",
     "reference/generic/kubernetes/operator-based/postgresql/set-secrets.sh": "4867ef36f709643ec4954708a2277c0ccd723a1ce25c719c8600d0d8200bb46b",
     "reference/generic/kubernetes/single-region/procedure/assemble-envsubst-values.sh": "c673ba02fe92e9f44b0cf146db73b9f49a03b61f02f3f03de9a206f9eeaa0986",
-    "reference/generic/kubernetes/single-region/procedure/build-camunda-chart.sh": "0af64b3e3096418b94ca3d61837be4f3b7f31201251fa914b01c3a96c5aa0d78",
+    "reference/generic/kubernetes/single-region/procedure/build-camunda-chart.sh": "3bc1de987a151e1bebc8e7220b7722da4f09f4790d2bd7e07f5d92c3c8e79c15",
     "reference/generic/kubernetes/single-region/procedure/chart-env.sh": "f774c3648cfc47af39b6db1e524d00809713ead0f6c60a33f6bad3cff7c332f5",
     "reference/generic/kubernetes/single-region/procedure/check-deployment-ready.sh": "25731f924646ed01860614126a56a685e92378c7099afa271fb5a18b257a4434",
     "reference/generic/kubernetes/single-region/procedure/check-zeebe-cluster-topology-output.json": "91a92805501bd6dd91caad60046feaa3ddcdf70fe336ccd6a7f6fa8ed5a84c24",
