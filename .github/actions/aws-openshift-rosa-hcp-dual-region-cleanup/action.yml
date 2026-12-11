@@ -58,25 +58,9 @@ runs:
               INPUTS_ROSA_CLI_VERSION: ${{ inputs.rosa-cli-version }}
 
         - name: Install CLI tools from OpenShift Mirror
-          env:
-              OC_VERSION: ${{ inputs.openshift-version }}
-          shell: bash
-          run: |
-              set -euo pipefail
-              # A full x.y.z version is an exact release, x.y follows the stable channel of that minor
-              case "${OC_VERSION}" in
-                *.*.*) release_dir="${OC_VERSION}" ;;
-                *) release_dir="stable-${OC_VERSION}" ;;
-              esac
-              base_url="https://mirror.openshift.com/pub/openshift-v4/clients/ocp/${release_dir}"
-              cd "${RUNNER_TEMP}"
-              curl -fsSL --retry 3 -O "${base_url}/openshift-client-linux.tar.gz"
-              curl -fsSL --retry 3 -O "${base_url}/sha256sum.txt"
-              grep ' openshift-client-linux.tar.gz$' sha256sum.txt | sha256sum --check --strict
-              mkdir -p oc-bin
-              tar -xzf openshift-client-linux.tar.gz -C oc-bin oc
-              sudo install -m 0755 oc-bin/oc /usr/local/bin/oc
-              oc version --client
+          uses: camunda/infraex-common-config/.github/actions/install-oc@dc3331afc60e1798dfdd69e3c58407228b95b5f9 # feat/shared-composites
+          with:
+              version: ${{ inputs.openshift-version }}
 
         - name: Install Cloud Nuke for retry
           shell: bash
