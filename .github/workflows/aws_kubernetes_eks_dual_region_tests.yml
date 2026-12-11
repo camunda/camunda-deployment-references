@@ -151,14 +151,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
 
@@ -247,16 +246,27 @@ jobs:
               uses: ./.github/actions/internal-generic-encrypt-export
               with:
                   file_path: ${{ runner.temp }}/sensitive_values.yaml
-                  encryption_key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption_key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
 
-            - uses: cloudposse/github-action-matrix-outputs-write@ed06cf3a6bf23b8dce36d1cf0d63123885bb8375 # v1
+            - name: Write matrix outputs
               if: always() && steps.create_cluster.outcome == 'success'
-              id: out
+              env:
+                  MATRIX_STEP_NAME: ${{ github.job }}
+                  MATRIX_KEY: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
+                  OUTPUT_SENSITIVE_VALUES_RAW: ${{ steps.export_secrets.outputs.encrypted_file_base64 }}
+              run: |
+                  jq -cn \
+                      --arg key "$MATRIX_KEY" \
+                      --arg sensitive_values_raw "$OUTPUT_SENSITIVE_VALUES_RAW" \
+                      '{($key): ($ARGS.named | del(.key))}' > "$MATRIX_STEP_NAME"
+
+            - name: Upload matrix outputs
+              if: always() && steps.create_cluster.outcome == 'success'
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               with:
-                  matrix-step-name: ${{ github.job }}
-                  matrix-key: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
-                  outputs: |-
-                      sensitive_values_raw: ${{ steps.export_secrets.outputs.encrypted_file_base64 }}
+                  name: matrix-outputs-${{ github.job }}-${{ matrix.distro.name }}-${{ matrix.scenario.name }}
+                  path: ${{ github.job }}
+                  if-no-files-found: error
 
 
             - name: Submit build status
@@ -326,14 +336,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
 
@@ -366,7 +375,7 @@ jobs:
                           matrix.scenario.name
                         )
                       ] }}
-                  encryption_key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption_key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
 
             ############# Clean up and recreate namespaces + secrets ##############
             - name: Clean up Helm releases and ECK resources
@@ -473,7 +482,7 @@ jobs:
               timeout-minutes: 60
               uses: ./.github/actions/internal-multi-region-tests
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   cluster-0-name: ${{ env.CLUSTER_0 }}
                   cluster-1-name: ${{ env.CLUSTER_1 }}
                   cluster-0-namespace: ${{ env.CAMUNDA_NAMESPACE_0 }}
@@ -496,10 +505,10 @@ jobs:
               if: failure()
               uses: ./.github/actions/internal-debug-failed-pods
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   redact-values: |
                       ${{ env.CAMUNDA_BASIC_AUTH_PASSWORD }}
-                      ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                      ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   namespace: ${{ env.CAMUNDA_NAMESPACE_0 }}
                   context: ${{ env.CLUSTER_NAME }}-london
                   artifact-suffix: ${{ env.CLUSTER_NAME }}-london
@@ -508,10 +517,10 @@ jobs:
               if: failure()
               uses: ./.github/actions/internal-debug-failed-pods
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   redact-values: |
                       ${{ env.CAMUNDA_BASIC_AUTH_PASSWORD }}
-                      ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                      ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   namespace: ${{ env.CAMUNDA_NAMESPACE_1 }}
                   context: ${{ env.CLUSTER_NAME }}-paris
                   artifact-suffix: ${{ env.CLUSTER_NAME }}-paris
@@ -590,14 +599,13 @@ jobs:
               id: artifact-key
               continue-on-error: true # never block cleanup; upload is skipped without a key
               if: env.CLEANUP_CLUSTERS == 'true'
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
             ############# Tool Installation ##############
@@ -680,7 +688,7 @@ jobs:
               if: always() && env.CLEANUP_CLUSTERS == 'true'
               timeout-minutes: 125
               with:
-                  encryption-key: ${{ steps.artifact-key.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.artifact-key.outputs.secrets).CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}
                   max-age-hours: 0
