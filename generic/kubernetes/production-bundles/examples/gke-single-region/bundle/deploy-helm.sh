@@ -25,21 +25,21 @@ if [[ "$chart_version" != "16.0.0-alpha2" ]]; then
 fi
 
 # The values were validated against one chart: the git tree of
-# charts/camunda-platform-8.11 at 34fc62928022f29100689b86f252c2e082864420.
+# charts/camunda-platform-8.11 at ece677d549953c0550c77b96f0dd1ffe3e73945a.
 # build-camunda-chart.sh leaves a git checkout, so its tree is compared; a chart directory outside
 # git (an archive, a published chart) can only be checked by version.
-chart_tree="30504a218fa0a9d46b6d9be32433d4b6c33f043b"
+chart_tree="f5497856bb8f275983809edbfb8c0fe1a84f4ad4"
 if actual_tree="$(git -C "$chart_dir" rev-parse HEAD:./ 2>/dev/null)"; then
     if [[ "$actual_tree" != "$chart_tree" ]] || ! git -C "$chart_dir" diff --quiet HEAD -- .; then
         if [[ "${CAMUNDA_BUNDLE_ALLOW_OTHER_CHART:-}" != "true" ]]; then
-            echo "ERROR: $chart_dir is not the chart of commit 34fc62928022f29100689b86f252c2e082864420 (git tree $chart_tree), or has local changes." >&2
+            echo "ERROR: $chart_dir is not the chart of commit ece677d549953c0550c77b96f0dd1ffe3e73945a (git tree $chart_tree), or has local changes." >&2
             echo "       Build it with build-camunda-chart.sh and no CAMUNDA_HELM_CHART_GIT_REF, or set CAMUNDA_BUNDLE_ALLOW_OTHER_CHART=true to install it anyway." >&2
             exit 1
         fi
         echo "WARN: $chart_dir is not the chart this bundle was validated against; installing it because CAMUNDA_BUNDLE_ALLOW_OTHER_CHART=true." >&2
     fi
 else
-    echo "WARN: $chart_dir is not a git checkout: only its version was checked, not that it is the chart of commit 34fc62928022f29100689b86f252c2e082864420." >&2
+    echo "WARN: $chart_dir is not a git checkout: only its version was checked, not that it is the chart of commit ece677d549953c0550c77b96f0dd1ffe3e73945a." >&2
 fi
 
 mkdir -p "$here/generated"

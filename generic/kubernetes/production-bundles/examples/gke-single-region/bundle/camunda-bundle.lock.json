@@ -5,7 +5,7 @@
   "generator": {
     "name": "generic/kubernetes/production-bundles/tools/bundle.py",
     "catalogVersion": "0.2.0",
-    "catalogSha256": "88f9e6149de6ca3d8de95c6566c070fe48e78fab0cc5bef1d53f53a5f0492a25"
+    "catalogSha256": "88b9a6e18bb18fb10aa40db37a5b34054994bea0da2ef07e5cf044436c0a7052"
   },
   "graph": {
     "version": 2,
@@ -21,9 +21,9 @@
     "appVersion": "8.11.x",
     "source": {
       "repository": "https://github.com/camunda/camunda-platform-helm",
-      "commit": "34fc62928022f29100689b86f252c2e082864420",
+      "commit": "ece677d549953c0550c77b96f0dd1ffe3e73945a",
       "path": "charts/camunda-platform-8.11",
-      "tree": "30504a218fa0a9d46b6d9be32433d4b6c33f043b"
+      "tree": "f5497856bb8f275983809edbfb8c0fe1a84f4ad4"
     }
   },
   "images": [
@@ -32,21 +32,21 @@
       "valuesPath": "orchestration.image",
       "repository": "camunda/camunda",
       "tag": "8.11-SNAPSHOT",
-      "digest": "sha256:fbd09a4927efa06cea2c9f6e5d54effa499569453392a38655aeeb5e42597fe5"
+      "digest": "sha256:5678401f13c140b9c142fd0a59bbf409aed912baf4d7c3dfbd72abdd8a4a39a4"
     },
     {
       "component": "connectors",
       "valuesPath": "connectors.image",
       "repository": "camunda/connectors-bundle",
       "tag": "8.11-SNAPSHOT",
-      "digest": "sha256:ada024641279896cd064db18d1dc1bf71f86fefaa5deace243e6810446392eb0"
+      "digest": "sha256:6b8a2d79ca530c60780ce1ec0a491a0ad5135b2f919127049dd55343213c2571"
     },
     {
       "component": "optimize",
       "valuesPath": "optimize.image",
       "repository": "camunda/optimize",
       "tag": "8.11-SNAPSHOT",
-      "digest": "sha256:d3fcfffae46aa3cdf3e02f34316148bdc121922969966577d0d421eccc282aa4"
+      "digest": "sha256:14dacb577ba59c352aa06dc73632600d4256b1a91068986d5d1fb2c27c7d1180"
     },
     {
       "component": "management-identity",
@@ -60,7 +60,7 @@
       "valuesPath": "camundaHub.restapi.image",
       "repository": "camunda/hub",
       "tag": "SNAPSHOT",
-      "digest": "sha256:29e2de0b9b7fbc6186e1b9a381512b3400076b9917e615370e4aac7e4921f953"
+      "digest": "sha256:89710c8a24a2a6f1682edaedb1a8585501a7a98658fa91504d055138ba192391"
     },
     {
       "component": "hub",
@@ -328,7 +328,7 @@
   ],
   "reference": {
     "repository": "https://github.com/camunda/camunda-deployment-references",
-    "commit": "620ca3073bd7b9b48502fac2c0fb9b10710562f7",
+    "commit": "10be7838b93412922273b696d253c1c3058f544b",
     "path": "gcp/kubernetes/gke-single-region",
     "terraform": [
       "gcp/kubernetes/gke-single-region/terraform/cluster"
@@ -339,9 +339,9 @@
   },
   "thirdParty": [],
   "files": {
-    "README.md": "904fa1af8a770ac054f32b62cca499179344ab3ea4550c6b3e8df575ebacff19",
-    "deploy-helm.sh": "cb4cf0eecb3a649e99835ca5ee09982f02d817ea3d795c35f1876ee5f05efe22",
-    "helm/camunda.values.yml": "ae0ddf0c5b42b6036d05b9fc94e11b7db2c7ac356f3209791fe28c5a925b5d78",
+    "README.md": "270c38822c4719c57ccbe47340b8bf0f91a801e04591aa9a115ed16a6d17f713",
+    "deploy-helm.sh": "8d79e883a5efe8cd86fccc87cb044eb03cc0623381e0dba7b89b0c33018e56dd",
+    "helm/camunda.values.yml": "5982fb5d22551120c5c83683a71944533e43ae3ee0949804e80ebea98789b1cf",
     "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",
     "reference/gcp/kubernetes/gke-single-region/manifests/setup-postgres-create-db.yml": "dfbcd2e929c903ffa3df5d3dc0a3ef6664790caff564df0e12da5690e6590bc5",
     "reference/gcp/kubernetes/gke-single-region/manifests/storage-class.yml": "b5129cdffc59bf3fcab478f33b1a8619edaf6803c660b3ba87138182a02bf7fb",
@@ -351,7 +351,7 @@
     "reference/gcp/kubernetes/gke-single-region/procedure/create-webmodeler-secret.sh": "835059e663b7741f18d950f6c8b3b44abe598ed6451a3931948fbfb371a8708b",
     "reference/gcp/kubernetes/gke-single-region/procedure/export-domain-setup-vars.sh": "125f9716703afc54e443c272146674f654b239e13a9bcad44e36b47fd13dd0bb",
     "reference/gcp/kubernetes/gke-single-region/procedure/get-cluster-credentials.sh": "69ab365676e45a4aececee794e0f65dc4a46044c3d41026256ff55c661acc1a2",
-    "reference/gcp/kubernetes/gke-single-region/procedure/get-your-copy.sh": "5c419ff581a8a17e33afd6e80c9bdbfe737d57034724bbe10875895ff14b7b3f",
+    "reference/gcp/kubernetes/gke-single-region/procedure/get-your-copy.sh": "e19a9ca9527172d03009eeae9f5ea6b7889362b752c261124e71a90fb180b3ad",
     "reference/gcp/kubernetes/gke-single-region/procedure/install-cert-manager-issuer.sh": "01346c3776c08d7c42b4f328c02517f6189b9c36d01062db30be2cabc97a4f1a",
     "reference/gcp/kubernetes/gke-single-region/procedure/install-cert-manager.sh": "93aed283e085def1eb92c73372cf2123857b09ba73593f8abfafb9abfb024225",
     "reference/gcp/kubernetes/gke-single-region/procedure/install-contour.sh": "6284a2bdaf0dd3da153de1f41dfe9a74565757b70d8accdd41d461f071c83d4a",
@@ -413,7 +413,7 @@
     "reference/generic/kubernetes/operator-based/postgresql/postgresql-orchestration-cluster.yml": "756b8486baca6cd8813da4d25da98d0fddec79073583f96f6b8867768b247e9b",
     "reference/generic/kubernetes/operator-based/postgresql/set-secrets.sh": "4867ef36f709643ec4954708a2277c0ccd723a1ce25c719c8600d0d8200bb46b",
     "reference/generic/kubernetes/single-region/procedure/assemble-envsubst-values.sh": "c673ba02fe92e9f44b0cf146db73b9f49a03b61f02f3f03de9a206f9eeaa0986",
-    "reference/generic/kubernetes/single-region/procedure/build-camunda-chart.sh": "0af64b3e3096418b94ca3d61837be4f3b7f31201251fa914b01c3a96c5aa0d78",
+    "reference/generic/kubernetes/single-region/procedure/build-camunda-chart.sh": "3bc1de987a151e1bebc8e7220b7722da4f09f4790d2bd7e07f5d92c3c8e79c15",
     "reference/generic/kubernetes/single-region/procedure/chart-env.sh": "f774c3648cfc47af39b6db1e524d00809713ead0f6c60a33f6bad3cff7c332f5",
     "reference/generic/kubernetes/single-region/procedure/check-deployment-ready.sh": "25731f924646ed01860614126a56a685e92378c7099afa271fb5a18b257a4434",
     "reference/generic/kubernetes/single-region/procedure/check-zeebe-cluster-topology-output.json": "91a92805501bd6dd91caad60046feaa3ddcdf70fe336ccd6a7f6fa8ed5a84c24",
