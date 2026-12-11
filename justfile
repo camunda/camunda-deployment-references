@@ -199,7 +199,7 @@ regenerate-golden-file-all:
 
 
 # Pinned commit of camunda/infraex-common-config, which holds the tool installer
-installer_ref := "f1d3157ec07445a380eb6894f055c7f57df87580"
+installer_ref := "a1c9e88bc41e16781455ed24f4f5f25b81f21306"
 
 # Install the tools of .tool-versions without asdf (https://github.com/camunda/infraex-common-config/blob/main/tooling/README.md)
 install-tooling tool_versions_dir="./":

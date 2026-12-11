@@ -148,7 +148,7 @@ jobs:
                   persist-credentials: false
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f1d3157ec07445a380eb6894f055c7f57df87580 # infraex-common-config#692
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1c9e88bc41e16781455ed24f4f5f25b81f21306 # infraex-common-config#692
 
             - id: matrix
               # The dispatch input reaches the script through the environment, not through
@@ -247,7 +247,7 @@ jobs:
             # Inlining also drops the `pip install pre-commit` the action performs, which
             # installed the latest release over the version pinned in .tool-versions.
             - name: Install asdf tools
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@f1d3157ec07445a380eb6894f055c7f57df87580 # infraex-common-config#692
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1c9e88bc41e16781455ed24f4f5f25b81f21306 # infraex-common-config#692
 
             - name: Cache pre-commit hook environments
               uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
