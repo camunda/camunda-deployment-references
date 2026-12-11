@@ -28,7 +28,7 @@ Three rules, all cheap to state:
 3. every `INPUTS_*` a step declares is read by that step.
 
 Lower-case `${name}` is left alone: it is the templating syntax of the actions
-this repository calls (korthout/backport-action and friends), never the output
+this repository calls (for example `${pull_number}`), never the output
 of an expression rewrite, which is upper-case by convention.
 
 Escape hatches, both per line:

@@ -1,0 +1,94 @@
+---
+name: backport
+description: 'Backport a merged pull request to one or more stable/X.Y branches by hand: cherry-pick in a dedicated worktree, push a backport branch, and open a PR titled `[Backport stable/X.Y] <title>`. Resolve conflicts. Keep review findings in sync across the sibling backports. USE WHEN: the user says "backport", "backport #N to stable/8.9", "cherry-pick to the stable branches". DO NOT USE FOR: merging PRs, or driving a backport to review-ready (use review-loop after the PRs exist).'
+argument-hint: '<pr-number|pr-url> <stable/X.Y> [<stable/X.Y> ...]'
+---
+
+# Backport a merged PR
+
+No automation creates backports in this repository. An agent or a person does it
+with the steps below. Never merge the result: a human merges on GitHub.
+
+## Inputs
+
+- The source PR number `N` (it must be merged into `main` or another stable branch).
+- One or more target branches `stable/X.Y`. If the user gives none, ask. Do not guess.
+
+Read the PR first:
+
+```bash
+gh pr view N --json title,state,mergeCommit,commits,labels,baseRefName
+```
+
+If the PR is not merged, stop and say so. Use `mergeCommit` for squash or merge
+commits, and the listed commits for a rebase merge.
+
+## Steps, once per target branch
+
+Use one worktree per target. Never reuse one worktree across branches
+(see `AGENTS.md`, "Session worktrees").
+
+```bash
+git fetch origin
+git worktree add -b backport-N-to-stable/X.Y debug/wt-bpN-X.Y origin/stable/X.Y
+cd debug/wt-bpN-X.Y
+git cherry-pick -x <sha>          # squash commit; for a merge commit add -m 1
+```
+
+1. **Branch name**: `backport-N-to-stable/X.Y`. The review tooling finds sibling
+   backports through the PR body (below), not through the branch name.
+2. **Cherry-pick** with `-x` so the source SHA stays in the commit message.
+   For several commits, pick them in order.
+3. **Conflicts**: resolve them in the worktree. Check that the target branch
+   really has the code: a stable branch can differ from `main` in versions,
+   paths, or missing files. Adapt the change to the target, do not copy `main`
+   blindly. Remove every conflict marker. `git cherry-pick --continue`.
+   If the change does not apply at all (the feature does not exist on that
+   branch), stop and report it. Do not force it.
+4. **Check**: run `pre-commit run --all-files` and the checks that cover the
+   touched paths, as in a normal PR.
+5. **Push** and open the PR against the target branch:
+
+   ```bash
+   git push -u origin backport-N-to-stable/X.Y
+   gh pr create --base stable/X.Y \
+     --title "[Backport stable/X.Y] <source title>" \
+     --body "$(cat <<'BODY'
+   # Description
+   Backport of #N to `stable/X.Y`.
+
+   relates to #N
+   BODY
+   )"
+   ```
+
+   - Title: `[Backport stable/X.Y] ` followed by the source title. **Remove a
+     trailing ` [ready]`** from the source title: a backport nobody reviewed
+     must not claim to be ready.
+   - Body: keep the exact sentence ``Backport of #N to `stable/X.Y`.`` The
+     `ci-feedback-loop review` tooling searches for `Backport of #N` to find
+     siblings. Add `relates to #N` and any issue the source PR closes or references.
+   - Copy the source PR assignees. Apply the `skip_` labels that suit the
+     diff (see `AGENTS.md`, "CI cost and skip labels").
+   - If you left conflicts you could not resolve, do not push them silently:
+     open the PR as a draft and list the open points in the body.
+
+## After the PRs exist
+
+- Run the `review-loop` skill on the source PR. It expands to the open sibling
+  backports through the `Backport of #N` body text.
+- A valid review finding on one backport is valid on every sibling that has the
+  same code. Fix it on each branch (cherry-pick the fix commit with `-x`), and
+  reply on each thread.
+- Add ` [ready]` to a backport title only after its own review is clean and CI
+  is green, as in `AGENTS.md`, "PR review rules".
+- A `stable/X.Y` branch can need extra work that `main` does not: a release-notes
+  entry (`RELEASE-NOTES.md`) or a different version pin. Check both.
+
+## Clean up
+
+When the backport PR is merged or you abandon it, run this from the main checkout:
+
+```bash
+git worktree remove debug/wt-bpN-X.Y && git worktree prune
+```
