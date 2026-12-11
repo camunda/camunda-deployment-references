@@ -52,6 +52,7 @@ Instructions can be found on the official documentation: https://docs.camunda.io
 | Name | Description | Type | Default | Required |
 | ---- | ----------- | ---- | ------- | :------: |
 | <a name="input_default_tags"></a> [default\_tags](#input\_default\_tags) | Default tags to apply to all resources | `map(string)` | `{}` | no |
+| <a name="input_internal_load_balancers"></a> [internal\_load\_balancers](#input\_internal\_load\_balancers) | Use private subnets for internal application and gRPC load balancers. Changing this setting replaces the load balancers. | `bool` | `false` | no |
 | <a name="input_prefix"></a> [prefix](#input\_prefix) | The prefix to use for names of resources | `string` | `"camunda"` | no |
 ## Outputs
 
