@@ -212,7 +212,9 @@ jobs:
                             "type": "section",
                             "text": {
                               "type": "mrkdwn",
-                              "text": ${{ toJSON(format('These images have `alpha1` on Docker Hub but the repo still uses `SNAPSHOT`:{0}```{0}{1}```', fromJSON('"\n"'), steps.check.outputs.available_images)) }}
+                              "text": ${{ toJSON(format(
+                                  'These images have `alpha1` on Docker Hub but the repo still uses `SNAPSHOT`:{0}```{0}{1}```',
+                                  fromJSON('"\n"'), steps.check.outputs.available_images)) }}
                             }
                           },
                           {
