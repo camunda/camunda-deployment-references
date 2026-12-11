@@ -1,6 +1,6 @@
 module github.com/camunda/camunda-deployment-references/aws/containers/ecs-dual-region-fargate/test/src
 
-go 1.26.11
+go 1.26.12
 
 require (
 	github.com/gruntwork-io/terratest v1.0.1
