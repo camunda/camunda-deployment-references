@@ -25,21 +25,23 @@ jobs:
             - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
             - name: Link Checker
-              uses: lycheeverse/lychee-action@82202e5e9c2f4ef1a55a3d02563e1cb6041e5332 # v2.4.1
-              with:
-                  fail: true
-                  args: -c ./lychee-links.toml --base . . --verbose --no-progress '*.md' './**/*.md'
-                  token: ${{ secrets.GITHUB_TOKEN }}
+              env:
+                  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+                  # renovate: datasource=docker depName=lycheeverse/lychee
+                  LYCHEE_IMAGE: lycheeverse/lychee:0.24.2@sha256:e2d19e57cf6ab037026f20b8e449a1f30d9d7f81eef4194763aab2eab20bd28d
+              run: |
+                  mkdir -p lychee
+                  docker run --rm --init --user "$(id -u):$(id -g)" -e GITHUB_TOKEN -v "$PWD:/work" -w /work "$LYCHEE_IMAGE" \
+                      -c ./lychee-links.toml --verbose --no-progress \
+                      --output lychee/out.md . '*.md' './**/*.md'
 
-            - name: Create Issue From File
-              if: failure() && env.IS_SCHEDULE == 'true'
-              uses: peter-evans/create-issue-from-file@e8ef132d6df98ed982188e460ebb3b5d4ef3a9cd # v5
-              with:
-                  issue-number: 3472
-                  title: Link Checker Report
-                  content-filepath: ./lychee/out.md
-                  labels: report, automated issue
-                  assignees: '@camunda/infraex-medic'
+            - name: Update Link Checker Report issue
+              if: failure() && env.IS_SCHEDULE == 'true' && hashFiles('lychee/out.md') != ''
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+              run: |
+                  gh issue edit 3472 --repo "${GITHUB_REPOSITORY}" --title "Link Checker Report" \
+                      --body-file lychee/out.md --add-label report --add-label "automated issue"
 
             - name: Reopen Link Checker Report
               if: failure() && env.IS_SCHEDULE == 'true' && hashFiles('lychee/out.md') != ''

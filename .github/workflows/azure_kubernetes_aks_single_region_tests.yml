@@ -153,14 +153,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common AZURE_CLIENT_ID;
                       secret/data/products/infrastructure-experience/ci/common AZURE_TENANT_ID;
@@ -178,12 +177,21 @@ jobs:
                   aws-region: ${{ env.AWS_REGION }}
 
             - name: Azure Login with OIDC
-              uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
               timeout-minutes: 10
-              with:
-                  client-id: ${{ steps.secrets.outputs.AZURE_CLIENT_ID }}
-                  tenant-id: ${{ steps.secrets.outputs.AZURE_TENANT_ID }}
-                  subscription-id: ${{ steps.secrets.outputs.AZURE_SUBSCRIPTION_ID }}
+              env:
+                  AZURE_CLIENT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
+                  AZURE_TENANT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
+                  AZURE_SUBSCRIPTION_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_SUBSCRIPTION_ID }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  oidc_token="$(curl --fail --silent --show-error --retry 3 \
+                      --header "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+                      "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -er '.value')"
+                  echo "::add-mask::${oidc_token}"
+                  az login --service-principal --username "${AZURE_CLIENT_ID}" --tenant "${AZURE_TENANT_ID}" \
+                      --federated-token "${oidc_token}" --allow-no-subscriptions --output none
+                  az account set --subscription "${AZURE_SUBSCRIPTION_ID}"
 
             - name: Set current target branch
               if: env.CLEANUP_CLUSTERS == 'true'
@@ -250,11 +258,20 @@ jobs:
               if: failure() && steps.create_cluster.outcome == 'failure'
               continue-on-error: true
               timeout-minutes: 10
-              uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
-              with:
-                  client-id: ${{ steps.secrets.outputs.AZURE_CLIENT_ID }}
-                  tenant-id: ${{ steps.secrets.outputs.AZURE_TENANT_ID }}
-                  subscription-id: ${{ steps.secrets.outputs.AZURE_SUBSCRIPTION_ID }}
+              env:
+                  AZURE_CLIENT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
+                  AZURE_TENANT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
+                  AZURE_SUBSCRIPTION_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_SUBSCRIPTION_ID }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  oidc_token="$(curl --fail --silent --show-error --retry 3 \
+                      --header "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+                      "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -er '.value')"
+                  echo "::add-mask::${oidc_token}"
+                  az login --service-principal --username "${AZURE_CLIENT_ID}" --tenant "${AZURE_TENANT_ID}" \
+                      --federated-token "${oidc_token}" --allow-no-subscriptions --output none
+                  az account set --subscription "${AZURE_SUBSCRIPTION_ID}"
 
             - name: 🔬🚨 Dump Azure Activity Log for the failed resource group
               id: azure_activity_log
@@ -374,17 +391,28 @@ jobs:
               uses: ./.github/actions/internal-generic-encrypt-export
               with:
                   file_path: ${{ runner.temp }}/outputs_raw
-                  encryption_key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption_key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
 
             # Write for matrix outputs workaround
-            - uses: cloudposse/github-action-matrix-outputs-write@ed06cf3a6bf23b8dce36d1cf0d63123885bb8375 # v1
+            - name: Write matrix outputs
               if: always()
-              id: out
+              env:
+                  MATRIX_STEP_NAME: ${{ github.job }}
+                  MATRIX_KEY: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
+                  OUTPUT_OUTPUTS_RAW: ${{ steps.encrypt_outputs.outputs.encrypted_file_base64 }}
+              run: |
+                  jq -cn \
+                      --arg key "$MATRIX_KEY" \
+                      --arg outputs_raw "$OUTPUT_OUTPUTS_RAW" \
+                      '{($key): ($ARGS.named | del(.key))}' > "$MATRIX_STEP_NAME"
+
+            - name: Upload matrix outputs
+              if: always()
+              uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
               with:
-                  matrix-step-name: ${{ github.job }}
-                  matrix-key: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
-                  outputs: |-
-                      outputs_raw: ${{ steps.encrypt_outputs.outputs.encrypted_file_base64 }}
+                  name: matrix-outputs-${{ github.job }}-${{ matrix.distro.name }}-${{ matrix.scenario.name }}
+                  path: ${{ github.job }}
+                  if-no-files-found: error
 
     access-info:
         name: Read outputs from matrix
@@ -438,14 +466,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common DOCKERHUB_USER;
                       secret/data/products/infrastructure-experience/ci/common DOCKERHUB_PASSWORD;
@@ -471,7 +498,7 @@ jobs:
                           matrix.scenario.name
                         )
                       ] }}
-                  encryption_key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption_key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
 
             - name: 🚢 Export outputs as environment variables
               timeout-minutes: 3
@@ -494,12 +521,21 @@ jobs:
                   aws-region: ${{ env.AWS_REGION }}
 
             - name: Azure Login with OIDC
-              uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
               timeout-minutes: 10
-              with:
-                  client-id: ${{ steps.secrets.outputs.AZURE_CLIENT_ID }}
-                  tenant-id: ${{ steps.secrets.outputs.AZURE_TENANT_ID }}
-                  subscription-id: ${{ steps.secrets.outputs.AZURE_SUBSCRIPTION_ID }}
+              env:
+                  AZURE_CLIENT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
+                  AZURE_TENANT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
+                  AZURE_SUBSCRIPTION_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_SUBSCRIPTION_ID }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  oidc_token="$(curl --fail --silent --show-error --retry 3 \
+                      --header "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+                      "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -er '.value')"
+                  echo "::add-mask::${oidc_token}"
+                  az login --service-principal --username "${AZURE_CLIENT_ID}" --tenant "${AZURE_TENANT_ID}" \
+                      --federated-token "${oidc_token}" --allow-no-subscriptions --output none
+                  az account set --subscription "${AZURE_SUBSCRIPTION_ID}"
 
             - name: 🔐 Login into the cluster
               timeout-minutes: 10
@@ -588,7 +624,7 @@ jobs:
                   mail: ${{ env.MAIL_OVERWRITE }}
                   tld: ${{ env.TLD }}
                   azure-dns-resource-group: ${{ env.AZURE_DNS_RESOURCE_GROUP }}
-                  azure-subscription-id: ${{ steps.secrets.outputs.AZURE_SUBSCRIPTION_ID }}
+                  azure-subscription-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_SUBSCRIPTION_ID }}
                   use-wildcard-cert: ${{ steps.cert-config.outputs.use-wildcard-cert }}
                   wildcard-cert-namespace: ${{ env.CAMUNDA_NAMESPACE }}
                   wildcard-cert-secret-name: |
@@ -732,19 +768,19 @@ jobs:
                     # Create the pull secrets described in generic/kubernetes/single-region/tests/helm-values/registry.yml
                     kubectl create secret docker-registry index-docker-io \
                         --docker-server=index.docker.io \
-                        --docker-username="${{ steps.secrets.outputs.DOCKERHUB_USER }}" \
-                        --docker-password="${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}" \
+                        --docker-username="${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_USER }}" \
+                        --docker-password="${{ fromJSON(steps.secrets.outputs.secrets).DOCKERHUB_PASSWORD }}" \
                         --namespace="$CAMUNDA_NAMESPACE"
 
                     kubectl create secret docker-registry registry-camunda-cloud \
                         --docker-server=registry.camunda.cloud \
-                        --docker-username="${{ steps.secrets.outputs.MACHINE_USR }}" \
-                        --docker-password="${{ steps.secrets.outputs.MACHINE_PWD }}" \
+                        --docker-username="${{ fromJSON(steps.secrets.outputs.secrets).MACHINE_USR }}" \
+                        --docker-password="${{ fromJSON(steps.secrets.outputs.secrets).MACHINE_PWD }}" \
                         --namespace="$CAMUNDA_NAMESPACE"
 
                     kubectl create secret generic identity-secret-for-components-integration \
-                        --from-literal=identity-admin-client-id="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_ID }}" \
-                        --from-literal=identity-admin-client-secret="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}" \
+                        --from-literal=identity-admin-client-id="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}" \
+                        --from-literal=identity-admin-client-secret="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}" \
                         --namespace="$CAMUNDA_NAMESPACE"
                   fi
 
@@ -852,26 +888,34 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@06d2e7bc9c2d1c119441b2b8fd07092e9c93e873 # feat/vault-secrets-composite
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: ${{ secrets.VAULT_JWT_ROLE }}
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/infrastructure-experience/ci/common AZURE_CLIENT_ID;
                       secret/data/products/infrastructure-experience/ci/common AZURE_TENANT_ID;
                       secret/data/products/infrastructure-experience/ci/common AZURE_SUBSCRIPTION_ID;
 
             - name: Azure Login with OIDC
-              uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
               timeout-minutes: 10
-              with:
-                  client-id: ${{ steps.secrets.outputs.AZURE_CLIENT_ID }}
-                  tenant-id: ${{ steps.secrets.outputs.AZURE_TENANT_ID }}
-                  subscription-id: ${{ steps.secrets.outputs.AZURE_SUBSCRIPTION_ID }}
+              env:
+                  AZURE_CLIENT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
+                  AZURE_TENANT_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
+                  AZURE_SUBSCRIPTION_ID: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_SUBSCRIPTION_ID }}
+              shell: bash
+              run: |
+                  set -euo pipefail
+                  oidc_token="$(curl --fail --silent --show-error --retry 3 \
+                      --header "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+                      "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -er '.value')"
+                  echo "::add-mask::${oidc_token}"
+                  az login --service-principal --username "${AZURE_CLIENT_ID}" --tenant "${AZURE_TENANT_ID}" \
+                      --federated-token "${oidc_token}" --allow-no-subscriptions --output none
+                  az account set --subscription "${AZURE_SUBSCRIPTION_ID}"
 
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli
