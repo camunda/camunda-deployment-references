@@ -87,7 +87,8 @@ jobs:
               run: |
                   # We don't use set -euo pipefailas it's not working with this script
 
-                  test_functions=$(grep -rho 'func \(Test[^ ]*\)' ./aws/modules/.test/src/ | sed 's/func \(Test[^ ]*\)(t/\1/' | tr '\n' ',' | sed 's/,$//')
+                  : # Root package only: the helper unit tests in subpackages run in unit-tests, without a cluster
+                  test_functions=$(grep -ho 'func \(Test[^ ]*\)' ./aws/modules/.test/src/*.go | sed 's/func \(Test[^ ]*\)(t/\1/' | tr '\n' ',' | sed 's/,$//')
                   echo "test_functions=$test_functions"
 
                   : # Extract test names marked to be skipped from the commit message description
@@ -124,6 +125,28 @@ jobs:
 
                   echo "test_functions=${test_functions}" >> "$GITHUB_OUTPUT"
                   echo "test_functions=${test_functions}"
+
+    # Unit tests of the test helpers: no cloud access and no capacity slot
+    unit-tests:
+        runs-on: ubuntu-latest
+        needs:
+            - triage
+        if: needs.triage.outputs.should_skip == 'false'
+        permissions:
+            contents: read
+        steps:
+            - name: Checkout repository
+              uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+
+            - name: Install asdf tools with cache
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@ed4352772641c72667c907d841bb45acc206ec9c # 3.0.19
+
+            - name: Run the helper unit tests
+              working-directory: aws/modules/.test/src
+              run: |
+                  set -euo pipefail
+
+                  go test -race -count=1 ./utils/...
 
     integration-tests:
         runs-on: ubuntu-latest
@@ -365,6 +388,7 @@ jobs:
             - integration-tests
             - test-report
             - cleanup-resources
+            - unit-tests
         permissions:
             contents: read
             pull-requests: write # comments and labels on the pull request
