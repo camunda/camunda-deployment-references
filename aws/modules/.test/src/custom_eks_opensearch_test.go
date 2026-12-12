@@ -344,6 +344,9 @@ func (suite *CustomEKSOpenSearchTestSuite) TestCustomEKSAndOpenSearch() {
 	// deploy the opensearch-client Job to test the connection
 	k8s.KubectlApply(suite.T(), openSearchKubectlOptions, "../../fixtures/opensearch-client.yml")
 	errJob := utils.WaitForJobCompletion(kubeClient, openSearchNamespace, "opensearch-client", 5*time.Minute, jobListOptions)
+	if errJob != nil {
+		suite.T().Log(utils.DescribeJob(kubeClient, openSearchNamespace, "opensearch-client"))
+	}
 	suite.Require().NoError(errJob)
 }
 

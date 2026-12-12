@@ -10,12 +10,14 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	"k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/watch"
 	"k8s.io/client-go/informers"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/cache"
 	"os/exec"
 	"sigs.k8s.io/aws-iam-authenticator/pkg/token"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -23,44 +25,109 @@ import (
 	batchv1 "k8s.io/api/batch/v1"
 )
 
-func WaitForJobCompletion(clientset *kubernetes.Clientset, namespace, jobName string, timeout time.Duration, listOptions metav1.ListOptions) error {
-	// Create a context
-	ctx := context.Background()
+// WaitForJobCompletion waits for the Job jobName to finish. It returns nil once the Job is
+// Complete, an error with the Job's failure reason as soon as it is Failed, and a timeout
+// error once timeout has elapsed in total.
+func WaitForJobCompletion(clientset kubernetes.Interface, namespace, jobName string, timeout time.Duration, listOptions metav1.ListOptions) error {
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
+	defer cancel()
 
 	// Watch for job events
-	watch, err := clientset.BatchV1().Jobs(namespace).Watch(ctx, listOptions)
+	watcher, err := clientset.BatchV1().Jobs(namespace).Watch(ctx, listOptions)
 	if err != nil {
 		return fmt.Errorf("error creating watcher: %v", err)
 	}
-	defer watch.Stop()
+	defer watcher.Stop()
 
 	// Channel to receive events
-	eventChan := watch.ResultChan()
+	eventChan := watcher.ResultChan()
 
 	// Loop to wait for job completion
 	for {
 		select {
-		case event := <-eventChan:
+		case event, ok := <-eventChan:
+			if !ok {
+				if ctx.Err() != nil {
+					return fmt.Errorf("timeout: job %s did not complete after %v", jobName, timeout)
+				}
+				return fmt.Errorf("watch on job %s closed before the job finished", jobName)
+			}
+			if event.Type == watch.Error {
+				return fmt.Errorf("watch on job %s failed: %v", jobName, errors.FromObject(event.Object))
+			}
 			job, ok := event.Object.(*batchv1.Job)
 			if !ok {
 				return fmt.Errorf("unexpected event received: %v", event)
 			}
-			if job.Name == jobName {
-				// Check if the job has completed
-				if job.Status.CompletionTime != nil {
-					// The job has completed, check if it succeeded
-					// The job has completed, check if it succeeded
-					if job.Status.Succeeded == 1 {
-						return nil // Job completed successfully
-					} else {
-						return fmt.Errorf("job completed with errors")
-					}
+			if job.Name != jobName {
+				continue
+			}
+			// CompletionTime is only set on success, so a failed Job is detected by its condition
+			for _, condition := range job.Status.Conditions {
+				if condition.Status != corev1.ConditionTrue {
+					continue
+				}
+				switch condition.Type {
+				case batchv1.JobComplete:
+					return nil
+				case batchv1.JobFailed:
+					return fmt.Errorf("job %s failed: %s: %s", jobName, condition.Reason, condition.Message)
 				}
 			}
-		case <-time.After(timeout):
-			return fmt.Errorf("timeout: job did not complete after %v minutes", timeout)
+		case <-ctx.Done():
+			return fmt.Errorf("timeout: job %s did not complete after %v", jobName, timeout)
 		}
 	}
+}
+
+// DescribeJob returns the conditions of the Job jobName and the status, events and logs of
+// its pods, so that a failed Job can be explained once the cluster is destroyed.
+func DescribeJob(clientset kubernetes.Interface, namespace, jobName string) string {
+	ctx := context.Background()
+	var b strings.Builder
+
+	job, err := clientset.BatchV1().Jobs(namespace).Get(ctx, jobName, metav1.GetOptions{})
+	if err != nil {
+		fmt.Fprintf(&b, "job %s/%s: %v\n", namespace, jobName, err)
+	} else {
+		fmt.Fprintf(&b, "job %s/%s: active=%d succeeded=%d failed=%d\n", namespace, jobName, job.Status.Active, job.Status.Succeeded, job.Status.Failed)
+		for _, condition := range job.Status.Conditions {
+			fmt.Fprintf(&b, "  condition %s=%s reason=%s message=%s\n", condition.Type, condition.Status, condition.Reason, condition.Message)
+		}
+	}
+
+	pods, err := clientset.CoreV1().Pods(namespace).List(ctx, metav1.ListOptions{LabelSelector: batchv1.JobNameLabel + "=" + jobName})
+	if err != nil {
+		fmt.Fprintf(&b, "pods of job %s: %v\n", jobName, err)
+		return b.String()
+	}
+	for _, pod := range pods.Items {
+		fmt.Fprintf(&b, "pod %s: phase=%s reason=%s message=%s\n", pod.Name, pod.Status.Phase, pod.Status.Reason, pod.Status.Message)
+		for _, status := range pod.Status.ContainerStatuses {
+			if terminated := status.State.Terminated; terminated != nil {
+				fmt.Fprintf(&b, "  container %s terminated: exitCode=%d reason=%s\n", status.Name, terminated.ExitCode, terminated.Reason)
+			} else if waiting := status.State.Waiting; waiting != nil {
+				fmt.Fprintf(&b, "  container %s waiting: reason=%s message=%s\n", status.Name, waiting.Reason, waiting.Message)
+			}
+		}
+
+		events, err := clientset.CoreV1().Events(namespace).List(ctx, metav1.ListOptions{FieldSelector: "involvedObject.name=" + pod.Name})
+		if err != nil {
+			fmt.Fprintf(&b, "  events: %v\n", err)
+		} else {
+			for _, event := range events.Items {
+				fmt.Fprintf(&b, "  event %s %s: %s\n", event.Type, event.Reason, event.Message)
+			}
+		}
+
+		logs, err := clientset.CoreV1().Pods(namespace).GetLogs(pod.Name, &corev1.PodLogOptions{}).DoRaw(ctx)
+		if err != nil {
+			fmt.Fprintf(&b, "  logs: %v\n", err)
+		} else {
+			fmt.Fprintf(&b, "  logs:\n%s\n", logs)
+		}
+	}
+	return b.String()
 }
 
 func CreateIfNotExistsNamespace(t *testing.T, kubeCtlOptions *k8s.KubectlOptions, namespace string) {
