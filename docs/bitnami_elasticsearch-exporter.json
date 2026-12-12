@@ -181,6 +181,10 @@
     {
       "version": "1.11.0-debian-12-r22",
       "newDigest": "sha256:35ed5e5decfe6eb19fd6bc4d2d5748a29cc68d7aa75cd82d3cb5d97f14da5184"
+    },
+    {
+      "version": "1.11.0-debian-12-r23",
+      "newDigest": "sha256:be2dc32597f723881ed4ec4154ca5c9862e262b2c64a74429f48edc9ed921548"
     }
   ]
 }
