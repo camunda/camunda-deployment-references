@@ -23,20 +23,21 @@ func newJob(name string, conditions ...batchv1.JobCondition) *batchv1.Job {
 	}
 }
 
-// newWatchedClientset returns a clientset whose Job watch is fed by the returned FakeWatcher.
-func newWatchedClientset() (*fake.Clientset, *watch.FakeWatcher) {
-	clientset := fake.NewSimpleClientset()
-	watcher := watch.NewFakeWithChanSize(100, false)
+// newWatchedClientset returns a clientset whose Job watch is fed by the returned watcher.
+// The race-free watcher ignores events sent after WaitForJobCompletion stopped it.
+func newWatchedClientset() (*fake.Clientset, *watch.RaceFreeFakeWatcher) {
+	clientset := fake.NewClientset()
+	watcher := watch.NewRaceFreeFake()
 	clientset.PrependWatchReactor("jobs", func(action k8stesting.Action) (bool, watch.Interface, error) {
 		return true, watcher, nil
 	})
 	return clientset, watcher
 }
 
-func waitForTestJob(clientset *fake.Clientset, timeout time.Duration) (error, time.Duration) {
+func waitForTestJob(clientset *fake.Clientset, timeout time.Duration) (time.Duration, error) {
 	start := time.Now()
 	err := WaitForJobCompletion(clientset, testNamespace, "client", timeout, metav1.ListOptions{LabelSelector: "app=client"})
-	return err, time.Since(start)
+	return time.Since(start), err
 }
 
 func TestWaitForJobCompletionComplete(t *testing.T) {
@@ -44,7 +45,7 @@ func TestWaitForJobCompletionComplete(t *testing.T) {
 	watcher.Add(newJob("client"))
 	watcher.Modify(newJob("client", batchv1.JobCondition{Type: batchv1.JobComplete, Status: corev1.ConditionTrue}))
 
-	if err, _ := waitForTestJob(clientset, 5*time.Second); err != nil {
+	if _, err := waitForTestJob(clientset, 5*time.Second); err != nil {
 		t.Fatalf("expected a completed job to return nil, got %v", err)
 	}
 }
@@ -58,7 +59,7 @@ func TestWaitForJobCompletionFailedFast(t *testing.T) {
 		batchv1.JobCondition{Type: batchv1.JobFailed, Status: corev1.ConditionTrue, Reason: "BackoffLimitExceeded", Message: "Job has reached the specified backoff limit"},
 	))
 
-	err, elapsed := waitForTestJob(clientset, 5*time.Second)
+	elapsed, err := waitForTestJob(clientset, 5*time.Second)
 	if err == nil || !strings.Contains(err.Error(), "BackoffLimitExceeded") {
 		t.Fatalf("expected an error naming BackoffLimitExceeded, got %v", err)
 	}
@@ -72,7 +73,7 @@ func TestWaitForJobCompletionIgnoresOtherJobs(t *testing.T) {
 	watcher.Modify(newJob("other", batchv1.JobCondition{Type: batchv1.JobFailed, Status: corev1.ConditionTrue}))
 	watcher.Modify(newJob("client", batchv1.JobCondition{Type: batchv1.JobComplete, Status: corev1.ConditionTrue}))
 
-	if err, _ := waitForTestJob(clientset, 5*time.Second); err != nil {
+	if _, err := waitForTestJob(clientset, 5*time.Second); err != nil {
 		t.Fatalf("expected the other job to be ignored, got %v", err)
 	}
 }
@@ -96,7 +97,7 @@ func TestWaitForJobCompletionTotalTimeout(t *testing.T) {
 	}()
 
 	timeout := 500 * time.Millisecond
-	err, elapsed := waitForTestJob(clientset, timeout)
+	elapsed, err := waitForTestJob(clientset, timeout)
 	if err == nil || !strings.Contains(err.Error(), "timeout") {
 		t.Fatalf("expected a timeout error, got %v", err)
 	}
@@ -110,7 +111,7 @@ func TestWaitForJobCompletionWatchClosed(t *testing.T) {
 	watcher.Add(newJob("client"))
 	watcher.Stop()
 
-	err, _ := waitForTestJob(clientset, 5*time.Second)
+	_, err := waitForTestJob(clientset, 5*time.Second)
 	if err == nil || !strings.Contains(err.Error(), "closed") {
 		t.Fatalf("expected an error for a closed watch, got %v", err)
 	}
@@ -120,7 +121,7 @@ func TestWaitForJobCompletionWatchError(t *testing.T) {
 	clientset, watcher := newWatchedClientset()
 	watcher.Error(&metav1.Status{Status: metav1.StatusFailure, Message: "too old resource version", Code: 410})
 
-	err, _ := waitForTestJob(clientset, 5*time.Second)
+	_, err := waitForTestJob(clientset, 5*time.Second)
 	if err == nil || !strings.Contains(err.Error(), "too old resource version") {
 		t.Fatalf("expected the watch error to be returned, got %v", err)
 	}
@@ -142,7 +143,7 @@ func TestDescribeJob(t *testing.T) {
 	otherPod := &corev1.Pod{
 		ObjectMeta: metav1.ObjectMeta{Name: "unrelated", Namespace: testNamespace, Labels: map[string]string{batchv1.JobNameLabel: "other"}},
 	}
-	clientset := fake.NewSimpleClientset([]runtime.Object{job, pod, otherPod}...)
+	clientset := fake.NewClientset([]runtime.Object{job, pod, otherPod}...)
 
 	report := DescribeJob(clientset, testNamespace, "client")
 	for _, want := range []string{"failed=1", "condition Failed=True reason=BackoffLimitExceeded", "pod client-abcde: phase=Failed", "exitCode=1", "logs:"} {
