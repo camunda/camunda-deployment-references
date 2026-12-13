@@ -12,7 +12,7 @@ jobs:
         permissions:
             contents: read
             id-token: write # required for Vault JWT login
-        uses: camunda/infraex-common-config/.github/workflows/lint-global.yml@92301ef33f48ceffc280dfa389b20863917cb5fa # 3.0.21
+        uses: camunda/infraex-common-config/.github/workflows/lint-global.yml@85edbf6e53b7af086d25b705be7192142c06ab35 # 3.0.24
         with:
             # Runs Renovate over the repository and fails on an annotation it reads and then
             # drops as unusable -- a dependency that looks tracked and can never be updated.
