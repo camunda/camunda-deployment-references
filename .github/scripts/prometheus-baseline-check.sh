@@ -179,7 +179,7 @@ selftest() {
         { echo "selftest failed: no completed jobs" >&2; exit 1; }
     # A stubbed `aws` that drains stdin, like the Session Manager plugin can, must not
     # make collect_rates lose queries.
-    # shellcheck disable=SC2329 # invoked by prom_query
+    # shellcheck disable=SC2317,SC2329 # invoked indirectly by prom_query; SC2317 is the pre-0.10 code
     aws() {
         case "$*" in
         *list-tasks*) echo "task-1" ;;
