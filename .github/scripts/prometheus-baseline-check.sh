@@ -94,14 +94,15 @@ collect_rates() {
     for attempt in $(seq 1 "${ATTEMPTS}"); do
         out=""
         missing=""
-        while IFS='|' read -r name promql; do
+        # fd 3, not stdin: `aws ecs execute-command` (Session Manager plugin) may drain stdin.
+        while IFS='|' read -r -u 3 name promql; do
             value=$(prom_query "${promql}" | vector_value || true)
             if [[ -z "${value}" ]]; then
                 missing="${missing} ${name}"
             else
                 out+="${name}=${value}"$'\n'
             fi
-        done < <(baseline_queries)
+        done 3< <(baseline_queries)
         if [[ -z "${missing}" ]]; then
             printf '%s' "${out}"
             return 0
@@ -176,6 +177,18 @@ selftest() {
         { echo "selftest failed: creation too high" >&2; exit 1; }
     ! evaluate 10 >/dev/null <<<$'process_instances_created=10\njobs_completed=0' ||
         { echo "selftest failed: no completed jobs" >&2; exit 1; }
+    # A stubbed `aws` that drains stdin, like the Session Manager plugin can, must not
+    # make collect_rates lose queries.
+    # shellcheck disable=SC2329 # invoked by prom_query
+    aws() {
+        case "$*" in
+        *list-tasks*) echo "task-1" ;;
+        *) cat >/dev/null && echo '{"status":"success","data":{"result":[{"metric":{},"value":[1,"1"]}]}}' ;;
+        esac
+    }
+    ATTEMPTS=1 RETRY_SECONDS=0 AWS_REGION=r ECS_CLUSTER=c PROMETHEUS_SERVICE=p PROMETHEUS_ENDPOINT=h:1:9090
+    assert_eq "stdin-draining exec keeps all queries" "$(collect_rates 2>/dev/null | grep -c '=1$')" "4"
+    unset -f aws
     echo "selftest ok"
 }
 
