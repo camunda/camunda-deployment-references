@@ -33,7 +33,7 @@ inputs:
         description: Version of the OpenShift to install
         required: true
         # renovate: datasource=custom.rosa-camunda depName=red-hat-openshift versioning=semver
-        default: 4.20.46
+        default: 4.20.49
     replicas:
         description: Number of replicas for the ROSA cluster (empty will fallback on default value of the module)
         default: ''
@@ -113,7 +113,7 @@ runs:
               fetch-depth: 0
 
         - name: Install asdf tools with cache for the project
-          uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@92301ef33f48ceffc280dfa389b20863917cb5fa # 3.0.21
+          uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@85edbf6e53b7af086d25b705be7192142c06ab35 # 3.0.24
 
         # TODO: when available on asdf, migrate this to it
         - name: Install ROSA CLI

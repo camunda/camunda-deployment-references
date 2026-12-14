@@ -24,7 +24,7 @@ delta 0.18.2
 # renovate: datasource=github-tags depName=eksctl-io/eksctl
 eksctl 0.225.0
 
-golang 1.27.4
+golang 1.27.5
 
 # renovate: datasource=github-tags depName=fullstorydev/grpcurl
 grpcurl 1.9.4
@@ -39,7 +39,7 @@ just 1.48.1
 # renovate: datasource=github-tags depName=kubernetes-sigs/kind
 kind 0.31.0
 
-kubectl 1.35.11
+kubectl 1.35.12
 
 kustomize 5.8.3 # used by the tests
 
@@ -48,7 +48,7 @@ mkcert 1.4.4
 
 pre-commit 4.5.1
 
-python 3.14.10
+python 3.14.11
 
 shellcheck 0.11.0
 
