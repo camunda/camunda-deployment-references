@@ -188,7 +188,7 @@ All reusable CI logic lives in `.github/actions/`. Each action has:
   # Wrong
   uses: actions/checkout@v4
   ```
-- **All secrets come from Vault** — never GitHub Secrets or hardcoded values. CI secrets live under `secret/data/products/smx/ci/`, one path per credential, read with the Vault role `github-actions-smx-ci`.
+- **All secrets come from Vault** — never GitHub Secrets or hardcoded values. CI secrets live under `secret/data/products/smx/ci/`, one path per credential, read with the Vault role `github-actions-smx-ci`. Two InfraEx paths stay and are read with `github-actions-smx-infra-extras-ci`: the wildcard certificates (`kubernetes-wildcard-certificate`) and the Broadcom registry credentials (`internal_bitnami_artifact_image_versions.yml`).
 - **AWS uses no stored key.** `aws-configure-cli` assumes the IAM role `smx-github-actions-ci` with the GitHub OIDC token, so the job needs `id-token: write`.
 
 ## PR Automation

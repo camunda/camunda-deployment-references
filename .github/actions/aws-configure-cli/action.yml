@@ -31,7 +31,7 @@ runs:
               if [ -n "${SESSION_POLICY}" ]; then
                   policy_args=(--policy "${SESSION_POLICY}")
               fi
-              read -r key_id secret_key session_token < <(aws sts assume-role-with-web-identity \
+              read -r key_id secret_key session_token < <(env -u AWS_PROFILE -u AWS_DEFAULT_PROFILE aws sts assume-role-with-web-identity \
                   --region "${INPUTS_AWS_REGION}" \
                   --role-arn "${ROLE_ARN}" \
                   --role-session-name "gha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
