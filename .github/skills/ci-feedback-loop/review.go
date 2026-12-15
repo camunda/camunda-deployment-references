@@ -142,7 +142,7 @@ func currentBranchPR() (int, error) {
 	return strconv.Atoi(strings.TrimSpace(string(out)))
 }
 
-// backportsOf finds the sibling backport PRs of one seed. The backport action
+// backportsOf finds the sibling backport PRs of one seed. The backport skill
 // writes "Backport of #<n>" into each backport body, so the body is the reliable
 // signal; a title search would match unrelated backports repo-wide.
 func backportsOf(repo string, seed int) ([]int, error) {

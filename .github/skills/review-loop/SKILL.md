@@ -20,7 +20,7 @@ ready for human review — **without ever merging it**.
 ## When to use
 
 - The user wants a hands-off "get this PR reviewed and green" cycle.
-- A change spans a main PR + one or more `backport-*-to-stable/*` PRs that must stay in sync.
+- A change spans a main PR + one or more `backport-*-to-stable/*` PRs that must stay in sync. Create the backports with the `backport` skill first.
 
 ## Prerequisites
 
