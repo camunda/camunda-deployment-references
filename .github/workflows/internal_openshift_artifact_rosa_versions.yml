@@ -40,7 +40,7 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
@@ -114,7 +114,7 @@ jobs:
             - name: Import the SMX - Misc App key from Vault
               id: app-key
               if: github.event_name != 'pull_request'
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}

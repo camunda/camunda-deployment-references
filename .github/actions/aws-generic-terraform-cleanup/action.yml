@@ -158,7 +158,7 @@ runs:
 
         - name: Install CLI tools from OpenShift Mirror
           if: ${{ inputs.openshift == 'true' }}
-          uses: camunda/infraex-common-config/.github/actions/install-oc@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
+          uses: camunda/infraex-common-config/.github/actions/install-oc@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
           with:
               version: ${{ inputs.openshift-version }}
 
