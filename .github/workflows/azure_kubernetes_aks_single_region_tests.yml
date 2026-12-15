@@ -481,8 +481,8 @@ jobs:
                       secret/data/products/smx/ci/azure AZURE_TENANT_ID;
                       secret/data/products/smx/ci/azure AZURE_SUBSCRIPTION_ID;
                       secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
-                      secret/data/products/smx/ci/camunda-registry MACHINE_USR;
-                      secret/data/products/smx/ci/camunda-registry MACHINE_PWD;
+                      secret/data/products/smx/ci/harbor-readonly username | HARBOR_READONLY_USERNAME;
+                      secret/data/products/smx/ci/harbor-readonly password | HARBOR_READONLY_PASSWORD;
 
 
             - name: 🚢 Retrieve environment variables from outputs
@@ -820,8 +820,8 @@ jobs:
                     # https://docs.camunda.io/docs/self-managed/installation-methods/helm/configure/registry-and-images/install-bitnami-enterprise-images/#step-1-create-a-kubernetes-registry-secret
                     kubectl create secret docker-registry registry-camunda-cloud \
                         --docker-server=registry.camunda.cloud \
-                        --docker-username="${{ steps.secrets.outputs.MACHINE_USR }}" \
-                        --docker-password="${{ steps.secrets.outputs.MACHINE_PWD }}" \
+                        --docker-username="${{ steps.secrets.outputs.HARBOR_READONLY_USERNAME }}" \
+                        --docker-password="${{ steps.secrets.outputs.HARBOR_READONLY_PASSWORD }}" \
                         --namespace="$CAMUNDA_NAMESPACE"
 
                     # Create identity integration secret for keycloak-operator auth
