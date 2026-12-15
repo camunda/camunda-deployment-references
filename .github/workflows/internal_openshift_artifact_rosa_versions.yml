@@ -45,11 +45,11 @@ jobs:
                   url: ${{ secrets.VAULT_ADDR }}
                   method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common RH_OPENSHIFT_TOKEN;
+                      secret/data/products/smx/ci/openshift RH_OPENSHIFT_TOKEN;
 
             - name: Switch to gh-pages branch
               run: |
@@ -120,12 +120,12 @@ jobs:
                   url: ${{ secrets.VAULT_ADDR }}
                   method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common GITHUB_APP_ID;
-                      secret/data/products/infrastructure-experience/ci/common GITHUB_APP_PRIVATE_KEY;
+                      secret/data/products/smx/ci/github-app-smx-misc GITHUB_APP_ID;
+                      secret/data/products/smx/ci/github-app-smx-misc GITHUB_APP_PRIVATE_KEY;
 
             - name: Generate the gh-pages token
               id: app-token

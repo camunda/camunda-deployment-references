@@ -61,10 +61,6 @@ jobs:
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli
               with:
-                  vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 

@@ -68,13 +68,13 @@ jobs:
                   url: ${{ secrets.VAULT_ADDR }}
                   method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: true
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common AZURE_CLIENT_ID;
-                      secret/data/products/infrastructure-experience/ci/common AZURE_TENANT_ID;
-                      secret/data/products/infrastructure-experience/ci/common AZURE_SUBSCRIPTION_ID;
+                      secret/data/products/smx/ci/azure AZURE_CLIENT_ID;
+                      secret/data/products/smx/ci/azure AZURE_TENANT_ID;
+                      secret/data/products/smx/ci/azure AZURE_SUBSCRIPTION_ID;
 
             - name: Azure Login with OIDC
               uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0

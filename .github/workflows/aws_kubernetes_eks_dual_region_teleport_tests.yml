@@ -104,10 +104,6 @@ jobs:
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli
               with:
-                  vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
             - name: Set up Teleport
@@ -154,12 +150,29 @@ jobs:
                   url: ${{ secrets.VAULT_ADDR }}
                   method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
-                      secret/data/products/infrastructure-experience/ci/common AWS_ACCESS_KEY | S3_BACKUP_ACCESS_KEY;
-                      secret/data/products/infrastructure-experience/ci/common AWS_SECRET_KEY | S3_BACKUP_SECRET_KEY;
+                      secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
+
+            - name: Assume a session limited to the backup bucket
+              uses: ./.github/actions/aws-configure-cli
+              with:
+                  aws-profile: s3-backup
+                  aws-region: eu-central-1
+                  session-policy: >-
+                      {"Version": "2012-10-17", "Statement": [{"Effect": "Allow", "Action": "s3:*",
+                      "Resource": ["arn:aws:s3:::${{ env.BACKUP_BUCKET }}", "arn:aws:s3:::${{ env.BACKUP_BUCKET }}/*"]}]}
+
+            - name: Export the backup bucket session
+              id: s3-backup
+              run: |
+                  set -euo pipefail
+                  {
+                    echo "ACCESS_KEY=$(aws configure get aws_access_key_id --profile s3-backup)"
+                    echo "SECRET_KEY=$(aws configure get aws_secret_access_key --profile s3-backup)"
+                    echo "SESSION_TOKEN=$(aws configure get aws_session_token --profile s3-backup)"
+                  } >> "$GITHUB_OUTPUT"
 
             - name: Clean up Helm releases and ECK resources
               run: |
@@ -187,8 +200,9 @@ jobs:
             - name: Create namespaces and secrets
               id: create-namespaces
               env:
-                  AWS_SECRET_ACCESS_KEY_ES: ${{ steps.secrets.outputs.S3_BACKUP_SECRET_KEY }}
-                  AWS_ACCESS_KEY_ES: ${{ steps.secrets.outputs.S3_BACKUP_ACCESS_KEY }}
+                  AWS_SECRET_ACCESS_KEY_ES: ${{ steps.s3-backup.outputs.SECRET_KEY }}
+                  AWS_ACCESS_KEY_ES: ${{ steps.s3-backup.outputs.ACCESS_KEY }}
+                  AWS_SESSION_TOKEN_ES: ${{ steps.s3-backup.outputs.SESSION_TOKEN }}
               working-directory: ./aws/kubernetes/eks-dual-region/test
               run: |
                   set -euo pipefail
@@ -320,8 +334,8 @@ jobs:
               with:
                   encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
                   redact-values: |
-                      ${{ steps.secrets.outputs.S3_BACKUP_ACCESS_KEY }}
-                      ${{ steps.secrets.outputs.S3_BACKUP_SECRET_KEY }}
+                      ${{ steps.s3-backup.outputs.SECRET_KEY }}
+                      ${{ steps.s3-backup.outputs.SESSION_TOKEN }}
                   namespace: ${{ env.CAMUNDA_NAMESPACE_0 }}
                   artifact-suffix: cluster-0
 
@@ -331,8 +345,8 @@ jobs:
               with:
                   encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
                   redact-values: |
-                      ${{ steps.secrets.outputs.S3_BACKUP_ACCESS_KEY }}
-                      ${{ steps.secrets.outputs.S3_BACKUP_SECRET_KEY }}
+                      ${{ steps.s3-backup.outputs.SECRET_KEY }}
+                      ${{ steps.s3-backup.outputs.SESSION_TOKEN }}
                   namespace: ${{ env.CAMUNDA_NAMESPACE_1 }}
                   artifact-suffix: cluster-1
 
