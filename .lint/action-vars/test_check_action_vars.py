@@ -314,8 +314,8 @@ jobs:
         self.assertEqual(
             findings(
                 composite(
-                    """        - name: Backport
-          uses: korthout/backport-action@abc # v3
+                    """        - name: Template
+          uses: example/templating-action@abc # v3
           with:
               pull_description: |
                   Backport of #${pull_number} to `${target_branch}`.
