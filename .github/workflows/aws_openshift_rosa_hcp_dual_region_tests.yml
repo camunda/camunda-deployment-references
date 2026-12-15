@@ -158,7 +158,7 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
@@ -274,7 +274,7 @@ jobs:
 
             ## Write for matrix outputs workaround
             - name: Write matrix outputs
-              uses: camunda/infraex-common-config/.github/actions/matrix-outputs-write@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/matrix-outputs-write@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   matrix-step-name: ${{ github.job }}
                   matrix-key: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
@@ -352,13 +352,13 @@ jobs:
               uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@85edbf6e53b7af086d25b705be7192142c06ab35 # 3.0.24
 
             - name: Install CLI tools from OpenShift Mirror
-              uses: camunda/infraex-common-config/.github/actions/install-oc@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/install-oc@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   version: ${{ matrix.distro.version }}
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
@@ -889,7 +889,7 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               if: env.CLEANUP_CLUSTERS == 'true'
               with:
                   url: ${{ secrets.VAULT_ADDR }}
