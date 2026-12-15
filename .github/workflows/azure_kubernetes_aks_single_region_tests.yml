@@ -153,7 +153,7 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
@@ -178,7 +178,7 @@ jobs:
 
             - name: Azure Login with OIDC
               timeout-minutes: 10
-              uses: camunda/infraex-common-config/.github/actions/azure-login@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/azure-login@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   client-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
                   tenant-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
@@ -249,7 +249,7 @@ jobs:
               if: failure() && steps.create_cluster.outcome == 'failure'
               continue-on-error: true
               timeout-minutes: 10
-              uses: camunda/infraex-common-config/.github/actions/azure-login@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/azure-login@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   client-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
                   tenant-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
@@ -378,7 +378,7 @@ jobs:
             # Write for matrix outputs workaround
             - name: Write matrix outputs
               if: always()
-              uses: camunda/infraex-common-config/.github/actions/matrix-outputs-write@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/matrix-outputs-write@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   matrix-step-name: ${{ github.job }}
                   matrix-key: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
@@ -437,7 +437,7 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
@@ -493,7 +493,7 @@ jobs:
 
             - name: Azure Login with OIDC
               timeout-minutes: 10
-              uses: camunda/infraex-common-config/.github/actions/azure-login@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/azure-login@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   client-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
                   tenant-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
@@ -850,7 +850,7 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@cf0cf335977ced8d1401e168497e74289e8a552e # feat/vault-secrets-composite
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
@@ -864,7 +864,7 @@ jobs:
 
             - name: Azure Login with OIDC
               timeout-minutes: 10
-              uses: camunda/infraex-common-config/.github/actions/azure-login@22dea12882f57c4d83f9b3eef71feea1c1760f2d # feat/shared-composites
+              uses: camunda/infraex-common-config/.github/actions/azure-login@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
               with:
                   client-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_CLIENT_ID }}
                   tenant-id: ${{ fromJSON(steps.secrets.outputs.secrets).AZURE_TENANT_ID }}
