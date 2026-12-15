@@ -781,6 +781,9 @@ jobs:
 
             - name: 🏁 Install Camunda 8 using the generic/kubernetes helm chart procedure
               timeout-minutes: 10
+              env:
+                  HARBOR_READONLY_USERNAME: ${{ steps.secrets.outputs.HARBOR_READONLY_USERNAME }}
+                  HARBOR_READONLY_PASSWORD: ${{ steps.secrets.outputs.HARBOR_READONLY_PASSWORD }}
               run: |
                   set -euo pipefail
 
@@ -810,8 +813,8 @@ jobs:
                     # https://docs.camunda.io/docs/self-managed/installation-methods/helm/configure/registry-and-images/install-bitnami-enterprise-images/#step-1-create-a-kubernetes-registry-secret
                     kubectl create secret docker-registry registry-camunda-cloud \
                         --docker-server=registry.camunda.cloud \
-                        --docker-username="${{ steps.secrets.outputs.HARBOR_READONLY_USERNAME }}" \
-                        --docker-password="${{ steps.secrets.outputs.HARBOR_READONLY_PASSWORD }}" \
+                        --docker-username="${HARBOR_READONLY_USERNAME}" \
+                        --docker-password="${HARBOR_READONLY_PASSWORD}" \
                         --namespace="$CAMUNDA_NAMESPACE"
 
                     # Create identity integration secret for keycloak-operator auth
