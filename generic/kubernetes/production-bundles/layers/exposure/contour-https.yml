@@ -1,0 +1,59 @@
+---
+# One domain behind the Contour ingress with TLS from cert-manager (kubernetes.io/tls-acme)
+# and DNS from external-dns. Zeebe gRPC gets its own host, zeebe-${CAMUNDA_DOMAIN}.
+
+global:
+    host: ${CAMUNDA_DOMAIN}
+
+    compatibility:
+        nginx:
+            # No ingress-nginx here: the chart's nginx annotations are not needed.
+            renderAnnotations: false
+
+    ingress:
+        enabled: true
+        className: contour
+        tls:
+            enabled: true
+            secretName: camunda-c8-tls
+        annotations:
+            kubernetes.io/tls-acme: 'true'
+
+    identity:
+        auth:
+            webModeler:
+                redirectUrl: https://${CAMUNDA_DOMAIN}/modeler
+            optimize:
+                redirectUrl: https://${CAMUNDA_DOMAIN}/optimize
+
+identity:
+    contextPath: /managementidentity
+    fullURL: https://${CAMUNDA_DOMAIN}/managementidentity
+
+connectors:
+    contextPath: /connectors
+
+optimize:
+    contextPath: /optimize
+
+camundaHub:
+    contextPath: /modeler
+
+orchestration:
+    contextPath: /
+
+    ingress:
+        grpc:
+            enabled: true
+            className: contour
+            host: zeebe-${CAMUNDA_DOMAIN}
+            tls:
+                enabled: true
+                secretName: zeebe-c8-tls-grpc
+            annotations:
+                kubernetes.io/tls-acme: 'true'
+
+    service:
+        annotations:
+            # The gRPC upstream speaks cleartext HTTP/2 (h2c) behind Contour.
+            projectcontour.io/upstream-protocol.h2c: '26500'

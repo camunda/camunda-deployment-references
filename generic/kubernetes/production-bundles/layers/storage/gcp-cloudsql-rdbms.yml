@@ -1,0 +1,20 @@
+---
+# Secondary storage on Cloud SQL for PostgreSQL, private IP only (Terraform: db.tf of
+# gcp/kubernetes/gke-single-region-rdbms). Cloud SQL only accepts encrypted connections.
+# Optimize cannot run on it. The Camunda exporter is switched off by the
+# orchestration/no-camunda-exporter fragment.
+
+orchestration:
+    exporters:
+        rdbms:
+            enabled: true
+
+    data:
+        secondaryStorage:
+            type: rdbms
+            rdbms:
+                url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_ORCHESTRATION_NAME}?sslmode=require
+                username: ${DB_ORCHESTRATION_USERNAME}
+                secret:
+                    existingSecret: orchestration-postgres-secret
+                    existingSecretKey: password

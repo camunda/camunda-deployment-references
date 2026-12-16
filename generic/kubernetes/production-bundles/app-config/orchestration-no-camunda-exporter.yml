@@ -1,0 +1,7 @@
+---
+# Do not configure the built-in Camunda exporter from the secondary storage settings:
+# RDBMS storage uses the RDBMS exporter, dual-region declares one exporter per region.
+camunda:
+    data:
+        secondary-storage:
+            autoconfigure-camunda-exporter: false

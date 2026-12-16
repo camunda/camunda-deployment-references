@@ -1,0 +1,18 @@
+---
+# Secondary storage on Amazon Aurora PostgreSQL (RDBMS). Optimize cannot run on it.
+# The Camunda exporter is switched off by the orchestration/no-camunda-exporter fragment.
+
+orchestration:
+    exporters:
+        rdbms:
+            enabled: true
+
+    data:
+        secondaryStorage:
+            type: rdbms
+            rdbms:
+                url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_ORCHESTRATION_NAME}?sslmode=require
+                username: ${DB_ORCHESTRATION_USERNAME}
+                secret:
+                    existingSecret: orchestration-postgres-secret
+                    existingSecretKey: password

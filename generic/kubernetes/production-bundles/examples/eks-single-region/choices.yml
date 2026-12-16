@@ -1,0 +1,17 @@
+---
+# Find Your Architecture answers for the EKS example bundle: Amazon EKS in one region with
+# Amazon OpenSearch Service, Keycloak behind a TLS ingress, Connectors, Optimize and Camunda Hub,
+# finished data kept for weeks.
+graphVersion: 2
+choices:
+    platform: eks
+    regions: '1'
+    storage: search
+    signIn: keycloak
+    tls: https
+    connect: 'yes'
+    analyze: 'yes'
+    design: 'yes'
+    managementPlane: hub
+    retention: weeks
+    backup: none

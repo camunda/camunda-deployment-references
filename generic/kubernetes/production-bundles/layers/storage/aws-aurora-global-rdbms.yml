@@ -1,0 +1,24 @@
+---
+# Secondary storage on an Aurora Global Database, one JDBC URL for every region: the RDBMS
+# exporter has no multi-region mode, replication and writer failover are the database's
+# (terraform/clusters/database.tf, AWS Advanced JDBC Wrapper with the failover plugin in the URL).
+# The Camunda exporter is switched off by the orchestration/no-camunda-exporter fragment.
+
+orchestration:
+    exporters:
+        rdbms:
+            enabled: true
+
+    data:
+        secondaryStorage:
+            type: rdbms
+            rdbms:
+                aws:
+                    # IAM database authentication; keep it in step with the Terraform variable
+                    # database_iam_auth_enabled.
+                    enabled: false
+                url: ${CAMUNDA_RDBMS_URL}
+                username: ${CAMUNDA_RDBMS_USERNAME}
+                secret:
+                    existingSecret: camunda-rdbms-secret
+                    existingSecretKey: password

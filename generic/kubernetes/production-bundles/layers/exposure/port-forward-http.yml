@@ -1,0 +1,8 @@
+---
+# No ingress and no TLS: reach the applications through kubectl port-forward.
+# Not an exposure for production traffic.
+
+identity:
+    contextPath: /managementidentity
+    # Change the port if you forward Management Identity to another one.
+    fullURL: http://localhost:8080/managementidentity

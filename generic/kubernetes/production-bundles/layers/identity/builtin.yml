@@ -1,0 +1,11 @@
+---
+# Built-in sign-in of the Orchestration Cluster (basic authentication), without
+# Management Identity.
+
+global:
+    security:
+        authentication:
+            method: basic
+    identity:
+        auth:
+            enabled: false

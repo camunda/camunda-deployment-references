@@ -1,0 +1,12 @@
+---
+# Token audiences the Orchestration Cluster accepts from an external OIDC provider. Connectors
+# tokens are issued for the Connectors client. Spring replaces a list as a whole, so this is the
+# complete list the chart would otherwise build (client id and audience), plus Connectors.
+camunda:
+    security:
+        authentication:
+            oidc:
+                audiences:
+                    - ${CONNECTORS_CLIENT_ID}
+                    - ${ORCHESTRATION_CLIENT_ID}
+                    - ${RESOURCE_SERVER_IDENTIFIER}

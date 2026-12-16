@@ -1,0 +1,26 @@
+---
+# Management Identity and Camunda Hub databases on PostgreSQL clusters run by the CloudNativePG
+# operator in the namespace (generic/kubernetes/operator-based/postgresql: pg-identity, pg-hub).
+# The usernames are the owners the clusters bootstrap (postgresql-clusters.yml).
+
+identity:
+    externalDatabase:
+        enabled: true
+        host: pg-identity-rw
+        port: 5432
+        database: identity
+        username: identity
+        secret:
+            existingSecret: pg-identity-secret
+            existingSecretKey: password
+
+camundaHub:
+    restapi:
+        externalDatabase:
+            host: pg-hub-rw
+            port: 5432
+            database: hub
+            username: hub
+            secret:
+                existingSecret: pg-hub-secret
+                existingSecretKey: password

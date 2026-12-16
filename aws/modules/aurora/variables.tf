@@ -31,6 +31,12 @@ variable "instance_class" {
   description = "The instance type of the Aurora instances"
 }
 
+variable "global_cluster_identifier" {
+  type        = string
+  default     = null
+  description = "ID of an aws_rds_global_cluster this cluster belongs to. Leave null for a standalone cluster. Set it once the cluster has been attached to a global cluster, so that Terraform does not plan to detach it. Global databases do not support db.t3/db.t4g instance classes."
+}
+
 variable "num_instances" {
   default     = "1"
   description = "Number of instances"
@@ -151,4 +157,25 @@ variable "iam_roles_with_policies" {
 
   # By default, don't create any role and associated policies.
   default = []
+}
+
+variable "serverlessv2_scaling_configuration" {
+  type = object({
+    min_capacity = number
+    max_capacity = number
+  })
+  default     = null
+  description = "Aurora Serverless v2 capacity range in ACUs. Required when instance_class = db.serverless, ignored otherwise; null keeps a provisioned cluster unchanged."
+
+  validation {
+    condition = var.serverlessv2_scaling_configuration == null || try(
+      var.serverlessv2_scaling_configuration.min_capacity >= 0 &&
+      var.serverlessv2_scaling_configuration.max_capacity >= 1 &&
+      var.serverlessv2_scaling_configuration.max_capacity <= 256 &&
+      var.serverlessv2_scaling_configuration.min_capacity <= var.serverlessv2_scaling_configuration.max_capacity &&
+      var.serverlessv2_scaling_configuration.min_capacity * 2 == floor(var.serverlessv2_scaling_configuration.min_capacity * 2) &&
+      var.serverlessv2_scaling_configuration.max_capacity * 2 == floor(var.serverlessv2_scaling_configuration.max_capacity * 2),
+    false)
+    error_message = "serverlessv2_scaling_configuration needs 0 <= min_capacity <= max_capacity, 1 <= max_capacity <= 256, both in steps of 0.5 ACU."
+  }
 }

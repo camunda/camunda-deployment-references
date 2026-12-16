@@ -1,0 +1,153 @@
+---
+# Google GKE Domain Configuration for Camunda Platform (RDBMS variant)
+#
+# This is the base values file for Camunda components using RDBMS (PostgreSQL)
+# as the secondary storage instead of Elasticsearch.
+#
+# Auth provider configs are applied via overlays:
+# - Keycloak Operator: generic/kubernetes/operator-based/keycloak/camunda-keycloak-domain-values.yml
+# - OIDC: generic/kubernetes/single-region/helm-values/values-oidc.yml + values-oidc-domain.yml
+#
+# Differences from Elasticsearch variant:
+# - No Elasticsearch: the ECK operator overlay is not applied
+# - Optimize is disabled (requires Elasticsearch)
+# - Orchestration uses RDBMS secondary storage with Cloud SQL for PostgreSQL
+#
+
+global:
+    host: ${CAMUNDA_DOMAIN}
+    compatibility:
+        nginx:
+            # This deployment does not use ingress-nginx, so the chart's
+            # compatibility annotations are not needed. Removed in the next chart major.
+            renderAnnotations: false
+
+    ingress:
+        enabled: true
+        className: contour
+        tls:
+            enabled: true
+            secretName: camunda-c8-tls
+        annotations:
+            kubernetes.io/tls-acme: 'true'
+
+    security:
+        authentication:
+            method: oidc
+
+    identity:
+        auth:
+            enabled: true
+            webModeler:
+                redirectUrl: https://${CAMUNDA_DOMAIN}/modeler
+
+identity:
+    enabled: true
+    contextPath: /managementidentity
+    fullURL: https://${CAMUNDA_DOMAIN}/managementidentity
+
+    firstUser:
+        enabled: true
+        username: admin
+        email: admin@camunda.local
+        firstName: Admin
+        lastName: User
+        secret:
+            existingSecret: identity-secret-for-components
+            existingSecretKey: identity-first-user-password
+
+    externalDatabase:
+        enabled: true
+        host: ${DB_HOST}
+        port: ${DB_PORT}
+        username: ${DB_IDENTITY_USERNAME}
+        database: ${DB_IDENTITY_NAME}
+        secret:
+            existingSecret: identity-postgres-secret
+            existingSecretKey: password
+
+connectors:
+    contextPath: /connectors
+
+camundaHub:
+    enabled: false
+    contextPath: /modeler
+
+    restapi:
+        externalDatabase:
+            url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_WEBMODELER_NAME}?sslmode=require
+            username: ${DB_WEBMODELER_USERNAME}
+            secret:
+                existingSecret: webmodeler-postgres-secret
+                existingSecretKey: password
+
+        mail:
+            secret:
+                existingSecret: webmodeler-secret
+                existingSecretKey: smtp-password
+        # from-address is deprecated as a values key in chart 8.10 (removed in v16),
+        # so the sender address is supplied via unified configuration instead.
+        extraConfiguration:
+            - file: webmodeler-mail.yaml
+              content: |
+                  camunda:
+                    modeler:
+                      mail:
+                        from-address: changeme@example.com
+
+
+# Optimize requires Elasticsearch and is not available in RDBMS mode
+optimize:
+    enabled: false
+
+# RDBMS secondary storage configuration
+orchestration:
+    contextPath: /
+
+    exporters:
+        rdbms:
+            enabled: true
+    # Disable the inbuilt Camunda exporter via unified configuration. The values key
+    # orchestration.exporters.camunda.enabled is deprecated in chart 8.10 (removed in
+    # v16); it is a template toggle, so it is migrated to the equivalent app-config key.
+    extraConfiguration:
+        - file: orchestration-camunda-exporter.yaml
+          content: |
+              camunda:
+                data:
+                  secondary-storage:
+                    autoconfigure-camunda-exporter: false
+
+    data:
+        secondaryStorage:
+            type: rdbms
+            rdbms:
+                url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_ORCHESTRATION_NAME}?sslmode=require
+                username: ${DB_ORCHESTRATION_USERNAME}
+                secret:
+                    existingSecret: orchestration-postgres-secret
+                    existingSecretKey: password
+
+    security:
+        initialization:
+            defaultRoles:
+                admin:
+                    users:
+                        - admin
+
+    ingress:
+        grpc:
+            enabled: true
+            className: contour
+            host: zeebe-${CAMUNDA_DOMAIN}
+            tls:
+                enabled: true
+                secretName: zeebe-c8-tls-grpc
+            annotations:
+                kubernetes.io/tls-acme: 'true'
+
+    # Tell Contour the gRPC upstream (port 26500) speaks cleartext HTTP/2 (h2c).
+    # Required for Zeebe gRPC through the Contour ingress.
+    service:
+        annotations:
+            projectcontour.io/upstream-protocol.h2c: '26500'

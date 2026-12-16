@@ -1,0 +1,6 @@
+---
+# Sender of the e-mails Camunda Hub sends. The SMTP password comes from the webmodeler-secret.
+camunda:
+    modeler:
+        mail:
+            from-address: ${HUB_MAIL_FROM_ADDRESS}

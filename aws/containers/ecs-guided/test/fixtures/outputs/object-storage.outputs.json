@@ -1,0 +1,19 @@
+{
+  "backup_access_policy_arn": {
+    "sensitive": false,
+    "value": "arn:aws:iam::000000000000:policy/fixture-backup"
+  },
+  "backup_bucket_name": {
+    "sensitive": false,
+    "value": "fixture-000000000000-backup"
+  },
+  "lease_buckets": {
+    "sensitive": false,
+    "value": {
+      "zone-a": {
+        "access_policy_arn": "arn:aws:iam::000000000000:policy/fixture-lease-zone-a",
+        "bucket_name": "fixture-000000000000-lease-zone-a"
+      }
+    }
+  }
+}

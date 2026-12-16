@@ -10,6 +10,28 @@ rosa-orphan-inventory:
 rosa-orphan-inventory-selftest:
     ./scripts/inventory-rosa-installer-roles.sh selftest
 
+# Offline validation of the guided ECS reference and its bundle contract (no AWS).
+# Pass --all to type-check the bundle of every supported choice set.
+ecs-guided-validate *args:
+    ./aws/containers/ecs-guided/test/validate.sh {{args}}
+
+# Write the Terraform bundle of a choice set (a golden name of the contract or a JSON file).
+ecs-guided-bundle choices out="debug/bundles":
+    python3 aws/containers/ecs-guided/bundle/bundle.py render {{choices}} {{out}} --zip
+
+# Build the reference snapshot of the checked-out commit (the docs bundle generator's input) and verify it.
+reference-snapshot out="debug/reference-snapshot/out" *args:
+    python3 scripts/reference-snapshot/snapshot.py build {{out}} {{args}}
+    python3 scripts/reference-snapshot/snapshot.py verify {{out}}
+
+# Validate the reference snapshot: two builds byte-compared, checksums, every bundle, offline Terraform (no cloud).
+reference-snapshot-validate:
+    ./scripts/reference-snapshot/validate.sh
+
+# Build the release assets of a tagged reference snapshot (publishing is a separate step, see its README).
+reference-snapshot-release dist tag commit bundles *args:
+    python3 scripts/reference-snapshot/release.py build {{dist}} --tag {{tag}} --commit {{commit}} --expect-bundles {{bundles}} {{args}}
+
 # Launch a single test using go test in verbose mode
 aws-tf-modules-test-verbose testname: aws-tf-modules-install-tests-go-mod
     cd aws/modules/.test/src/ && go test -v --timeout=120m -p 1 -run {{testname}}

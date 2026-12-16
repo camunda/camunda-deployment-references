@@ -1,0 +1,365 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/camunda/camunda-deployment-references/generic/kubernetes/production-bundles/schema/catalog.schema.json",
+  "title": "Production configuration catalog",
+  "description": "Shape of catalog.yml. Referential rules (ids that must exist, layer boundaries, placeholders) are checked by tools/bundle.py check.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "apiVersion",
+    "kind",
+    "catalogVersion",
+    "camunda",
+    "graph",
+    "chart",
+    "images",
+    "choices",
+    "components",
+    "constraints",
+    "topologies",
+    "statuses",
+    "layers",
+    "appConfig",
+    "placeholders",
+    "targets"
+  ],
+  "properties": {
+    "apiVersion": { "const": "production-bundles.camunda.io/v1alpha1" },
+    "kind": { "const": "Catalog" },
+    "catalogVersion": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "camunda": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["minor", "channel"],
+      "properties": {
+        "minor": { "type": "string", "pattern": "^8\\.[0-9]+$" },
+        "channel": { "enum": ["next", "released"] }
+      }
+    },
+    "graph": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["version", "docs"],
+      "properties": {
+        "version": { "type": "integer" },
+        "docs": { "type": "string" }
+      }
+    },
+    "chart": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "version", "appVersion", "source"],
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" },
+        "appVersion": { "type": "string" },
+        "source": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repository", "commit", "path", "tree"],
+          "properties": {
+            "repository": { "type": "string", "pattern": "^https://" },
+            "commit": { "$ref": "#/$defs/gitObject" },
+            "path": { "type": "string" },
+            "tree": { "$ref": "#/$defs/gitObject" }
+          }
+        }
+      }
+    },
+    "images": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["component", "valuesPath", "repository", "tag", "digest"],
+        "properties": {
+          "component": { "$ref": "#/$defs/id" },
+          "valuesPath": { "$ref": "#/$defs/valuesPath" },
+          "repository": { "type": "string" },
+          "tag": { "type": "string" },
+          "digest": { "type": "string", "pattern": "^sha256:[0-9a-f]{64}$" }
+        }
+      }
+    },
+    "choices": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "uniqueItems": true,
+        "items": { "type": "string" }
+      }
+    },
+    "components": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "values", "when", "workloads"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "values": { "type": "string", "pattern": "^[a-zA-Z]+$" },
+          "when": { "$ref": "#/$defs/condition" },
+          "workloads": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["kind", "suffix"],
+              "properties": {
+                "kind": { "enum": ["Deployment", "StatefulSet"] },
+                "suffix": { "type": "string", "pattern": "^-" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "when", "require", "reason"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "when": { "$ref": "#/$defs/condition" },
+          "require": { "$ref": "#/$defs/condition" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "topologies": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "status"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "status": { "enum": ["validated", "unsupported"] },
+          "reason": { "type": "string" }
+        }
+      }
+    },
+    "statuses": {
+      "const": ["validated", "reference", "product"]
+    },
+    "layers": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "file", "derivedFrom"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z]+/[a-z0-9-]+$" },
+          "file": { "type": "string", "pattern": "^layers/.+\\.yml$" },
+          "derivedFrom": { "$ref": "#/$defs/repoPaths" }
+        }
+      }
+    },
+    "appConfig": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "component", "valuesPath", "file", "source", "derivedFrom"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z]+/[a-z0-9-]+$" },
+          "component": { "$ref": "#/$defs/id" },
+          "valuesPath": { "$ref": "#/$defs/valuesPath" },
+          "file": { "type": "string", "pattern": "^[a-z0-9-]+\\.yaml$" },
+          "source": { "type": "string", "pattern": "^app-config/.+\\.yml$" },
+          "derivedFrom": { "$ref": "#/$defs/repoPaths" },
+          "docs": { "type": "string", "pattern": "^https://" }
+        }
+      }
+    },
+    "placeholders": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/placeholderName" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["description", "example"],
+        "properties": {
+          "description": { "type": "string" },
+          "example": { "type": "string" }
+        }
+      }
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "$ref": "#/$defs/target" }
+    },
+    "notGenerated": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["graphReference", "match", "reason"],
+        "properties": {
+          "graphReference": { "$ref": "#/$defs/id" },
+          "match": { "$ref": "#/$defs/condition" },
+          "reason": { "type": "string" }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "gitObject": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "valuesPath": { "type": "string", "pattern": "^[a-zA-Z]+(\\.[a-zA-Z]+)*$" },
+    "placeholderName": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
+    "repoPaths": { "type": "array", "items": { "type": "string", "pattern": "^[a-z.][^ ]*$" } },
+    "condition": {
+      "description": "Choice id -> options; matches when every listed choice has one of its options.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 1,
+        "items": { "type": "string" }
+      }
+    },
+    "status": { "enum": ["validated", "reference", "product"] },
+    "notes": {
+      "description": "Shown in the bundle README; an object note only when its condition holds.",
+      "type": "array",
+      "items": {
+        "anyOf": [
+          { "type": "string" },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["when", "text"],
+            "properties": { "when": { "$ref": "#/$defs/condition" }, "text": { "type": "string" } }
+          }
+        ]
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "title",
+        "reference",
+        "graphReference",
+        "provider",
+        "status",
+        "match",
+        "options",
+        "topology",
+        "releases",
+        "placeholders",
+        "secrets",
+        "bundle"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "title": { "type": "string" },
+        "reference": { "type": "string" },
+        "graphReference": { "$ref": "#/$defs/id" },
+        "provider": { "enum": ["aws", "azure", "gcp", "generic"] },
+        "status": { "$ref": "#/$defs/status" },
+        "match": { "$ref": "#/$defs/condition" },
+        "ciMatrix": { "type": "string" },
+        "options": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "propertyNames": { "type": "string" },
+            "additionalProperties": { "$ref": "#/$defs/status" }
+          }
+        },
+        "refusals": { "type": "object", "additionalProperties": { "type": "string" } },
+        "notes": { "$ref": "#/$defs/notes" },
+        "securityNotes": { "$ref": "#/$defs/notes" },
+        "topology": { "$ref": "#/$defs/id" },
+        "releases": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "release", "namespace", "layers"],
+            "properties": {
+              "id": { "$ref": "#/$defs/id" },
+              "release": { "$ref": "#/$defs/id" },
+              "namespace": { "$ref": "#/$defs/id" },
+              "kubeContext": { "type": "string" },
+              "layers": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["layer"],
+                  "properties": {
+                    "layer": { "type": "string" },
+                    "when": { "$ref": "#/$defs/condition" }
+                  }
+                }
+              },
+              "appConfig": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": ["fragment"],
+                  "properties": {
+                    "fragment": { "type": "string" },
+                    "when": { "$ref": "#/$defs/condition" }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "placeholders": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/$defs/placeholderName" },
+          "additionalProperties": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["kind"],
+            "properties": {
+              "kind": { "enum": ["input", "terraform-output", "script-output"] },
+              "output": { "type": "string" },
+              "script": { "type": "string" }
+            }
+          }
+        },
+        "secrets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "keys", "createdBy"],
+            "properties": {
+              "name": { "$ref": "#/$defs/id" },
+              "keys": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+              "createdBy": { "type": "string" },
+              "note": { "type": "string" },
+              "when": { "$ref": "#/$defs/condition" }
+            }
+          }
+        },
+        "bundle": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["terraform", "files"],
+          "properties": {
+            "terraform": { "$ref": "#/$defs/repoPaths" },
+            "files": { "$ref": "#/$defs/repoPaths" }
+          }
+        }
+      }
+    }
+  }
+}

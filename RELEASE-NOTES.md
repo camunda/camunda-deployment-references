@@ -4,9 +4,24 @@
 
 Changes will appear here during the development cycle.
 
+### AWS ECS Fargate
+
+- Added a guided, composable reference architecture for Amazon ECS under `aws/containers/ecs-guided`: separate Terraform roots for the network, compute, secondary storage, object storage, exposure, identity, and Camunda stages, each taking the outputs of the stages before it as variables. The network stage accepts an existing VPC.
+- Added the management plane as stages: Management Identity and one Camunda Hub that connects to several Orchestration Clusters, plus the OIDC provider that they and the clusters sign in against.
+- Added a runbook and Terraform roots (`interconnect`, `global-database`) to grow a single-region deployment into two regions by adding a zone to the running cluster.
+- Added the `network` and `s3-bucket` modules. The `orchestration-cluster` module takes optional `zone`, `zones`, `lease_bucket_name`, and `lease_access_policy_arn` inputs, and the `aurora` module an optional `global_cluster_identifier`. The existing references keep their behavior.
+- The guided ECS stages can run without a backup bucket (`create_backup_bucket = false`) and on Aurora Serverless v2 (`db_instance_class = "db.serverless"` with `db_serverless_capacity`). The `aurora` and `aurora-global-member` modules take an optional `serverlessv2_scaling_configuration`; without it the existing references keep their behavior.
+- `compose.sh` connects a guided ECS cluster to the management plane: it wires the cluster's OIDC clients and registers the cluster with Camunda Hub (`CLUSTER_ID`, `OIDC_PROVIDER_OUTPUTS_FILE`, `CLUSTER_REGISTRATIONS_DIR`). Only clusters in the management plane's VPC are covered.
+- The guided ECS stages expose their images, default to the 8.11.0-alpha2 pre-release images, and commit their provider locks. `limit_access_to_cidrs` of the exposure stage is required.
+- Added `bundle/contract.json`, the supported and refused choices of a Terraform bundle of the guided ECS reference, with `bundle.py` and an offline validation (`just ecs-guided-validate`) that CI runs in the Terraform test workflow.
+
 ### AWS ECS Fargate and AWS EKS
 
 - ECS and EKS `aurora_settled_global()` waits until a global cluster member reports `IsWriter` before the failover reads the topology. Before, it could read a topology with no writer right after a global cluster membership change. Tune it with `AURORA_WRITER_TRIES` (default 12) and `AURORA_WRITER_POLL_SECONDS` (default 15) ([#3971](https://github.com/camunda/camunda-deployment-references/pull/3971)).
+
+### Reference snapshot
+
+- Added `scripts/reference-snapshot`: one deterministic snapshot per reference commit, the pinned input of the Find Your Architecture bundle generator in the docs. Its `manifest.json` lists every choice set of the guided ECS bundles and the Kubernetes production bundles, either resolved by their own generators into files by sha256 with the zip's sha256, or refused with the reasons. The reference tree vendors the third-party Terraform modules (VPC, EKS, KMS, IAM) at pinned upstream commits and adds provider locks to the Kubernetes roots, so a bundle needs no GitHub or registry module download. `SHA256SUMS` covers the artifacts, for checksum checks and a build attestation. `bundle.mjs` is the reference implementation for the docs. CI builds the snapshot twice, compares the bytes and validates every root offline; nothing is published yet. `release.py` prepares the release assets of a tag: a zip per bundle, which the docs link to directly, `docs-manifest.json` mapping every choice set to its asset or its refusal, and the full snapshot, all covered by `SHA256SUMS`; it creates a draft release only when asked. A Renovate bump of a vendored module (VPC, EKS, IAM, KMS) fails that CI step until the new version is pinned in `scripts/reference-snapshot/config.json` (`snapshot.py pin-vendor`).
 
 ### AWS ROSA HCP
 
@@ -16,7 +31,13 @@ Changes will appear here during the development cycle.
 
 ### Generic Kubernetes and local Kind
 
+- Added `generic/kubernetes/production-bundles` (`v1alpha1`): a catalog that maps Find Your Architecture answers to final merged Helm values for the EKS single-region, EKS single-region RDBMS, EKS dual-region and AKS single-region references, and a generator that bundles them with the reference Terraform, procedures, pinned chart and image digests, checksums and instructions. Application settings go into component `extraConfiguration`, and the generator refuses list merges that Helm would silently drop. The values are rendered by `helm template`, not deployed by CI yet. Example: `examples/eks-single-region`.
+- The production bundles cover every supported provider path: AKS RDBMS, ROSA single region (Elasticsearch and the CloudNativePG RDBMS declination, OpenShift Routes, SCC and service CA), ROSA dual-region (Submariner), EKS multi-region RDBMS (three releases, zone-aware partitioning, experimental) and the new GKE references. Choice sets no reference covers are refused with the product or reference constraint. One example per provider under `examples/`, regenerated with `tools/regenerate-examples.sh`. Still render-validated only.
 - Added `keycloak-grant-identity-admin-api.sh` to the operator-based Keycloak, run after the Camunda Helm install by the Kind deploy procedures and the AKS, EKS, ROSA and operator-based test workflows. It assigns the `kc-admin-api` client scope to Identity's `camunda-identity` client. Keycloak 26.8.2 requires it on the Admin REST API (CVE-2026-19688), and without it Management Identity stops at startup with HTTP 401 ([camunda/camunda#69230](https://github.com/camunda/camunda/issues/69230)).
+
+### Google Cloud
+
+- Added the Google GKE reference architectures `gcp/kubernetes/gke-single-region` (Elasticsearch in the cluster) and `gcp/kubernetes/gke-single-region-rdbms` (Cloud SQL for PostgreSQL as secondary storage), with the modules `gcp/modules/{network,gke,kms,postgres-db}`: a regional GKE cluster with private nodes, Workload Identity, Kubernetes Secrets encrypted with Cloud KMS and a control plane restricted to authorized networks, Cloud SQL with a private IP only, and Contour, cert-manager and external-dns on Cloud DNS. They are validated offline (`terraform validate`, tflint, trivy, checkov); no CI job deploys them yet.
 
 ### CI
 

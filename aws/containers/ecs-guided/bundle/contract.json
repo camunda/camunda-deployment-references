@@ -1,0 +1,247 @@
+{
+  "schema": "camunda-ecs-guided-contract/v1",
+  "description": "What a Terraform bundle of the guided ECS reference may contain: the choices it supports, the ones it refuses and why, and the stage variables each choice sets. The reference owns this file; a bundle generator reads it and does not duplicate its rules. bundle.py check validates it against the stages.",
+  "reference": {
+    "repository": "https://github.com/camunda/camunda-deployment-references",
+    "path": "aws/containers/ecs-guided",
+    "camunda_minor": "8.11",
+    "channel": "next",
+    "release": "pre-release",
+    "statement": "The default images are pre-releases of Camunda 8.11 (8.11.0-alpha2). No 8.11 release exists yet: pin released images for anything but a trial."
+  },
+  "support": {
+    "status": "preview",
+    "statement": "Reference architecture, not production-ready. The stages pass fmt, validate, tflint and mocked terraform test, and every bundle is type-checked offline. No stage set has been applied in AWS by CI yet.",
+    "validated": [
+      "terraform fmt, init -lockfile=readonly, validate and tflint of every stage",
+      "terraform test of every stage with mocked providers",
+      "every supported choice set renders, sets only declared variables and never overrides the wiring of compose.sh",
+      "golden bundles: checksums, offline type check of every stage with the generated tfvars, placeholder guard",
+      "reproducibility: the same contract, reference tree and choices give a byte-identical zip"
+    ],
+    "not_validated": [
+      "terraform plan or apply in AWS",
+      "runtime behaviour: sign-in, backups, Camunda Hub connecting to the clusters"
+    ]
+  },
+  "images": {
+    "orchestration_cluster": { "stage": "camunda", "variable": "orchestration_cluster_image", "minor": "8.11" },
+    "connectors": { "stage": "camunda", "variable": "connectors_image", "minor": "8.11" },
+    "hub": { "stage": "hub", "variable": "restapi_image", "minor": "8.11" },
+    "hub_websockets": { "stage": "hub", "variable": "websockets_image", "minor": "8.11" },
+    "management_identity": {
+      "stage": "management-identity",
+      "variable": "image",
+      "minor": "8.10",
+      "minor_exception": "No 8.11 image of Management Identity is published: the newest patched 8.10 runs next to Camunda Hub 8.11."
+    },
+    "oidc_provider": { "stage": "oidc-provider", "variable": "image", "minor": null }
+  },
+  "plans": {
+    "cluster": ["network", "compute", "object-storage", "storage", "exposure", "identity", "camunda"],
+    "management": ["network", "compute", "storage", "exposure", "oidc-provider", "management-identity", "hub"]
+  },
+  "choices": {
+    "regions": { "values": [1, 2, 3], "description": "Regions of the Orchestration Cluster" },
+    "vpc": { "values": ["create", "existing"], "description": "A new VPC, or yours" },
+    "database": {
+      "values": ["burstable", "provisioned", "serverless"],
+      "description": "Aurora PostgreSQL capacity: db.t3.medium, db.r6g.large, or Aurora Serverless v2"
+    },
+    "backup": { "values": ["create", "none"], "description": "A backup bucket, or no backup store" },
+    "tls": { "values": ["http", "https"], "description": "Plain HTTP, or HTTPS with your ACM certificate" },
+    "internal_load_balancer": {
+      "values": [true, false],
+      "description": "An internal load balancer for the brokers, so that a region can be added later without replacing the ECS service"
+    },
+    "identity": {
+      "values": ["basic", "oidc", "management-plane"],
+      "description": "Built-in users, your OIDC provider, or the OIDC provider of the management plane"
+    },
+    "management_plane": { "values": ["none", "deploy"], "description": "Deploy Camunda Hub and Management Identity" }
+  },
+  "refusals": [
+    {
+      "when": { "regions": [2, 3] },
+      "gaps": ["G6", "G7", "G8"],
+      "reason": "Two or more regions are a runbook (EVOLVE-DUAL.md), not a bundle: the steps are not all verified and there is no single command for them."
+    },
+    {
+      "when": { "management_plane": ["deploy"], "identity": ["basic", "oidc"] },
+      "gaps": ["G3"],
+      "reason": "With the management plane, the cluster signs in against the management plane's OIDC provider (identity = management-plane). A management plane with your own OIDC provider is not wired by compose.sh."
+    },
+    {
+      "when": { "management_plane": ["none"], "identity": ["management-plane"] },
+      "gaps": ["G3"],
+      "reason": "identity = management-plane needs the management plane."
+    },
+    {
+      "when": { "management_plane": ["deploy"], "tls": ["http"] },
+      "gaps": ["G3"],
+      "reason": "The OIDC provider of the management plane redirects to hostnames declared before it first starts: serve the management plane and the cluster with TLS on hostnames you control."
+    }
+  ],
+  "warnings": [
+    {
+      "when": { "database": ["burstable"] },
+      "text": "db.t3/db.t4g cannot join an Aurora Global Database: growing to a second region needs a resize first."
+    },
+    {
+      "when": { "backup": ["none"] },
+      "text": "Without a backup bucket the cluster has no backup store: no backup can be taken and nothing can be restored."
+    },
+    {
+      "when": { "tls": ["http"] },
+      "text": "Plain HTTP: credentials and tokens cross the network unencrypted. Use it for a trial only."
+    },
+    {
+      "when": { "management_plane": ["deploy"] },
+      "text": "Management Identity runs 8.10.7 next to Camunda Hub 8.11 (no 8.11 image exists), and its database lives on Aurora PostgreSQL 18, while the supported environments list 13 to 17 for it. Camunda Hub reaches only clusters in the management plane's VPC."
+    }
+  ],
+  "layouts": {
+    "cluster": {
+      "when": { "management_plane": ["none"] },
+      "configs": { "cluster": "cluster" },
+      "steps": [{ "plan": "cluster", "config": "cluster", "env": {} }]
+    },
+    "management": {
+      "when": { "management_plane": ["deploy"] },
+      "configs": { "management": "management", "cluster": "cluster" },
+      "env": { "CLUSTER_REGISTRATIONS_DIR": "./debug/registrations" },
+      "steps": [
+        { "plan": "management", "config": "management", "env": { "SKIP_STAGES": "hub" } },
+        {
+          "plan": "cluster",
+          "config": "cluster",
+          "skip": ["network"],
+          "env": {
+            "CLUSTER_ID": "main",
+            "STATE_KEY_PREFIX": "main/",
+            "WORK_DIR": "./debug/main",
+            "SKIP_STAGES": "network",
+            "NETWORK_OUTPUTS_FILE": "./debug/management/stages/network.outputs.json",
+            "OIDC_PROVIDER_OUTPUTS_FILE": "./debug/management/stages/oidc-provider.outputs.json"
+          }
+        },
+        { "plan": "management", "config": "management", "env": { "ONLY_STAGES": "hub" } }
+      ]
+    }
+  },
+  "placeholders": {
+    "PREFIX": { "description": "Name prefix of every resource of the cluster, unique in the account (for example camunda-prod).", "example": "camunda-prod" },
+    "MANAGEMENT_PREFIX": { "description": "Name prefix of every resource of the management plane, unique in the account.", "example": "camunda-mgmt" },
+    "AWS_REGION": { "description": "Region you deploy to.", "example": "eu-west-1" },
+    "ALLOWED_CIDR": { "description": "CIDR allowed to reach the load balancers, for example your office range. 0.0.0.0/0 opens them to the internet.", "example": "203.0.113.0/24" },
+    "VPC_ID": { "description": "ID of your VPC.", "example": "vpc-0123456789abcdef0" },
+    "VPC_CIDR": { "description": "Primary CIDR of your VPC.", "example": "10.0.0.0/16" },
+    "PRIVATE_SUBNET_ID_1": { "description": "Private subnet in the first availability zone.", "example": "subnet-0123456789abcdef1" },
+    "PRIVATE_SUBNET_ID_2": { "description": "Private subnet in the second availability zone.", "example": "subnet-0123456789abcdef2" },
+    "PRIVATE_SUBNET_ID_3": { "description": "Private subnet in the third availability zone.", "example": "subnet-0123456789abcdef3" },
+    "PUBLIC_SUBNET_ID_1": { "description": "Public subnet (route to an internet gateway) in the first availability zone.", "example": "subnet-0123456789abcdef4" },
+    "PUBLIC_SUBNET_ID_2": { "description": "Public subnet in the second availability zone.", "example": "subnet-0123456789abcdef5" },
+    "PUBLIC_SUBNET_ID_3": { "description": "Public subnet in the third availability zone.", "example": "subnet-0123456789abcdef6" },
+    "PRIVATE_ROUTE_TABLE_ID": { "description": "Route table of the private subnets.", "example": "rtb-0123456789abcdef0" },
+    "ACM_CERTIFICATE_ARN": { "description": "ACM certificate for PUBLIC_HOSTNAME, in the deployment region.", "example": "arn:aws:acm:eu-west-1:111111111111:certificate/00000000-0000-0000-0000-000000000000" },
+    "PUBLIC_HOSTNAME": { "description": "Hostname of the cluster; point its DNS at the load balancer after the apply.", "example": "camunda.example.com" },
+    "MANAGEMENT_ACM_CERTIFICATE_ARN": { "description": "ACM certificate for MANAGEMENT_HOSTNAME, in the deployment region.", "example": "arn:aws:acm:eu-west-1:111111111111:certificate/00000000-0000-0000-0000-000000000001" },
+    "MANAGEMENT_HOSTNAME": { "description": "Hostname of the management plane (OIDC provider, Management Identity, Camunda Hub).", "example": "manage.example.com" },
+    "OIDC_ISSUER_URI": { "description": "Issuer URI of your OIDC provider.", "example": "https://login.example.com/realms/camunda" },
+    "OIDC_TOKEN_URI": { "description": "Token endpoint of your OIDC provider.", "example": "https://login.example.com/realms/camunda/protocol/openid-connect/token" },
+    "OIDC_ORCHESTRATION_AUDIENCE": { "description": "Audience of the Orchestration Cluster API tokens.", "example": "orchestration-api" },
+    "OIDC_ORCHESTRATION_CLIENT_ID": { "description": "Client ID of the Orchestration Cluster.", "example": "orchestration" },
+    "OIDC_ORCHESTRATION_CLIENT_SECRET_ARN": { "description": "Secrets Manager ARN of that client's secret, never the secret itself.", "example": "arn:aws:secretsmanager:eu-west-1:111111111111:secret:orchestration-client-AbCdEf" },
+    "OIDC_CONNECTORS_CLIENT_ID": { "description": "Client ID of the Connectors.", "example": "connectors" },
+    "OIDC_CONNECTORS_CLIENT_SECRET_ARN": { "description": "Secrets Manager ARN of the Connectors client secret.", "example": "arn:aws:secretsmanager:eu-west-1:111111111111:secret:connectors-client-AbCdEf" },
+    "OIDC_ADMIN_CLAIM_VALUE": { "description": "Value of the username claim that makes a user an administrator.", "example": "admin@example.com" }
+  },
+  "variables": [
+    { "layout": "cluster", "stage": "*", "name": "prefix", "placeholder": "PREFIX", "comment": "Same prefix in every stage of the cluster." },
+    { "layout": "management", "stage": "*", "name": "prefix", "placeholder": "MANAGEMENT_PREFIX", "comment": "Same prefix in every stage of the management plane." },
+
+    { "layout": "cluster", "when": { "management_plane": ["none"], "vpc": ["create"] }, "stage": "network", "name": "cidr", "value": "10.190.0.0/16", "comment": "CIDR of the new VPC. Change it if it overlaps a network you peer with." },
+    { "layout": "management", "when": { "vpc": ["create"] }, "stage": "network", "name": "cidr", "value": "10.190.0.0/16", "comment": "CIDR of the new VPC, shared by the management plane and the cluster." },
+    { "layout": "@network", "when": { "vpc": ["existing"] }, "stage": "network", "name": "byo_vpc", "value": true, "comment": "Your VPC: the network stage creates nothing and validates these IDs." },
+    { "layout": "@network", "when": { "vpc": ["existing"] }, "stage": "network", "name": "vpc_id", "placeholder": "VPC_ID", "comment": "ID of your VPC." },
+    { "layout": "@network", "when": { "vpc": ["existing"] }, "stage": "network", "name": "vpc_cidr", "placeholder": "VPC_CIDR", "comment": "Primary CIDR of your VPC." },
+    { "layout": "@network", "when": { "vpc": ["existing"] }, "stage": "network", "name": "private_subnet_ids", "placeholder_list": ["PRIVATE_SUBNET_ID_1", "PRIVATE_SUBNET_ID_2", "PRIVATE_SUBNET_ID_3"], "comment": "Private subnets in three distinct availability zones." },
+    { "layout": "@network", "when": { "vpc": ["existing"] }, "stage": "network", "name": "public_subnet_ids", "placeholder_list": ["PUBLIC_SUBNET_ID_1", "PUBLIC_SUBNET_ID_2", "PUBLIC_SUBNET_ID_3"], "comment": "Subnets with a route to an internet gateway, for the load balancers." },
+    { "layout": "@network", "when": { "vpc": ["existing"] }, "stage": "network", "name": "private_route_table_ids", "placeholder_list": ["PRIVATE_ROUTE_TABLE_ID"], "comment": "Route tables of the private subnets." },
+
+    { "layout": "cluster", "stage": "object-storage", "name": "aws_region", "placeholder": "AWS_REGION", "comment": "Region of the buckets: the region you deploy to." },
+    { "layout": "cluster", "stage": "object-storage", "name": "zones", "value": ["zone-a"], "comment": "One node ID lease bucket per zone." },
+    { "layout": "cluster", "when": { "backup": ["none"] }, "stage": "object-storage", "name": "create_backup_bucket", "value": false, "comment": "No backup bucket: the cluster has no backup store, no backup can be taken and nothing can be restored." },
+
+    { "layout": "*", "when": { "database": ["burstable"] }, "stage": "storage", "name": "db_instance_class", "value": "db.t3.medium", "comment": "Burstable Aurora instance. db.t3/db.t4g cannot become an Aurora Global Database later." },
+    { "layout": "*", "when": { "database": ["provisioned"] }, "stage": "storage", "name": "db_instance_class", "value": "db.r6g.large", "comment": "Provisioned Aurora instance." },
+    { "layout": "*", "when": { "database": ["serverless"] }, "stage": "storage", "name": "db_instance_class", "value": "db.serverless", "comment": "Aurora Serverless v2." },
+    { "layout": "*", "when": { "database": ["serverless"] }, "stage": "storage", "name": "db_serverless_capacity", "value": { "min_capacity": 0.5, "max_capacity": 8 }, "comment": "Capacity range in ACUs (1 ACU is about 2 GiB of memory), at least 0.5." },
+    { "layout": "management", "stage": "storage", "name": "db_seed_iam_usernames", "value": [], "comment": "The management plane has no Orchestration Cluster of its own." },
+    {
+      "layout": "management",
+      "stage": "storage",
+      "name": "databases",
+      "value": {
+        "oidc_provider": { "database_name": "oidc_provider", "username": "oidc_provider", "auth": "password" },
+        "management_identity": { "database_name": "management_identity", "username": "management_identity" },
+        "camunda_hub": { "database_name": "camunda_hub", "username": "camunda_hub" }
+      },
+      "comment": "One database per component. The OIDC provider connects with a generated password stored in Secrets Manager, the others with IAM."
+    },
+
+    { "layout": "management", "stage": "compute", "name": "enable_management_plane", "value": true, "comment": "Opens the ports of the OIDC provider, Management Identity and Camunda Hub." },
+
+    { "layout": "*", "stage": "exposure", "name": "limit_access_to_cidrs", "placeholder_list": ["ALLOWED_CIDR"], "comment": "Who can reach the load balancers." },
+    { "layout": "cluster", "when": { "tls": ["https"] }, "stage": "exposure", "name": "alb_certificate_arn", "placeholder": "ACM_CERTIFICATE_ARN", "comment": "ACM certificate of the cluster's hostname." },
+    { "layout": "cluster", "when": { "tls": ["https"] }, "stage": "exposure", "name": "alb_public_hostname", "placeholder": "PUBLIC_HOSTNAME", "comment": "Hostname of the cluster; point its DNS at the load balancer after the apply." },
+    { "layout": "management", "stage": "exposure", "name": "alb_certificate_arn", "placeholder": "MANAGEMENT_ACM_CERTIFICATE_ARN", "comment": "ACM certificate of the management plane's hostname." },
+    { "layout": "management", "stage": "exposure", "name": "alb_public_hostname", "placeholder": "MANAGEMENT_HOSTNAME", "comment": "Hostname of the management plane; every login redirect is built from it." },
+    { "layout": "cluster", "when": { "internal_load_balancer": [true] }, "stage": "exposure", "name": "enable_raft_nlb", "value": true, "comment": "Internal load balancer for the brokers: a second region can join later without replacing the ECS service." },
+    { "layout": "cluster", "when": { "internal_load_balancer": [true] }, "stage": "camunda", "name": "enable_raft_listener", "value": true, "comment": "Registers the brokers on that load balancer." },
+
+    { "layout": "cluster", "when": { "identity": ["basic"] }, "stage": "identity", "name": "authentication_mode", "value": "basic", "comment": "Built-in users. Their passwords are generated and stored in Secrets Manager." },
+    { "layout": "cluster", "when": { "identity": ["oidc"] }, "stage": "identity", "name": "authentication_mode", "value": "oidc", "comment": "Your OIDC provider." },
+    {
+      "layout": "cluster",
+      "when": { "identity": ["oidc"] },
+      "stage": "identity",
+      "name": "external_oidc",
+      "placeholder_object": {
+        "issuer_uri": "OIDC_ISSUER_URI",
+        "token_uri": "OIDC_TOKEN_URI",
+        "orchestration_audience": "OIDC_ORCHESTRATION_AUDIENCE",
+        "orchestration_client_id": "OIDC_ORCHESTRATION_CLIENT_ID",
+        "orchestration_client_secret_arn": "OIDC_ORCHESTRATION_CLIENT_SECRET_ARN",
+        "connectors_client_id": "OIDC_CONNECTORS_CLIENT_ID",
+        "connectors_client_secret_arn": "OIDC_CONNECTORS_CLIENT_SECRET_ARN"
+      },
+      "comment": "Client secrets are Secrets Manager ARNs, never raw values."
+    },
+    { "layout": "cluster", "when": { "identity": ["oidc"] }, "stage": "identity", "name": "admin_claim_value", "placeholder": "OIDC_ADMIN_CLAIM_VALUE", "comment": "Claim value of the administrator." },
+
+    { "layout": "cluster", "stage": "camunda", "name": "zone", "value": "zone-a", "comment": "Zone of the brokers; they are named zone-a_0 .. zone-a_2." },
+    { "layout": "cluster", "stage": "camunda", "name": "zones", "value": [{ "name": "zone-a", "number_of_brokers": 3, "number_of_replicas": 3, "priority": 1000 }], "comment": "One zone, three brokers, replication factor 3." },
+    { "layout": "cluster", "stage": "camunda", "name": "orchestration_cluster_image", "image": "orchestration_cluster", "comment": "Image recorded in camunda-bundle.lock.json." },
+    { "layout": "cluster", "stage": "camunda", "name": "connectors_image", "image": "connectors", "comment": "Image recorded in camunda-bundle.lock.json." },
+
+    { "layout": "management", "stage": "oidc-provider", "name": "clusters", "value_template": { "main": { "base_url": "https://{PUBLIC_HOSTNAME}" } }, "comment": "The cluster that signs in against this provider, with the hostname it is served on. The realm is imported when the provider first starts." },
+    { "layout": "management", "stage": "oidc-provider", "name": "enable_camunda_hub", "value": true, "comment": "Registers the Camunda Hub client." },
+    { "layout": "management", "stage": "oidc-provider", "name": "image", "image": "oidc_provider", "comment": "Image recorded in camunda-bundle.lock.json." },
+    { "layout": "management", "stage": "management-identity", "name": "enable_hub_authorization", "value": true, "comment": "Declares the roles Camunda Hub asks about and grants them to the administrator." },
+    { "layout": "management", "stage": "management-identity", "name": "image", "image": "management_identity", "comment": "Image recorded in camunda-bundle.lock.json." },
+    { "layout": "management", "stage": "hub", "name": "restapi_image", "image": "hub", "comment": "Image recorded in camunda-bundle.lock.json." },
+    { "layout": "management", "stage": "hub", "name": "websockets_image", "image": "hub_websockets", "comment": "Image recorded in camunda-bundle.lock.json." }
+  ],
+  "matrix": { "combinations": 864, "supported": 120 },
+  "golden": {
+    "http-basic": { "regions": 1, "vpc": "create", "database": "burstable", "backup": "create", "tls": "http", "internal_load_balancer": true, "identity": "basic", "management_plane": "none" },
+    "byo-https-oidc": { "regions": 1, "vpc": "existing", "database": "provisioned", "backup": "create", "tls": "https", "internal_load_balancer": true, "identity": "oidc", "management_plane": "none" },
+    "serverless-no-backup": { "regions": 1, "vpc": "create", "database": "serverless", "backup": "none", "tls": "https", "internal_load_balancer": false, "identity": "basic", "management_plane": "none" },
+    "management-plane": { "regions": 1, "vpc": "create", "database": "provisioned", "backup": "create", "tls": "https", "internal_load_balancer": true, "identity": "management-plane", "management_plane": "deploy" }
+  },
+  "refused_examples": {
+    "two-regions": { "regions": 2, "vpc": "create", "database": "serverless", "backup": "none", "tls": "http", "internal_load_balancer": true, "identity": "basic", "management_plane": "deploy" },
+    "management-plane-own-oidc": { "regions": 1, "vpc": "create", "database": "provisioned", "backup": "create", "tls": "https", "internal_load_balancer": true, "identity": "oidc", "management_plane": "deploy" }
+  }
+}

@@ -1,5 +1,5 @@
 output "s3_bucket_name" {
-  value       = aws_s3_bucket.main.id
+  value       = local.lease_bucket_name
   description = "The name of the S3 bucket"
 }
 
@@ -41,4 +41,9 @@ output "management_service_connect" {
 output "log_group_name" {
   value       = aws_cloudwatch_log_group.orchestration_cluster_log_group.name
   description = "The name of the CloudWatch log group for the orchestration cluster"
+}
+
+output "environment_variable_names" {
+  value       = [for e in local.base_environment_variables : e.name]
+  description = "Names of the environment variables the module sets on the broker container (before var.environment_variables is merged). Useful to check what a stage overrides."
 }
