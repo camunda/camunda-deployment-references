@@ -2,7 +2,7 @@
 
 ## Description
 
-Assume the SMX CI role with the GitHub OIDC token and write its session to an AWS CLI profile
+Assume the SMX CI role with the GitHub OIDC token and write its session to an AWS CLI profile. The job needs `id-token: write`.
 
 ## Inputs
 
@@ -10,7 +10,6 @@ Assume the SMX CI role with the GitHub OIDC token and write its session to an AW
 | --- | --- | --- | --- |
 | `aws-profile` | <p>AWS CLI profile name</p> | `true` | `""` |
 | `aws-region` | <p>AWS region</p> | `true` | `""` |
-| `role-arn` | <p>IAM role to assume with the GitHub OIDC token. The job needs <code>id-token: write</code>.</p> | `false` | `arn:aws:iam::444804106854:role/smx-github-actions-ci` |
 | `session-policy` | <p>Inline IAM policy (JSON) that limits the session. Empty keeps the permissions of the role.</p> | `false` | `""` |
 
 
@@ -34,12 +33,6 @@ This action is a `composite` action.
     #
     # Required: true
     # Default: ""
-
-    role-arn:
-    # IAM role to assume with the GitHub OIDC token. The job needs `id-token: write`.
-    #
-    # Required: false
-    # Default: arn:aws:iam::444804106854:role/smx-github-actions-ci
 
     session-policy:
     # Inline IAM policy (JSON) that limits the session. Empty keeps the permissions of the role.
