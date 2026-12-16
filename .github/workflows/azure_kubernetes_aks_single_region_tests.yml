@@ -175,22 +175,18 @@ jobs:
                   url: ${{ secrets.VAULT_ADDR }}
                   method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common AZURE_CLIENT_ID;
-                      secret/data/products/infrastructure-experience/ci/common AZURE_TENANT_ID;
-                      secret/data/products/infrastructure-experience/ci/common AZURE_SUBSCRIPTION_ID;
-                      secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
+                      secret/data/products/smx/ci/azure AZURE_CLIENT_ID;
+                      secret/data/products/smx/ci/azure AZURE_TENANT_ID;
+                      secret/data/products/smx/ci/azure AZURE_SUBSCRIPTION_ID;
+                      secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
 
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli
               with:
-                  vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
@@ -488,20 +484,20 @@ jobs:
                   url: ${{ secrets.VAULT_ADDR }}
                   method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common DOCKERHUB_USER;
-                      secret/data/products/infrastructure-experience/ci/common DOCKERHUB_PASSWORD;
-                      secret/data/products/infrastructure-experience/ci/common CI_CAMUNDA_USER_TEST_CLIENT_ID;
-                      secret/data/products/infrastructure-experience/ci/common CI_CAMUNDA_USER_TEST_CLIENT_SECRET;
-                      secret/data/products/infrastructure-experience/ci/common AZURE_CLIENT_ID;
-                      secret/data/products/infrastructure-experience/ci/common AZURE_TENANT_ID;
-                      secret/data/products/infrastructure-experience/ci/common AZURE_SUBSCRIPTION_ID;
-                      secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
-                      secret/data/products/infrastructure-experience/ci/common MACHINE_USR;
-                      secret/data/products/infrastructure-experience/ci/common MACHINE_PWD;
+                      secret/data/products/smx/ci/dockerhub DOCKERHUB_USER;
+                      secret/data/products/smx/ci/dockerhub DOCKERHUB_PASSWORD;
+                      secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_ID;
+                      secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_SECRET;
+                      secret/data/products/smx/ci/azure AZURE_CLIENT_ID;
+                      secret/data/products/smx/ci/azure AZURE_TENANT_ID;
+                      secret/data/products/smx/ci/azure AZURE_SUBSCRIPTION_ID;
+                      secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
+                      secret/data/products/smx/ci/camunda-registry MACHINE_USR;
+                      secret/data/products/smx/ci/camunda-registry MACHINE_PWD;
 
 
             - name: 🚢 Retrieve environment variables from outputs
@@ -531,10 +527,6 @@ jobs:
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli
               with:
-                  vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
@@ -876,7 +868,6 @@ jobs:
               with:
                   vault-addr: ${{ secrets.VAULT_ADDR }}
                   vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
                   vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   camunda-version: ${{ steps.camunda-version.outputs.CAMUNDA_VERSION }}
                   camunda-domain: ${{ env.DOMAIN_NAME }}
@@ -977,14 +968,14 @@ jobs:
                   url: ${{ secrets.VAULT_ADDR }}
                   method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
-                      secret/data/products/infrastructure-experience/ci/common AZURE_CLIENT_ID;
-                      secret/data/products/infrastructure-experience/ci/common AZURE_TENANT_ID;
-                      secret/data/products/infrastructure-experience/ci/common AZURE_SUBSCRIPTION_ID;
+                      secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
+                      secret/data/products/smx/ci/azure AZURE_CLIENT_ID;
+                      secret/data/products/smx/ci/azure AZURE_TENANT_ID;
+                      secret/data/products/smx/ci/azure AZURE_SUBSCRIPTION_ID;
 
             - name: Azure Login with OIDC
               uses: azure/login@7184910d9eb2b1c5e48f7073824a90609bb9b6d6 # v2.3.1
@@ -999,10 +990,6 @@ jobs:
               uses: ./.github/actions/aws-configure-cli
               if: env.CLEANUP_CLUSTERS == 'true'
               with:
-                  vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 

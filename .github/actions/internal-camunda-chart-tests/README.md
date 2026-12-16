@@ -22,7 +22,6 @@ All C8 SM checks can be individually enabled/disabled via inputs.
 | `tests-c8-sm-checks-repo-path` | <p>Path to clone the c8-sm-checks repository</p> | `false` | `./.c8-sm-checks` |
 | `vault-addr` | <p>The URL of the Vault server</p> | `true` | `""` |
 | `vault-jwt-path` | <p>Vault JWT auth mount path, typically <code>secrets.VAULT_JWT_PATH</code>.</p> | `true` | `""` |
-| `vault-jwt-role` | <p>Vault JWT role, typically <code>secrets.VAULT_JWT_ROLE</code>. The job needs <code>id-token: write</code>.</p> | `true` | `""` |
 | `vault-jwt-audience` | <p>GitHub OIDC audience of the Vault JWT role, typically <code>secrets.VAULT_JWT_AUDIENCE</code>.</p> | `true` | `""` |
 | `camunda-version` | <p>The version of the Camunda to test</p> | `true` | `""` |
 | `camunda-domain` | <p>The domain to use for the tests</p> | `false` | `""` |
@@ -97,12 +96,6 @@ This action is a `composite` action.
 
     vault-jwt-path:
     # Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`.
-    #
-    # Required: true
-    # Default: ""
-
-    vault-jwt-role:
-    # Vault JWT role, typically `secrets.VAULT_JWT_ROLE`. The job needs `id-token: write`.
     #
     # Required: true
     # Default: ""

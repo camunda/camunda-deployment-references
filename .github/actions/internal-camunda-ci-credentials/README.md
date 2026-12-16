@@ -26,9 +26,8 @@ Outputs:
 | --- | --- | --- | --- |
 | `vault-addr` | <p>Vault address (typically secrets.VAULT_ADDR).</p> | `true` | `""` |
 | `vault-jwt-path` | <p>Vault JWT auth mount path, typically <code>secrets.VAULT_JWT_PATH</code>.</p> | `true` | `""` |
-| `vault-jwt-role` | <p>Vault JWT role, typically <code>secrets.VAULT_JWT_ROLE</code>. The job needs <code>id-token: write</code>.</p> | `true` | `""` |
 | `vault-jwt-audience` | <p>GitHub OIDC audience of the Vault JWT role, typically <code>secrets.VAULT_JWT_AUDIENCE</code>.</p> | `true` | `""` |
-| `vault-secret-path` | <p>Vault KV v2 data path holding the basic-auth credentials. Defaults to the shared <code>ci/common</code> secret already used by other workflows: its <code>CI_CAMUNDA_USER_TEST_CLIENT_ID</code> / <code>CI_CAMUNDA_USER_TEST_CLIENT_SECRET</code> keys are reused here as the Camunda basic-auth username/password (the chart provisions a local user matching them via the generated overlay values).</p> | `false` | `secret/data/products/infrastructure-experience/ci/common` |
+| `vault-secret-path` | <p>Vault KV v2 data path holding the basic-auth credentials. Defaults to the shared <code>ci/common</code> secret already used by other workflows: its <code>CI_CAMUNDA_USER_TEST_CLIENT_ID</code> / <code>CI_CAMUNDA_USER_TEST_CLIENT_SECRET</code> keys are reused here as the Camunda basic-auth username/password (the chart provisions a local user matching them via the generated overlay values).</p> | `false` | `secret/data/products/smx/ci/camunda-test-user` |
 
 
 ## Outputs
@@ -59,12 +58,6 @@ This action is a `composite` action.
     # Required: true
     # Default: ""
 
-    vault-jwt-role:
-    # Vault JWT role, typically `secrets.VAULT_JWT_ROLE`. The job needs `id-token: write`.
-    #
-    # Required: true
-    # Default: ""
-
     vault-jwt-audience:
     # GitHub OIDC audience of the Vault JWT role, typically `secrets.VAULT_JWT_AUDIENCE`.
     #
@@ -80,5 +73,5 @@ This action is a `composite` action.
     # user matching them via the generated overlay values).
     #
     # Required: false
-    # Default: secret/data/products/infrastructure-experience/ci/common
+    # Default: secret/data/products/smx/ci/camunda-test-user
 ```
