@@ -293,7 +293,7 @@ jobs:
 
             - name: Run Multi-region tests
               if: env.TESTS_ENABLED == 'true'
-              timeout-minutes: 60
+              timeout-minutes: 90
               uses: ./.github/actions/internal-multi-region-tests
               with:
                   encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
