@@ -2,10 +2,10 @@
 
 ## Prerequisites
 
-Install [asdf](https://asdf-vm.com/) and [just](https://github.com/casey/just), then:
+Install [just](https://github.com/casey/just), then:
 
 ```bash
-just install-tooling    # installs all tools from .tool-versions via asdf
+just install-tooling    # installs all tools from .tool-versions into ~/.camunda-tools/bin (add it to PATH)
 pre-commit install      # install git commit hooks
 ```
 

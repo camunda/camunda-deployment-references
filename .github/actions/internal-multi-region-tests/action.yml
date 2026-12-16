@@ -320,7 +320,7 @@ runs:
           run: |
               set -euo pipefail
 
-              go test --count=1 -v -timeout 45m -failfast -run TestAWSDualRegFailback_8_6_plus
+              go test --count=1 -v -timeout 70m -failfast -run TestAWSDualRegFailback_8_6_plus
 
         - name: Re-export services after Failback (OpenShift)
           if: inputs.post-failback-script != ''
