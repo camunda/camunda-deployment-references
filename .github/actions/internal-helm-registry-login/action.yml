@@ -12,7 +12,7 @@ inputs:
         description: Vault server URL
         required: true
     vault-jwt-path:
-        description: Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`.
+        description: 'Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`. The job needs `id-token: write`.'
         required: true
     vault-jwt-audience:
         description: GitHub OIDC audience of the Vault JWT role, typically `secrets.VAULT_JWT_AUDIENCE`.
