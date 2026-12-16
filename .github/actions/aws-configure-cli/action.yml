@@ -1,54 +1,53 @@
 ---
 name: Configure AWS CLI
-description: Import AWS Secrets from Vault and configure AWS CLI profile
+description: Assume the SMX CI role with the GitHub OIDC token and write its session to an AWS CLI profile
 # The official action do not support profiles
 
 inputs:
-    vault-addr:
-        description: The URL of the Vault server
-        required: true
-    vault-jwt-path:
-        description: Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`.
-        required: true
-    vault-jwt-role:
-        description: 'Vault JWT role, typically `secrets.VAULT_JWT_ROLE`. The job needs `id-token: write`.'
-        required: true
-    vault-jwt-audience:
-        description: GitHub OIDC audience of the Vault JWT role, typically `secrets.VAULT_JWT_AUDIENCE`.
-        required: true
     aws-profile:
         description: AWS CLI profile name
         required: true
     aws-region:
         description: AWS region
         required: true
+    role-arn:
+        description: 'IAM role to assume with the GitHub OIDC token. The job needs `id-token: write`.'
+        default: arn:aws:iam::444804106854:role/smx-github-actions-ci
+    session-policy:
+        description: Inline IAM policy (JSON) that limits the session. Empty keeps the permissions of the role.
+        default: ''
 
 runs:
     using: composite
     steps:
-        - name: Import Secrets from Vault
-          id: secrets
-          uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
-          with:
-              url: ${{ inputs.vault-addr }}
-              method: jwt
-              path: ${{ inputs.vault-jwt-path }}
-              role: ${{ inputs.vault-jwt-role }}
-              jwtGithubAudience: ${{ inputs.vault-jwt-audience }}
-              exportEnv: false
-              secrets: |
-                  secret/data/products/infrastructure-experience/ci/common AWS_ACCESS_KEY;
-                  secret/data/products/infrastructure-experience/ci/common AWS_SECRET_KEY;
-
-        - name: Add AWS CLI credentials to profile
+        - name: Assume the role and add the session to the profile
           shell: bash
           run: |
               set -euo pipefail
-              aws configure set aws_access_key_id "${AWS_ACCESS_KEY}" --profile "${INPUTS_AWS_PROFILE}"
-              aws configure set aws_secret_access_key "${AWS_SECRET_KEY}" --profile "${INPUTS_AWS_PROFILE}"
+              token=$(curl -fsS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+                  "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -r '.value')
+              echo "::add-mask::${token}"
+              policy_args=()
+              if [ -n "${SESSION_POLICY}" ]; then
+                  policy_args=(--policy "${SESSION_POLICY}")
+              fi
+              read -r key_id secret_key session_token < <(env -u AWS_PROFILE -u AWS_DEFAULT_PROFILE aws sts assume-role-with-web-identity \
+                  --region "${INPUTS_AWS_REGION}" \
+                  --role-arn "${ROLE_ARN}" \
+                  --role-session-name "gha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+                  --web-identity-token "${token}" \
+                  --duration-seconds 21600 \
+                  "${policy_args[@]}" \
+                  --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+                  --output text)
+              echo "::add-mask::${secret_key}"
+              echo "::add-mask::${session_token}"
+              aws configure set aws_access_key_id "${key_id}" --profile "${INPUTS_AWS_PROFILE}"
+              aws configure set aws_secret_access_key "${secret_key}" --profile "${INPUTS_AWS_PROFILE}"
+              aws configure set aws_session_token "${session_token}" --profile "${INPUTS_AWS_PROFILE}"
               aws configure set region "${INPUTS_AWS_REGION}" --profile "${INPUTS_AWS_PROFILE}"
           env:
-              AWS_ACCESS_KEY: ${{ steps.secrets.outputs.AWS_ACCESS_KEY }}
-              AWS_SECRET_KEY: ${{ steps.secrets.outputs.AWS_SECRET_KEY }}
+              ROLE_ARN: ${{ inputs.role-arn }}
+              SESSION_POLICY: ${{ inputs.session-policy }}
               INPUTS_AWS_PROFILE: ${{ inputs.aws-profile }}
               INPUTS_AWS_REGION: ${{ inputs.aws-region }}
