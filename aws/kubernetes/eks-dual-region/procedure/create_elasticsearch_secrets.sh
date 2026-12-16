@@ -25,9 +25,15 @@ create_secret() {
     local namespace=$2
     local secret_name=$3
 
+    local session_args=()
+    if [ -n "${AWS_SESSION_TOKEN_ES:-}" ]; then
+        session_args=(--from-literal=s3.client.camunda.session_token="$AWS_SESSION_TOKEN_ES")
+    fi
+
     kubectl --context "$context" -n "$namespace" create secret generic "$secret_name" \
         --from-literal=s3.client.camunda.access_key="$AWS_ACCESS_KEY_ES" \
         --from-literal=s3.client.camunda.secret_key="$AWS_SECRET_ACCESS_KEY_ES" \
+        ${session_args[@]+"${session_args[@]}"} \
         --dry-run=client -o yaml | kubectl --context "$context" apply -f -
 }
 
