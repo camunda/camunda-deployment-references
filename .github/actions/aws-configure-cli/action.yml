@@ -16,13 +16,33 @@ inputs:
 runs:
     using: composite
     steps:
-        - name: Assume the role and write the session to the profile
-          uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
-          with:
-              role-to-assume: arn:aws:iam::444804106854:role/smx-github-actions-ci
-              role-session-name: gha-${{ github.run_id }}-${{ github.run_attempt }}
-              role-duration-seconds: 21600
-              inline-session-policy: ${{ inputs.session-policy }}
-              aws-region: ${{ inputs.aws-region }}
-              aws-profile: ${{ inputs.aws-profile }}
-              overwrite-aws-profile: true
+        - name: Assume the role and add the session to the profile
+          shell: bash
+          run: |
+              set -euo pipefail
+              token=$(curl -fsS -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+                  "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=sts.amazonaws.com" | jq -r '.value')
+              echo "::add-mask::${token}"
+              policy_args=()
+              if [ -n "${SESSION_POLICY}" ]; then
+                  policy_args=(--policy "${SESSION_POLICY}")
+              fi
+              read -r key_id secret_key session_token < <(env -u AWS_PROFILE -u AWS_DEFAULT_PROFILE aws sts assume-role-with-web-identity \
+                  --region "${INPUTS_AWS_REGION}" \
+                  --role-arn arn:aws:iam::444804106854:role/smx-github-actions-ci \
+                  --role-session-name "gha-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" \
+                  --web-identity-token "${token}" \
+                  --duration-seconds 21600 \
+                  "${policy_args[@]}" \
+                  --query 'Credentials.[AccessKeyId,SecretAccessKey,SessionToken]' \
+                  --output text)
+              echo "::add-mask::${secret_key}"
+              echo "::add-mask::${session_token}"
+              aws configure set aws_access_key_id "${key_id}" --profile "${INPUTS_AWS_PROFILE}"
+              aws configure set aws_secret_access_key "${secret_key}" --profile "${INPUTS_AWS_PROFILE}"
+              aws configure set aws_session_token "${session_token}" --profile "${INPUTS_AWS_PROFILE}"
+              aws configure set region "${INPUTS_AWS_REGION}" --profile "${INPUTS_AWS_PROFILE}"
+          env:
+              SESSION_POLICY: ${{ inputs.session-policy }}
+              INPUTS_AWS_PROFILE: ${{ inputs.aws-profile }}
+              INPUTS_AWS_REGION: ${{ inputs.aws-region }}
