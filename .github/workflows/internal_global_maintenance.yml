@@ -112,21 +112,17 @@ jobs:
                   url: ${{ secrets.VAULT_ADDR }}
                   method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common AZURE_CLIENT_ID;
-                      secret/data/products/infrastructure-experience/ci/common AZURE_TENANT_ID;
-                      secret/data/products/infrastructure-experience/ci/common AZURE_SUBSCRIPTION_ID;
+                      secret/data/products/smx/ci/azure AZURE_CLIENT_ID;
+                      secret/data/products/smx/ci/azure AZURE_TENANT_ID;
+                      secret/data/products/smx/ci/azure AZURE_SUBSCRIPTION_ID;
 
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli
               with:
-                  vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 

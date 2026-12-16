@@ -68,17 +68,17 @@ jobs:
                   url: ${{ secrets.VAULT_ADDR }}
                   method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
-                      secret/data/products/infrastructure-experience/ci/common DOCKERHUB_USER;
-                      secret/data/products/infrastructure-experience/ci/common DOCKERHUB_PASSWORD;
-                      secret/data/products/infrastructure-experience/ci/common MACHINE_USR;
-                      secret/data/products/infrastructure-experience/ci/common MACHINE_PWD;
-                      secret/data/products/infrastructure-experience/ci/common CI_CAMUNDA_USER_TEST_CLIENT_ID;
-                      secret/data/products/infrastructure-experience/ci/common CI_CAMUNDA_USER_TEST_CLIENT_SECRET;
+                      secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
+                      secret/data/products/smx/ci/dockerhub DOCKERHUB_USER;
+                      secret/data/products/smx/ci/dockerhub DOCKERHUB_PASSWORD;
+                      secret/data/products/smx/ci/camunda-registry MACHINE_USR;
+                      secret/data/products/smx/ci/camunda-registry MACHINE_PWD;
+                      secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_ID;
+                      secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_SECRET;
 
             # =================================================================
             # Create Kind cluster
@@ -164,7 +164,6 @@ jobs:
                   helm-chart-version: ${{ env.CAMUNDA_HELM_CHART_VERSION }}
                   vault-addr: ${{ secrets.VAULT_ADDR }}
                   vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
                   vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
             # Pre-pull every source image once on the host and side-load it into the

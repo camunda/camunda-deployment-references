@@ -13,7 +13,6 @@ Setup wildcard TLS certificate from Vault for Kubernetes clusters
 | `secret-name` | <p>Name(s) of the TLS secret(s) to create from the same wildcard certificate. Accepts a single name or a newline-separated list to provision multiple identical TLS secrets (e.g. one for the Camunda ingress and one consumed by the Bitnami Keycloak sub-chart) without burning Let's Encrypt quota.</p> | `false` | `camunda-tls` |
 | `vault-addr` | <p>Vault server address</p> | `true` | `""` |
 | `vault-jwt-path` | <p>Vault JWT auth mount path, typically <code>secrets.VAULT_JWT_PATH</code>.</p> | `true` | `""` |
-| `vault-jwt-role` | <p>Vault JWT role, typically <code>secrets.VAULT_JWT_ROLE</code>. The job needs <code>id-token: write</code>.</p> | `true` | `""` |
 | `vault-jwt-audience` | <p>GitHub OIDC audience of the Vault JWT role, typically <code>secrets.VAULT_JWT_AUDIENCE</code>.</p> | `true` | `""` |
 
 
@@ -55,12 +54,6 @@ This action is a `composite` action.
 
     vault-jwt-path:
     # Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`.
-    #
-    # Required: true
-    # Default: ""
-
-    vault-jwt-role:
-    # Vault JWT role, typically `secrets.VAULT_JWT_ROLE`. The job needs `id-token: write`.
     #
     # Required: true
     # Default: ""
