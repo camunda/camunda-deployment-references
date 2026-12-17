@@ -34,9 +34,6 @@ inputs:
     vault-jwt-path:
         description: Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`.
         required: true
-    vault-jwt-role:
-        description: 'Vault JWT role, typically `secrets.VAULT_JWT_ROLE`. The job needs `id-token: write`.'
-        required: true
     vault-jwt-audience:
         description: GitHub OIDC audience of the Vault JWT role, typically `secrets.VAULT_JWT_AUDIENCE`.
         required: true
@@ -147,16 +144,16 @@ runs:
         - name: Import Secrets
           id: secrets
           if: ${{ inputs.enable-helm-chart-tests == 'true' || inputs.zeebe-authenticated == 'true' }}
-          uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+          uses: camunda/infraex-common-config/.github/actions/vault-secrets@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
           with:
               url: ${{ inputs.vault-addr }}
               path: ${{ inputs.vault-jwt-path }}
-              role: ${{ inputs.vault-jwt-role }}
+              role: github-actions-smx-ci
               jwt_audience: ${{ inputs.vault-jwt-audience }}
               export_env: 'false'
               secrets: |
-                  secret/data/products/infrastructure-experience/ci/common DOCKERHUB_USER;
-                  secret/data/products/infrastructure-experience/ci/common DOCKERHUB_PASSWORD;
+                  secret/data/products/smx/ci/dockerhub DOCKERHUB_USER;
+                  secret/data/products/smx/ci/dockerhub DOCKERHUB_PASSWORD;
 
         - name: 🧙‍♂️ Clone camunda/camunda-platform-helm
           uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
