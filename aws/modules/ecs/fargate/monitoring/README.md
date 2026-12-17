@@ -126,6 +126,7 @@ No modules.
 | Name | Description |
 | ---- | ----------- |
 | <a name="output_dns_a_record"></a> [dns\_a\_record](#output\_dns\_a\_record) | The private DNS name the Prometheus service registers in Cloud Map |
+| <a name="output_execute_command_enabled"></a> [execute\_command\_enabled](#output\_execute\_command\_enabled) | Whether the Prometheus service accepts ECS Exec (`aws ecs execute-command`) |
 | <a name="output_log_group_name"></a> [log\_group\_name](#output\_log\_group\_name) | The name of the CloudWatch log group the monitoring task logs to |
 | <a name="output_prometheus_endpoint"></a> [prometheus\_endpoint](#output\_prometheus\_endpoint) | The in-VPC base URL of the Prometheus server |
 | <a name="output_prometheus_port"></a> [prometheus\_port](#output\_prometheus\_port) | The port Prometheus listens on |

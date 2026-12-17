@@ -57,8 +57,8 @@ inputs:
 
     tf-terraform-version:
         description: The version of Terraform CLI to install. Instead of full version string you can also specify constraint string starting with "<" (for
-            example `<1.13.0`) to install the latest version satisfying the constraint. An empty value or `latest` uses the version in the consumer repository's
-            `.tool-versions` file, or `latest` if that version is not available.
+            example `<1.13.0`) to install the latest version satisfying the constraint. An empty value or `latest` uses the `terraform` version in the consumer
+            repository's `.tool-versions` file.
         default: ''
 
     tf-terraform-wrapper:

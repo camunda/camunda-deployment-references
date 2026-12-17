@@ -135,6 +135,46 @@ run "route_prefix_not_applied_without_a_listener" {
   }
 }
 
+run "ecs_exec_off_by_default" {
+  command = plan
+
+  # A default deployment carries no SSM channel permissions at all.
+  assert {
+    condition     = aws_ecs_service.prometheus.enable_execute_command == false
+    error_message = "ECS Exec should be off unless task_enable_execute_command is set"
+  }
+
+  assert {
+    condition     = length(aws_iam_policy.ecs_exec) == 0
+    error_message = "No ECS Exec policy should be created by default"
+  }
+}
+
+run "ecs_exec_wired_when_enabled" {
+  command = plan
+
+  variables {
+    task_enable_execute_command = true
+  }
+
+  # Both halves are needed: the service flag starts the SSM agent, and the task
+  # role needs the ssmmessages permissions to open the channel.
+  assert {
+    condition     = aws_ecs_service.prometheus.enable_execute_command == true
+    error_message = "The service should accept ECS Exec when task_enable_execute_command is true"
+  }
+
+  assert {
+    condition     = length(aws_iam_policy.ecs_exec) == 1 && length(aws_iam_role_policy_attachment.ecs_exec) == 1
+    error_message = "The task role should get the ECS Exec policy when task_enable_execute_command is true"
+  }
+
+  assert {
+    condition     = output.execute_command_enabled == true
+    error_message = "The module should report that ECS Exec is enabled"
+  }
+}
+
 run "log_group_created_when_not_supplied" {
   command = plan
 

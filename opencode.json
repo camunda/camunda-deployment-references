@@ -4,6 +4,10 @@
     "review-loop": {
       "description": "Drive a PR (and its backports) to review-ready: pause CI, Copilot review->fix loop, re-run tests, tag ` [ready]`",
       "template": "Follow the review-loop skill end to end for PR(s): $ARGUMENTS\n\n@.github/skills/review-loop/SKILL.md\n\nRun autonomously and keep me posted at each phase."
+    },
+    "backport": {
+      "description": "Backport a merged PR to stable/X.Y branches by hand (cherry-pick in worktrees, open `[Backport stable/X.Y]` PRs)",
+      "template": "Follow the backport skill end to end for: $ARGUMENTS\n\n@.github/skills/backport/SKILL.md"
     }
   }
 }

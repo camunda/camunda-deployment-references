@@ -43,8 +43,8 @@ jobs:
 
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
-            - name: Install asdf tooling
-              uses: asdf-vm/actions/install@b7bcd026f18772e44fe1026d729e1611cc435d47 # v4
+            - name: Install tools
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
 
             - name: Discover test directories
               id: discover
@@ -79,7 +79,11 @@ jobs:
                       [[ -z "$dir" ]] && continue
                       echo "=== terraform test in $dir ==="
                       pushd "$dir" > /dev/null
-                      if ! terraform init -input=false -backend=false -reconfigure; then
+                      # Roots commit a lock file, so a drifted lock must fail. Modules have
+                      # none and -lockfile=readonly rejects them.
+                      lock_flag=()
+                      [[ -f .terraform.lock.hcl ]] && lock_flag=(-lockfile=readonly)
+                      if ! terraform init -input=false -backend=false -reconfigure ${lock_flag[@]+"${lock_flag[@]}"}; then
                           echo "::error::terraform init failed in $dir"
                           fail=1
                           popd > /dev/null

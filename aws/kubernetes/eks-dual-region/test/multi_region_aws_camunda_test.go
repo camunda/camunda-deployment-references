@@ -583,7 +583,11 @@ func redeployWithoutOperateTasklist(t *testing.T, cluster helpers.Cluster, disab
 		// just time out, so use a self-healing wait that restarts any broker stuck
 		// Running-but-not-Ready, mirroring check-deployment-ready.sh (which does not
 		// run in this Go path). Remove once the upstream broker fix lands.
-		overallTimeout := 15 * time.Minute
+		// The self-heal spaces consecutive deletes by a full stuck timeout (5 min),
+		// so healing several hung brokers is sequential: up to maxSelfHealRestarts
+		// (6) spaced deletes plus recovery. Leave enough budget for that worst case
+		// instead of failing mid-heal.
+		overallTimeout := 40 * time.Minute
 		if d, err := time.ParseDuration(timeout); err == nil && d > overallTimeout {
 			overallTimeout = d
 		}
@@ -705,18 +709,21 @@ func removeSecondaryBrokers(t *testing.T) {
 	// Check that the removal of obsolete brokers was completed, tolerating transient
 	// connection drops while brokers restart and self-healing any broker that hangs
 	// on the clusterset-DNS race (camunda/camunda#55038) so the change can finish.
+	// The self-heal spaces consecutive deletes by a full 90s stuck timeout, so four
+	// brokers hung together need ~24 polls just for their deletes, plus recovery:
+	// that does not fit the old 20-poll budget, hence 40 polls.
 	var lastBody string
 	completed := false
 	notReadySince := map[string]time.Time{}
 	brokerRestarts := 0
-	for i := 0; i < 20; i++ {
+	for i := 0; i < 40; i++ {
 		status, lastBody, err = kubectlHelpers.GatewayManagementRequest(t, &primary.KubectlNamespace, "GET", "/actuator/cluster", nil)
 		if err == nil && status == 200 && !strings.Contains(lastBody, "pendingChange") {
 			completed = true
 			break
 		}
 		if err != nil {
-			t.Logf("[FAILOVER] cluster status request failed (attempt %d/20), retrying: %v", i+1, err)
+			t.Logf("[FAILOVER] cluster status request failed (attempt %d/40), retrying: %v", i+1, err)
 		} else {
 			t.Log("[FAILOVER] Broker removal not yet completed, retrying...")
 		}
@@ -775,18 +782,21 @@ func disableElasticExportersToSecondary(t *testing.T) {
 	// Check that the exporter was disabled, tolerating transient connection drops and
 	// self-healing any broker that hangs on the clusterset-DNS race
 	// (camunda/camunda#55038) so the exporter change can finish.
+	// The self-heal spaces consecutive deletes by a full 90s stuck timeout, so four
+	// brokers hung together need ~24 polls just for their deletes, plus recovery:
+	// that does not fit the old 20-poll budget, hence 40 polls.
 	var lastBody string
 	disabled := false
 	notReadySince := map[string]time.Time{}
 	brokerRestarts := 0
-	for i := 0; i < 20; i++ {
+	for i := 0; i < 40; i++ {
 		status, lastBody, err = kubectlHelpers.GatewayManagementRequest(t, &primary.KubectlNamespace, "GET", "/actuator/exporters", nil)
 		if err == nil && status == 200 && exporterStatusIs(lastBody, "camundaregion1", "DISABLED") {
 			disabled = true
 			break
 		}
 		if err != nil {
-			t.Logf("[FAILOVER] exporters status request failed (attempt %d/20), retrying: %v", i+1, err)
+			t.Logf("[FAILOVER] exporters status request failed (attempt %d/40), retrying: %v", i+1, err)
 		} else {
 			t.Log("[FAILOVER] Exporter not yet disabled, retrying...")
 		}
