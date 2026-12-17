@@ -118,20 +118,7 @@
         }
       }
     },
-    "constraints": {
-      "type": "array",
-      "items": {
-        "type": "object",
-        "additionalProperties": false,
-        "required": ["id", "when", "require", "reason"],
-        "properties": {
-          "id": { "$ref": "#/$defs/id" },
-          "when": { "$ref": "#/$defs/condition" },
-          "require": { "$ref": "#/$defs/condition" },
-          "reason": { "type": "string" }
-        }
-      }
-    },
+    "constraints": { "$ref": "#/$defs/constraints" },
     "topologies": {
       "type": "array",
       "minItems": 1,
@@ -214,6 +201,20 @@
   },
   "$defs": {
     "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" },
+    "constraints": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "when", "require", "reason"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "when": { "$ref": "#/$defs/condition" },
+          "require": { "$ref": "#/$defs/condition" },
+          "reason": { "type": "string" }
+        }
+      }
+    },
     "gitObject": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
     "valuesPath": { "type": "string", "pattern": "^[a-zA-Z]+(\\.[a-zA-Z]+)*$" },
     "placeholderName": { "type": "string", "pattern": "^[A-Z][A-Z0-9_]*$" },
@@ -279,6 +280,7 @@
           }
         },
         "refusals": { "type": "object", "additionalProperties": { "type": "string" } },
+        "constraints": { "$ref": "#/$defs/constraints" },
         "notes": { "$ref": "#/$defs/notes" },
         "securityNotes": { "$ref": "#/$defs/notes" },
         "topology": { "$ref": "#/$defs/id" },

@@ -31,6 +31,13 @@ MULTI = {
     "connect": "yes", "analyze": "no", "design": "no", "managementPlane": "none",
     "retention": "weeks", "backup": "none",
 }
+# The default answer of every question of Find Your Architecture (camunda-docs, GuidedDeployment/model.js):
+# process automation only, built-in sign-in, no management plane, plain HTTP.
+DEFAULTS = {
+    "platform": "eks", "regions": "1", "storage": "search", "signIn": "builtin", "tls": "http",
+    "connect": "no", "analyze": "no", "design": "no", "managementPlane": "none",
+    "retention": "weeks", "backup": "none",
+}
 DUAL = {
     "platform": "eks", "regions": "2", "storage": "search", "signIn": "builtin", "tls": "http",
     "connect": "yes", "analyze": "no", "design": "no", "managementPlane": "none",
@@ -232,6 +239,9 @@ class ResolveTest(unittest.TestCase):
         self.refused({**MULTI, "storage": "search"}, "shares one relational database")
         self.refused({**BASE, "platform": "ecs"}, "not Kubernetes")
         self.refused({**MULTI, "signIn": "keycloak"}, "basic authentication only")
+        self.refused({**BASE, "managementPlane": "none", "design": "no", "analyze": "no"},
+                     "management-plane-none-needs-builtin-sign-in on eks-single-region")
+        self.refused({**DEFAULTS, "tls": "https"}, "builtin-sign-in-needs-port-forward on eks-single-region")
         self.refused({**BASE, "platform": "rosa", "storage": "rdbms"}, "optimize-needs-search")
         self.refused({k: v for k, v in BASE.items() if k != "retention"}, "missing choices: retention")
 
@@ -343,10 +353,10 @@ class ResolveTest(unittest.TestCase):
         result = bundle.matrix(self.catalog)
         counts = {t["id"]: len(t["accepted"]) for t in result["targets"]}
         self.assertEqual(counts, {
-            "eks-single-region": 72, "eks-single-region-rdbms": 36, "eks-dual-region": 2, "eks-multi-region-rdbms": 2,
-            "aks-single-region": 72, "aks-single-region-rdbms": 36,
-            "rosa-single-region": 72, "rosa-single-region-rdbms": 36, "rosa-dual-region": 2,
-            "gke-single-region": 72, "gke-single-region-rdbms": 36,
+            "eks-single-region": 76, "eks-single-region-rdbms": 40, "eks-dual-region": 4, "eks-multi-region-rdbms": 4,
+            "aks-single-region": 76, "aks-single-region-rdbms": 40,
+            "rosa-single-region": 76, "rosa-single-region-rdbms": 40, "rosa-dual-region": 4,
+            "gke-single-region": 76, "gke-single-region-rdbms": 40,
         })
         # Every target names its provider, and every provider of the graph has at least one target.
         self.assertEqual({t["provider"] for t in self.catalog.data["targets"]}, {"aws", "azure", "gcp"})
@@ -360,6 +370,58 @@ class ResolveTest(unittest.TestCase):
                         if key == "extraConfiguration":
                             names = [i["file"] for i in child]
                             self.assertEqual(len(names), len(set(names)), (item["choices"], path))
+
+
+class DefaultAnswersTest(unittest.TestCase):
+    """Keeping every default answer of the docs ends in a bundle on every Kubernetes target."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.catalog = bundle.load_catalog()
+
+    def targets(self):
+        for target in self.catalog.data["targets"]:
+            match = {key: values[0] for key, values in target["match"].items()}
+            yield target["id"], {**DEFAULTS, **match, "backup": next(iter(target["options"]["backup"]))}
+
+    def test_every_target_has_a_default_bundle(self):
+        for target_id, choices in self.targets():
+            with self.subTest(target=target_id):
+                plan = bundle.resolve(self.catalog, choices)
+                self.assertEqual(plan.target["id"], target_id)
+                self.assertEqual({c for c, on in plan.components.items() if on}, {"orchestration-cluster"})
+                for release in plan.releases:
+                    values = release["values"]
+                    self.assertEqual(values["global"]["security"]["authentication"]["method"], "basic")
+                    self.assertFalse(values["global"]["identity"]["auth"]["enabled"])
+                    for root in ("connectors", "identity", "camundaHub", "optimize"):
+                        self.assertEqual(values[root], {"enabled": False}, root)
+                    self.assertNotIn("keycloak", json.dumps(values).lower())
+                self.assertNotIn("Connectors configuration", " ".join(plan.support["securityNotes"]))
+                self.assertIn("`demo`/`demo`", " ".join(plan.support["securityNotes"]))
+
+    def test_single_region_built_in_sign_in_needs_no_management_secret(self):
+        for target_id, choices in self.targets():
+            if self.catalog.target(target_id)["topology"] != "combined":
+                continue
+            with self.subTest(target=target_id):
+                plan = bundle.resolve(self.catalog, {**choices, "connect": "yes"})
+                self.assertTrue(plan.components["connectors"])
+                names = {s["name"] for s in plan.secrets}
+                self.assertFalse(names & {"identity-secret-for-components", "keycloak-initial-admin", "identity-postgres-secret",
+                                          "webmodeler-postgres-secret", "webmodeler-secret", "pg-identity-secret", "pg-hub-secret"})
+                self.assertFalse({p["name"] for p in plan.placeholders} & {"DB_IDENTITY_NAME", "DB_WEBMODELER_NAME", "CAMUNDA_DOMAIN"})
+                self.assertEqual(plan.support["options"]["signIn"]["status"], "product")
+                self.assertTrue(any("Built-in sign-in without a management plane" in n for n in plan.support["notes"]))
+
+    def test_existing_choice_sets_keep_their_values(self):
+        # The new options add bundles: a choice set accepted before resolves to the same values.
+        plan = bundle.resolve(self.catalog, BASE)
+        self.assertNotIn("identity/builtin", plan.releases[0]["layers"])
+        self.assertEqual(plan.releases[0]["values"]["global"]["security"]["authentication"]["method"], "oidc")
+        dual = bundle.resolve(self.catalog, DUAL)
+        self.assertTrue(dual.components["connectors"])
+        self.assertIn("Connectors configuration", " ".join(dual.support["securityNotes"]))
 
 
 class ProviderTargetTest(unittest.TestCase):
