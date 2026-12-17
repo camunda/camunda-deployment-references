@@ -73,18 +73,18 @@ runs:
         - name: Import Secrets
           id: secrets
           if: ${{ inputs.enable-helm-chart-tests == 'true' || inputs.zeebe-authenticated == 'true' }}
-          uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+          uses: camunda/infraex-common-config/.github/actions/vault-secrets@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
           with:
               url: ${{ fromJSON(inputs.secrets).VAULT_ADDR }}
               path: ${{ fromJSON(inputs.secrets).VAULT_JWT_PATH }}
-              role: ${{ fromJSON(inputs.secrets).VAULT_JWT_ROLE }}
+              role: github-actions-smx-ci
               jwt_audience: ${{ fromJSON(inputs.secrets).VAULT_JWT_AUDIENCE }}
               export_env: 'false'
               secrets: |
-                  secret/data/products/infrastructure-experience/ci/common DOCKERHUB_USER;
-                  secret/data/products/infrastructure-experience/ci/common DOCKERHUB_PASSWORD;
-                  secret/data/products/infrastructure-experience/ci/common CI_CAMUNDA_USER_TEST_CLIENT_ID;
-                  secret/data/products/infrastructure-experience/ci/common CI_CAMUNDA_USER_TEST_CLIENT_SECRET;
+                  secret/data/products/smx/ci/dockerhub DOCKERHUB_USER;
+                  secret/data/products/smx/ci/dockerhub DOCKERHUB_PASSWORD;
+                  secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_ID;
+                  secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_SECRET;
 
         - name: 🧙‍♂️ Clone camunda/camunda-platform-helm
           uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
