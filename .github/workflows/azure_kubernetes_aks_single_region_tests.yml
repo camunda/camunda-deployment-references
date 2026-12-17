@@ -1016,6 +1016,7 @@ jobs:
                       ${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}
                       ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
                       ${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}
+                      ${{ steps.secrets.outputs.HARBOR_READONLY_PASSWORD }}
                   namespace: ${{ env.CAMUNDA_NAMESPACE }}
                   artifact-suffix: ${{ matrix.scenario.name }}-${{ matrix.declination.name }}
 
