@@ -146,7 +146,10 @@ cannot express.
 A bundle's status is the weakest of its target's status and of each chosen option. All targets are
 `reference` today, because CI deploys the reference's own values files, not the generated ones, and
 every retention answer is `product` (no reference configures retention), so every bundle is currently
-`product`. An option a target does not list is refused with the target's `refusals` reason.
+`product`. An option a target does not list is refused with the target's `refusals` reason. A target's own
+`constraints` (same shape as the catalog's) refuse options it accepts one by one but not together: the
+single-region targets accept the built-in sign-in and no management plane only with each other, and only
+behind port-forward.
 
 ## Resolution and merge semantics
 
@@ -154,7 +157,8 @@ every retention answer is `product` (no reference configures retention), so ever
 
 1. Refuse unknown choices or options, an unsupported or mismatching topology, then select the one
    target whose `match` holds (or refuse with the `notGenerated` reason).
-2. Refuse when a `constraints` rule fails, or when a chosen option is not listed for the target.
+2. Refuse when a `constraints` rule fails, when a chosen option is not listed for the target, or when one
+   of the target's own `constraints` fails.
 3. For each release, merge the layers whose `when` holds, in catalog order:
    - maps merge key by key, a later scalar wins (recorded in the lock as an override);
    - lists whose items all have a `name` (env, volumes) merge by name, in place, new names appended;
@@ -278,9 +282,10 @@ Terraform root and vendors the EKS, IAM, KMS and VPC modules, and the bundle loc
 ## Unsupported combinations
 
 Refused with a reason, never generated: `split` topology; built-in sign-in with Management Identity or
-Hub; external OIDC without HTTPS; Optimize without Management Identity or with RDBMS storage; browser
-design without Hub; dual- and multi-region with any sign-in but basic, TLS ingress, Optimize, Identity,
-Hub or without Connectors; backups where the reference creates no backup bucket; RDBMS on two regions
+Hub, or with HTTPS (the chart's initial users stay behind port-forward); Keycloak or external OIDC without
+Management Identity; external OIDC without HTTPS; Optimize without Management Identity or with RDBMS
+storage; browser design without Hub; dual- and multi-region with any sign-in but basic, TLS ingress,
+Optimize, Identity or Hub; backups where the reference creates no backup bucket; RDBMS on two regions
 (dual-region supports Elasticsearch only); Elasticsearch or OpenSearch on three regions; more than one
 region on AKS, GKE, and three on ROSA (no reference); ECS and EC2 (not Kubernetes). Run `matrix` for the
 full list of each target.
@@ -291,9 +296,13 @@ full list of each target.
 - Retention: the fragments set the minimum age or TTL, but `weeks` and `years` render the same values;
   the user picks the duration. Long retention with Optimize needs sizing guidance.
 - Graph questions for IRSA and OpenShift SCC; until then SCC is always `force` and IRSA is not generated.
-- The basic-authentication targets (dual- and multi-region) keep the chart's initial users, whose
-  passwords the chart writes into ConfigMaps: the bundle README says to replace them. A chart option to
-  read them from a Secret would close it.
+- The basic-authentication bundles (dual- and multi-region, and single region with the built-in sign-in)
+  keep the chart's initial users, whose passwords the chart writes into ConfigMaps: the bundle README says
+  to replace them. A chart option to read them from a Secret would close it, and would let the built-in
+  sign-in be exposed over HTTPS.
+- Without the management plane, the single-region Terraform still creates the management database
+  (Aurora, Azure Database for PostgreSQL, Cloud SQL) or the procedures its PostgreSQL clusters: the bundle
+  README says which to skip. Generating the Terraform from the answers would drop them.
 - Create `identity-secret-for-components` for Keycloak outside CI (today only a CI script does).
 - Terraform inputs (region, names, backend) are copied as the reference has them; generating them from
   the graph is the later Terraform-generation task.

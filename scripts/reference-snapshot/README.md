@@ -32,7 +32,7 @@ recorded in the manifest, so the docs can check the result.
 | [`validate.sh`](validate.sh) | Two builds byte-compared, checksums, every bundle in Python and Node, offline Terraform |
 | [`release.py`](release.py) | Release assets of a tag after two identical builds and a full verification: a zip per bundle, `docs-manifest.json`, the full snapshot; a draft GitHub release only with `--publish`; the provenance check of the assets |
 | [`test_snapshot.py`](test_snapshot.py) | Unit tests: patching, lookup, zip bytes of Python and `bundle.mjs` |
-| [`test_release.py`](test_release.py) | Unit tests of `release.py` on a fixture snapshot, 558 bundles included, with a stub `gh` that keeps the draft |
+| [`test_release.py`](test_release.py) | Unit tests of `release.py` on a fixture snapshot, 596 bundles included, with a stub `gh` that keeps the draft |
 
 ## Build and validate
 
@@ -143,9 +143,9 @@ in axis order. In Python that is `json.dumps(..., separators=(",", ":"))`. A mis
 string `"1"`, and `internal_load_balancer` the boolean `true`. A value is never coerced to another
 type.
 
-Current size (catalog 0.2.0): 2.30 MB raw, 214 KB gzip; 558 bundles (ECS 120 of 864 combinations;
-Kubernetes 438 over 11 targets of 576 combinations each: EKS 72 + 36 + 2 + 2, ROSA 72 + 36 + 2,
-AKS 72 + 36, GKE 72 + 36), 13 reference sets, 58 refusal texts, about 2,090 blobs (29 MB).
+Current size (catalog 0.3.0): 2.34 MB raw, 209 KB gzip; 596 bundles (ECS 120 of 864 combinations;
+Kubernetes 476 over 11 targets of 576 combinations each: EKS 76 + 40 + 4 + 4, ROSA 76 + 40 + 4,
+AKS 76 + 40, GKE 76 + 40), 13 reference sets, 55 refusal texts, about 2,180 blobs (27 MB).
 
 ### snapshot.json
 
@@ -182,7 +182,7 @@ On a clean checkout of the tag (a local, unpushed tag works for the rehearsal):
 ```bash
 git checkout 8.11.0
 python3 scripts/reference-snapshot/release.py build debug/release/8.11.0 \
-  --tag 8.11.0 --commit "$(git rev-parse '8.11.0^{commit}')" --expect-bundles 558
+  --tag 8.11.0 --commit "$(git rev-parse '8.11.0^{commit}')" --expect-bundles 596
 SNAPSHOT_TAG=8.11.0 CHART_DIR=<chart> ./scripts/reference-snapshot/validate.sh   # the full matrix
 ```
 
@@ -211,7 +211,7 @@ sha256 pins all of them.
 ### 2. Build the assets of the tag
 
 ```bash
-python3 scripts/reference-snapshot/release.py build dist --tag 8.11.0 --commit <sha> --expect-bundles 558 \
+python3 scripts/reference-snapshot/release.py build dist --tag 8.11.0 --commit <sha> --expect-bundles 596 \
   --expect-zip-sha256 <zip sha256> --expect-manifest-sha256 <manifest sha256> --expect-sums-sha256 <SHA256SUMS sha256>
 ```
 
@@ -220,8 +220,8 @@ bundles:
 
 | Asset | What |
 |---|---|
-| `<bundle>.zip` | One per bundle (558 for catalog 0.2.0), the zip `bundle()` writes for its choice sets, byte for byte. About 297 MB in all, 0.2 to 1.2 MB each |
-| `docs-manifest.json` | What the docs read (see [The docs manifest](#the-docs-manifest)), 1.6 MB, 80 KB gzipped |
+| `<bundle>.zip` | One per bundle (596 for catalog 0.3.0), the zip `bundle()` writes for its choice sets, byte for byte. About 319 MB in all, 0.2 to 1.2 MB each |
+| `docs-manifest.json` | What the docs read (see [The docs manifest](#the-docs-manifest)), 1.7 MB, 87 KB gzipped |
 | `camunda-reference-<minor>-<tag>.zip` | The full snapshot: `manifest.json`, `snapshot.json`, `blobs/` |
 | `camunda-reference-<minor>-<tag>-reference.zip` | The reference tree, plain files |
 | `camunda-reference-<minor>-<tag>.release.json` | `tag`, `commit`, `bundles`, `manifestSha256`, the sha256, size and URL of the two zips and of `docs-manifest.json`, the count and size of the bundle assets, and the attestation expectations |
@@ -234,7 +234,7 @@ assembles it in the browser get the same bytes.
 ### 3. Create the draft release
 
 ```bash
-python3 scripts/reference-snapshot/release.py publish dist --tag 8.11.0 --commit <sha> --expect-bundles 558 \
+python3 scripts/reference-snapshot/release.py publish dist --tag 8.11.0 --commit <sha> --expect-bundles 596 \
   --expect-zip-sha256 <zip sha256> --expect-manifest-sha256 <manifest sha256> --expect-sums-sha256 <SHA256SUMS sha256>   # dry run
 python3 scripts/reference-snapshot/release.py publish ... --publish                                                       # creates the draft
 python3 scripts/reference-snapshot/release.py publish ... --publish --resume                                              # finishes it
@@ -273,21 +273,21 @@ Without it, a replaced asset would no longer match the docs' pins, and their bui
 **Limits.** GitHub documents that "up to 1000 release assets may be associated with a single
 release" and that each file "must be under 2 GiB"
 ([About releases](https://docs.github.com/en/repositories/releasing-projects-on-github/about-releases#storage-and-bandwidth-quotas)).
-`actions/attest` documents that "no more than 1024 subjects can be attested at the same time". 558
-bundles make 563 assets and 562 subjects, so about 437 more bundles fit. `release.py` refuses a
+`actions/attest` documents that "no more than 1024 subjects can be attested at the same time". 596
+bundles make 601 assets and 600 subjects, so about 399 more bundles fit. `release.py` refuses a
 release past either limit; a catalog that grows past them needs another layout (bundles split
-across releases, or one attestation per batch). The upload is about 300 MB per release, most of it
+across releases, or one attestation per batch). The upload is about 320 MB per release, most of it
 reference files that the bundles of one target share; the full snapshot holds them once (29 MB).
 
 GitHub's secondary rate limits allow "no more than 80 content-generating requests per minute and
 no more than 500 content-generating requests per hour"
 ([Rate limits for the REST API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)).
-A release is one create and 563 asset uploads. GitHub does not say whether uploads to
+A release is one create and 601 asset uploads. GitHub does not say whether uploads to
 `uploads.github.com` count, so `publish` assumes they do. It sends 40 uploads, then waits a
 minute, staying under the per-minute figure. It stops before 450 requests in one run, leaving margin
-for other requests on the same token. For 558 bundles the first run makes 446 requests in about 11
+for other requests on the same token. For 596 bundles the first run makes 446 requests in about 11
 minutes: the create, 5 assets with it, and 440 bundles. It then stops with the count left.
-`publish --publish --resume`, an hour later, uploads the other 118 and checks the draft. A run that GitHub stops anyway resumes the same way.
+`publish --publish --resume`, an hour later, uploads the other 156 and checks the draft. A run that GitHub stops anyway resumes the same way.
 
 ### 4. Pin the release in the docs
 
@@ -442,7 +442,7 @@ full snapshot, for docs that do not use the release assets.
 
 **In the browser**, on click:
 
-1. Fetch `manifest.json` (2.30 MB, 214 KB gzipped) and check it with
+1. Fetch `manifest.json` (2.34 MB, 209 KB gzipped) and check it with
    `loadManifest(bytes, pinnedSha256)`.
 2. Map the reader's answers to the family's `choices`. For Kubernetes the axes are the graph
    question ids and the values are strings. For ECS the axes are the contract's choices.

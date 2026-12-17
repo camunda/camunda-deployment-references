@@ -592,14 +592,14 @@ class PublishTest(ReleaseTestCase):
 
 
 class FullSizeTest(ReleaseTestCase):
-    """The asset count of catalog 0.2.0: 558 bundles, 563 assets, 562 attestation subjects."""
+    """The asset count of catalog 0.3.0: 596 bundles, 601 assets, 600 attestation subjects."""
 
-    bundles = 558
+    bundles = 596
 
-    def test_558_bundles_package_and_publish_as_a_draft(self):
+    def test_596_bundles_package_and_publish_as_a_draft(self):
         facts, assets = self.build(expect_zip=self.zip_sha, expect_manifest=self.manifest_sha)
-        self.assertEqual((facts["bundles"], len(assets)), (558, 563))
-        self.assertEqual(len(release.read_sums(self.dist / "SHA256SUMS")), 562)
+        self.assertEqual((facts["bundles"], len(assets)), (596, 601))
+        self.assertEqual(len(release.read_sums(self.dist / "SHA256SUMS")), 600)
         bin_dir = self.tmp / "bin"
         bin_dir.mkdir()
         (bin_dir / "gh").write_text(f"#!{sys.executable}\n{GH_STUB}")
@@ -609,22 +609,22 @@ class FullSizeTest(ReleaseTestCase):
         with mock.patch.dict(os.environ, {"PATH": f"{bin_dir}{os.pathsep}{os.environ['PATH']}", "GH_STUB_LOG": str(log),
                                           "GH_STUB_SHA": COMMIT, "GH_STUB_STATE": str(state)}), \
                 mock.patch.object(release.time, "sleep", sleeps.append), contextlib.redirect_stdout(io.StringIO()):
-            # 563 uploads are more than GitHub's 500 content-generating requests an hour: the first run
+            # 601 uploads are more than GitHub's 500 content-generating requests an hour: the first run
             # stops itself at the budget, and --resume (an hour later) finishes the draft.
-            with self.assertRaisesRegex(release.ReleaseError, "paused after 446 uploads.*the 118 assets left"):
+            with self.assertRaisesRegex(release.ReleaseError, "paused after 446 uploads.*the 156 assets left"):
                 release.publish(self.dist, really=True, **self.expectations())
             first = [c for c in log.read_text().splitlines() if c.startswith("release upload")]
             release.publish(self.dist, really=True, resume=True, **self.expectations())
         calls = log.read_text().splitlines()
         uploads = [c for c in calls if c.startswith("release upload")]
-        self.assertEqual((len(first), len(uploads)), (11, 14), "558 bundles in batches of 40, 11 before the pause")
+        self.assertEqual((len(first), len(uploads)), (11, 15), "596 bundles in batches of 40, 11 before the pause")
         self.assertTrue(all(c.count(".zip") <= 40 for c in uploads))
-        self.assertEqual(sleeps, [60] * 13, "one batch a minute: at most 40 uploads a minute, under 80")
+        self.assertEqual(sleeps, [60] * 14, "one batch a minute: at most 40 uploads a minute, under 80")
         self.assertEqual(len([c for c in calls if c.startswith("release create")]), 1)
-        self.assertTrue(any("assets?per_page=100&page=6" in c for c in calls), "the draft check reads every page")
+        self.assertTrue(any("assets?per_page=100&page=7" in c for c in calls), "the draft check reads every page")
         uploaded = [a["name"] for r in json.loads(state.read_text())["releases"] for a in r["assets"]]
         self.assertEqual(sorted(uploaded), sorted(p.name for p in self.dist.iterdir()))
-        self.assertEqual(len(uploaded), 563)
+        self.assertEqual(len(uploaded), 601)
 
 if __name__ == "__main__":
     unittest.main()
