@@ -68,6 +68,20 @@ class CatalogTest(unittest.TestCase):
         errors, _ = bundle.check()
         self.assertEqual(errors, [])
 
+    def test_unknown_option_statuses_and_constraint_conditions_are_refused(self):
+        # Every option of every target, whether or not the target has constraints of its own.
+        for target_id, key in (("eks-dual-region", "signIn"), ("eks-single-region", "signIn"), ("eks-single-region", "backup")):
+            with self.subTest(target=target_id, key=key):
+                catalog = copy.deepcopy(self.catalog)
+                options = catalog.target(target_id)["options"][key]
+                options[next(iter(options))] = "bogus"
+                self.assertTrue(any(f"target {target_id}: {key}=" in e and "unknown status bogus" in e
+                                    for e in bundle.check_catalog(catalog)))
+        catalog = copy.deepcopy(self.catalog)
+        catalog.target("eks-single-region")["constraints"][0]["require"] = {"signIn": ["nobody"]}
+        self.assertIn("target eks-single-region constraint management-plane-none-needs-builtin-sign-in: unknown option signIn=nobody",
+                      bundle.check_catalog(catalog))
+
     def test_schema_rejects_unknown_keys_and_bad_digests(self):
         schema = json.loads(bundle.SCHEMA_PATH.read_text())
         data = copy.deepcopy(self.catalog.data)
