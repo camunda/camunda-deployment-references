@@ -12,10 +12,7 @@ inputs:
         description: Vault server URL
         required: true
     vault-jwt-path:
-        description: Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`.
-        required: true
-    vault-jwt-role:
-        description: 'Vault JWT role, typically `secrets.VAULT_JWT_ROLE`. The job needs `id-token: write`.'
+        description: 'Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`. The job needs `id-token: write`.'
         required: true
     vault-jwt-audience:
         description: GitHub OIDC audience of the Vault JWT role, typically `secrets.VAULT_JWT_AUDIENCE`.
@@ -35,12 +32,12 @@ runs:
               url: ${{ inputs.vault-addr }}
               method: jwt
               path: ${{ inputs.vault-jwt-path }}
-              role: ${{ inputs.vault-jwt-role }}
+              role: github-actions-smx-ci
               jwtGithubAudience: ${{ inputs.vault-jwt-audience }}
               exportEnv: false
               secrets: |
-                  secret/data/products/infrastructure-experience/ci/common MACHINE_USR;
-                  secret/data/products/infrastructure-experience/ci/common MACHINE_PWD;
+                  secret/data/products/smx/ci/camunda-registry MACHINE_USR;
+                  secret/data/products/smx/ci/camunda-registry MACHINE_PWD;
         - name: Helm registry login
           if: contains(inputs.helm-chart-version, 'dev-latest')
           shell: bash

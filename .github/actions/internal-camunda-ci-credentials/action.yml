@@ -23,10 +23,7 @@ inputs:
         description: Vault address (typically secrets.VAULT_ADDR).
         required: true
     vault-jwt-path:
-        description: Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`.
-        required: true
-    vault-jwt-role:
-        description: 'Vault JWT role, typically `secrets.VAULT_JWT_ROLE`. The job needs `id-token: write`.'
+        description: 'Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`. The job needs `id-token: write`.'
         required: true
     vault-jwt-audience:
         description: GitHub OIDC audience of the Vault JWT role, typically `secrets.VAULT_JWT_AUDIENCE`.
@@ -34,13 +31,13 @@ inputs:
     vault-secret-path:
         description: |
             Vault KV v2 data path holding the basic-auth credentials.
-            Defaults to the shared `ci/common` secret already used by other
-            workflows: its `CI_CAMUNDA_USER_TEST_CLIENT_ID` /
+            Defaults to the `camunda-test-user` secret: its
+            `CI_CAMUNDA_USER_TEST_CLIENT_ID` /
             `CI_CAMUNDA_USER_TEST_CLIENT_SECRET` keys are reused here as the
             Camunda basic-auth username/password (the chart provisions a local
             user matching them via the generated overlay values).
         required: false
-        default: secret/data/products/infrastructure-experience/ci/common
+        default: secret/data/products/smx/ci/camunda-test-user
 
 outputs:
     values-file:
@@ -57,7 +54,7 @@ runs:
               url: ${{ inputs.vault-addr }}
               method: jwt
               path: ${{ inputs.vault-jwt-path }}
-              role: ${{ inputs.vault-jwt-role }}
+              role: github-actions-smx-ci
               jwtGithubAudience: ${{ inputs.vault-jwt-audience }}
               exportEnv: false
               secrets: |
