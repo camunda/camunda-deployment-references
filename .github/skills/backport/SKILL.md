@@ -38,7 +38,7 @@ Use one worktree per target. Never reuse one worktree across branches
 git fetch origin pull/N/head
 git fetch origin
 git worktree add -b backport-N-to-stable/X.Y debug/wt-bpN-X.Y origin/stable/X.Y
-git -C debug/wt-bpN-X.Y cherry-pick -x <sha>...   # open PR: its commits; merged: squash commit, add -m 1 for a merge commit
+git -C debug/wt-bpN-X.Y cherry-pick -x <sha1> <sha2>   # open PR: list each commit in order; merged: the squash commit (add -m 1 for a merge commit)
 ```
 
 Run every later command for this target in `debug/wt-bpN-X.Y` (open a subshell or use
@@ -85,9 +85,10 @@ worktree lands next to the others under `debug/`.
 
 ## After the PRs exist
 
-- Run the `review-loop` skill on the new backport PR numbers, never on the
-  merged source PR: the loop edits labels and titles and requests reviews, which
-  a merged PR rejects.
+- Run the `review-loop` skill on the source PR while it is open: the loop finds
+  its open backports through `Backport of #N`. If the source PR is already
+  merged, run it on the backport PR numbers only: the loop edits labels and
+  titles and requests reviews, which a merged PR rejects.
 - A valid review finding on one backport is valid on every sibling that has the
   same code. Fix it on each branch (cherry-pick the fix commit with `-x`), and
   reply on each thread.
