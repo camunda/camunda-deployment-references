@@ -223,7 +223,6 @@ jobs:
                   AZURE_SP_ID=$(az account show --query user.name -o tsv) || true
                   export AZURE_SP_ID
                   ${{ github.workspace }}/azure/kubernetes/${{ matrix.scenario.name }}/procedure/tfvars-domain.sh
-                  printf '%s\n' 'postgres_zone = null' 'postgres_standby_zone = null' >> terraform.tfvars
 
             - name: Create K8S cluster and login
               uses: ./.github/actions/azure-kubernetes-aks-single-region-create
