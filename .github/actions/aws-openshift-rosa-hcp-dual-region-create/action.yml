@@ -156,7 +156,7 @@ runs:
               INPUTS_ROSA_CLI_VERSION: ${{ inputs.rosa-cli-version }}
 
         - name: Install CLI tools from OpenShift Mirror
-          uses: camunda/infraex-common-config/.github/actions/install-oc@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+          uses: camunda/infraex-common-config/.github/actions/install-oc@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
           with:
               version: ${{ inputs.openshift-version-cluster-0 }}
 
@@ -426,7 +426,7 @@ runs:
           # we need to retry due as the cluster has just been created and the OIDC provider may not be available yet
           id: kube_config
           if: inputs.login == 'true'
-          uses: camunda/infraex-common-config/.github/actions/retry@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+          uses: camunda/infraex-common-config/.github/actions/retry@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
           env:
               INPUTS_ADMIN_USERNAME_CLUSTER_0: ${{ inputs.admin-username-cluster-0 }}
               INPUTS_ADMIN_USERNAME_CLUSTER_1: ${{ inputs.admin-username-cluster-1 }}
