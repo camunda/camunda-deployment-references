@@ -82,8 +82,6 @@ runs:
               jwtGithubAudience: ${{ fromJSON(inputs.secrets).VAULT_JWT_AUDIENCE }}
               exportEnv: false
               secrets: |
-                  secret/data/products/smx/ci/dockerhub DOCKERHUB_USER;
-                  secret/data/products/smx/ci/dockerhub DOCKERHUB_PASSWORD;
                   secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_ID;
                   secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_SECRET;
 
@@ -131,8 +129,6 @@ runs:
 
               # setup docker registry secret for tests
               echo "TEST_CREATE_DOCKER_LOGIN_SECRET=true" | tee -a "$GITHUB_ENV"
-              echo "TEST_DOCKER_USERNAME_CAMUNDA_CLOUD=${{ steps.secrets.outputs.DOCKERHUB_USERNAME }}" | tee -a "$GITHUB_ENV"
-              echo "TEST_DOCKER_PASSWORD_CAMUNDA_CLOUD=${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}" | tee -a "$GITHUB_ENV"
 
               CI_TASKS_BASE_DIR="$TESTS_CAMUNDA_HELM_CHART_REPO_PATH/test/integration/scenarios/"
               echo "CI_TASKS_BASE_DIR=$CI_TASKS_BASE_DIR" | tee -a "$GITHUB_ENV"
