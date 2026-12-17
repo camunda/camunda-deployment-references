@@ -270,9 +270,6 @@ jobs:
               timeout-minutes: 15
               uses: ./.github/actions/internal-camunda-chart-tests
               with:
-                  vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   camunda-version: ${{ steps.camunda-version.outputs.CAMUNDA_VERSION }}
                   camunda-domain: ${{ env.CAMUNDA_DOMAIN }}
                   camunda-domain-grpc: ${{ env.CAMUNDA_GRPC_DOMAIN }}

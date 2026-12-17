@@ -20,9 +20,6 @@ All C8 SM checks can be individually enabled/disabled via inputs.
 | `tests-camunda-helm-chart-repo-path` | <p>Path to the Helm chart repository</p> | `false` | `./.camunda_helm_repo` |
 | `tests-c8-sm-checks-repo-ref` | <p>The branch, tag or commit to checkout for c8-sm-checks</p> | `false` | `main` |
 | `tests-c8-sm-checks-repo-path` | <p>Path to clone the c8-sm-checks repository</p> | `false` | `./.c8-sm-checks` |
-| `vault-addr` | <p>The URL of the Vault server</p> | `true` | `""` |
-| `vault-jwt-path` | <p>Vault JWT auth mount path, typically <code>secrets.VAULT_JWT_PATH</code>.</p> | `true` | `""` |
-| `vault-jwt-audience` | <p>GitHub OIDC audience of the Vault JWT role, typically <code>secrets.VAULT_JWT_AUDIENCE</code>.</p> | `true` | `""` |
 | `camunda-version` | <p>The version of the Camunda to test</p> | `true` | `""` |
 | `camunda-domain` | <p>The domain to use for the tests</p> | `false` | `""` |
 | `camunda-domain-grpc` | <p>The domain to use for the gRPC tests</p> | `false` | `""` |
@@ -87,24 +84,6 @@ This action is a `composite` action.
     #
     # Required: false
     # Default: ./.c8-sm-checks
-
-    vault-addr:
-    # The URL of the Vault server
-    #
-    # Required: true
-    # Default: ""
-
-    vault-jwt-path:
-    # Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`.
-    #
-    # Required: true
-    # Default: ""
-
-    vault-jwt-audience:
-    # GitHub OIDC audience of the Vault JWT role, typically `secrets.VAULT_JWT_AUDIENCE`.
-    #
-    # Required: true
-    # Default: ""
 
     camunda-version:
     # The version of the Camunda to test

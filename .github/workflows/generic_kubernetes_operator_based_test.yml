@@ -923,9 +923,6 @@ jobs:
               with:
                   # Required inputs
                   camunda-version: ${{ steps.camunda-version.outputs.CAMUNDA_VERSION }}
-                  vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
                   # Test repository configuration
                   tests-camunda-helm-chart-repo-ref: ${{ env.TESTS_CAMUNDA_HELM_CHART_REPO_REF }}
