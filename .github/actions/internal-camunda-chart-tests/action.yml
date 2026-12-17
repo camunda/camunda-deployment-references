@@ -73,14 +73,13 @@ runs:
         - name: Import Secrets
           id: secrets
           if: ${{ inputs.enable-helm-chart-tests == 'true' || inputs.zeebe-authenticated == 'true' }}
-          uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+          uses: camunda/infraex-common-config/.github/actions/vault-secrets@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
           with:
               url: ${{ fromJSON(inputs.secrets).VAULT_ADDR }}
-              method: jwt
               path: ${{ fromJSON(inputs.secrets).VAULT_JWT_PATH }}
               role: github-actions-smx-ci
-              jwtGithubAudience: ${{ fromJSON(inputs.secrets).VAULT_JWT_AUDIENCE }}
-              exportEnv: false
+              jwt_audience: ${{ fromJSON(inputs.secrets).VAULT_JWT_AUDIENCE }}
+              export_env: 'false'
               secrets: |
                   secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_ID;
                   secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_SECRET;
@@ -171,8 +170,8 @@ runs:
                   -i "$TEST_CHART_DIR_STATIC/test/integration/testsuites/vars/files/variables-default.yaml"
               fi
 
-              echo "VENOM_VAR_TEST_CLIENT_ID=${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_ID }}" >> "$VARIABLES_ENV_FILE"
-              echo "VENOM_VAR_TEST_CLIENT_SECRET=${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}" >> "$VARIABLES_ENV_FILE"
+              echo "VENOM_VAR_TEST_CLIENT_ID=${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}" >> "$VARIABLES_ENV_FILE"
+              echo "VENOM_VAR_TEST_CLIENT_SECRET=${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}" >> "$VARIABLES_ENV_FILE"
 
               ZEEBE_VERSION=$(yq '.zeebe.image.tag' "$TEST_CHART_DIR_STATIC/values.yaml")
               # shellcheck disable=SC2129
@@ -277,8 +276,8 @@ runs:
 
               if [[ "$zeebe_authenticated" == "true" ]]; then
                 echo "Using authenticated Zeebe client credentials..."
-                export ZEEBE_CLIENT_ID="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_ID }}"
-                export ZEEBE_CLIENT_SECRET="${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}"
+                export ZEEBE_CLIENT_ID="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}"
+                export ZEEBE_CLIENT_SECRET="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}"
               fi
 
               # function to help with port-forwarding in the background
