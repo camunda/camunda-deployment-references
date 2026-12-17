@@ -19,8 +19,7 @@ Install and configure Contour, external-dns, and cert-manager for AWS EKS cluste
 | `wildcard-cert-namespace` | <p>Namespace where the wildcard TLS certificate will be created (when use-wildcard-cert is true)</p> | `false` | `camunda` |
 | `wildcard-cert-secret-name` | <p>Name of the wildcard TLS secret to create (when use-wildcard-cert is true)</p> | `false` | `camunda-tls` |
 | `vault-addr` | <p>Vault server address (required when use-wildcard-cert is true)</p> | `false` | `""` |
-| `vault-jwt-path` | <p>Vault JWT auth mount path, typically <code>secrets.VAULT_JWT_PATH</code> (required when use-wildcard-cert is true).</p> | `false` | `""` |
-| `vault-jwt-role` | <p>Vault JWT role, typically <code>secrets.VAULT_JWT_ROLE</code> (required when use-wildcard-cert is true). The job needs <code>id-token: write</code>.</p> | `false` | `""` |
+| `vault-jwt-path` | <p>Vault JWT auth mount path, typically <code>secrets.VAULT_JWT_PATH</code> (required when use-wildcard-cert is true). The job needs <code>id-token: write</code>.</p> | `false` | `""` |
 | `vault-jwt-audience` | <p>GitHub OIDC audience of the Vault JWT role, typically <code>secrets.VAULT_JWT_AUDIENCE</code> (required when use-wildcard-cert is true).</p> | `false` | `""` |
 
 
@@ -103,13 +102,7 @@ This action is a `composite` action.
     # Default: ""
 
     vault-jwt-path:
-    # Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH` (required when use-wildcard-cert is true).
-    #
-    # Required: false
-    # Default: ""
-
-    vault-jwt-role:
-    # Vault JWT role, typically `secrets.VAULT_JWT_ROLE` (required when use-wildcard-cert is true). The job needs `id-token: write`.
+    # Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH` (required when use-wildcard-cert is true). The job needs `id-token: write`.
     #
     # Required: false
     # Default: ""

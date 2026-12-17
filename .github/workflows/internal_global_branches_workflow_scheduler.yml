@@ -70,12 +70,12 @@ jobs:
               uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
               with:
                   github-app-id-vault-key: GITHUB_APP_ID
-                  github-app-id-vault-path: secret/data/products/infrastructure-experience/ci/common
+                  github-app-id-vault-path: secret/data/products/smx/ci/github-app-smx-misc
                   github-app-private-key-vault-key: GITHUB_APP_PRIVATE_KEY
-                  github-app-private-key-vault-path: secret/data/products/infrastructure-experience/ci/common
+                  github-app-private-key-vault-path: secret/data/products/smx/ci/github-app-smx-misc
                   vault-auth-method: jwt
                   vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-auth-jwt-role: github-actions-smx-ci
                   vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   vault-url: ${{ secrets.VAULT_ADDR }}
 
@@ -119,7 +119,7 @@ jobs:
                   persist-credentials: false
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@85edbf6e53b7af086d25b705be7192142c06ab35 # 3.0.24
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
 
             - id: matrix
               # The dispatch input reaches the script through the environment, not through
@@ -219,7 +219,7 @@ jobs:
             # Inlining also drops the `pip install pre-commit` the action performs, which
             # installed the latest release over the version pinned in .tool-versions.
             - name: Install asdf tools
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@85edbf6e53b7af086d25b705be7192142c06ab35 # 3.0.24
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
 
             - name: Cache pre-commit hook environments
               uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -241,16 +241,16 @@ jobs:
               uses: camunda/infra-global-github-actions/generate-github-app-token-from-vault-secrets@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
               with:
                   github-app-id-vault-key: GITHUB_APP_ID
-                  github-app-id-vault-path: secret/data/products/infrastructure-experience/ci/common
+                  github-app-id-vault-path: secret/data/products/smx/ci/github-app-smx-misc
                   github-app-private-key-vault-key: GITHUB_APP_PRIVATE_KEY
-                  github-app-private-key-vault-path: secret/data/products/infrastructure-experience/ci/common
+                  github-app-private-key-vault-path: secret/data/products/smx/ci/github-app-smx-misc
                   # Pin the installation token to this repository rather than relying on the
                   # composite action's default, which derives the same value from
                   # `github.repository`.
                   repositories: ${{ github.event.repository.name }}
                   vault-auth-method: jwt
                   vault-auth-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-auth-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-auth-jwt-role: github-actions-smx-ci
                   vault-auth-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   vault-url: ${{ secrets.VAULT_ADDR }}
 
@@ -306,7 +306,7 @@ jobs:
         steps:
             - name: Notify in Slack in case of failure
               id: slack-notification
-              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@85edbf6e53b7af086d25b705be7192142c06ab35 # 3.0.24
+              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
                   vault_addr: ${{ secrets.VAULT_ADDR }}
                   vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
