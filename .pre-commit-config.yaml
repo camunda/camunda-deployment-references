@@ -141,6 +141,13 @@ repos:
             always_run: true
             pass_filenames: false
 
+          - id: prometheus-baseline-check-selftest
+            name: Prometheus baseline check self-test
+            entry: bash .github/scripts/prometheus-baseline-check.sh selftest
+            language: system
+            files: ^\.github/scripts/prometheus-baseline-check\.sh$
+            pass_filenames: false
+
           - id: destroy-resources-selftest
             name: Destroy-resources classifier self-test
             # yamllint disable-line rule:line-length

@@ -53,9 +53,11 @@ on:
             - .github/actions/aws-configure-cli/**
             - .github/actions/internal-debug-failed-ecs-tasks/**
             - .github/actions/internal-generic-terraform-outputs/**
+            - .github/actions/internal-install-session-manager-plugin/**
             - .github/actions/internal-sanitize-tags/**
             - .github/actions/internal-terraform-drift-detect/**
             - .github/actions/internal-tests-matrix/**
+            - .github/scripts/prometheus-baseline-check.sh
             - .github/workflows/aws_ecs_single_region_fargate_load_tests.yml
             - .github/workflows-config/aws-containers-ecs-single-region-fargate-load-tests/**
             - .tool-versions
@@ -411,6 +413,19 @@ jobs:
                   fi
 
                   echo "✅ ${DELTA} new benchmark instances in ${LOAD_TESTS_OBSERVATION_SECONDS}s, total ${SECOND}"
+
+            - name: Install session-manager-plugin
+              if: env.TESTS_ENABLED == 'true'
+              uses: ./.github/actions/internal-install-session-manager-plugin
+
+            - name: Assert the baseline throughput rates in Prometheus
+              if: env.TESTS_ENABLED == 'true'
+              timeout-minutes: 15
+              env:
+                  ECS_CLUSTER: ${{ fromJson(steps.terraform-outputs.outputs.json_output).ecs_cluster_name.value }}
+                  PROMETHEUS_SERVICE: ${{ fromJson(steps.terraform-outputs.outputs.json_output).prometheus_service_name.value }}
+                  PROMETHEUS_ENDPOINT: ${{ fromJson(steps.terraform-outputs.outputs.json_output).prometheus_endpoint.value }}
+              run: .github/scripts/prometheus-baseline-check.sh check
 
             - name: 🔬 Load generator logs
               if: always() && env.TESTS_ENABLED == 'true'

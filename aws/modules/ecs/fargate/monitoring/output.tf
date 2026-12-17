@@ -18,6 +18,11 @@ output "service_name" {
   description = "The name of the Prometheus ECS service"
 }
 
+output "execute_command_enabled" {
+  value       = aws_ecs_service.prometheus.enable_execute_command
+  description = "Whether the Prometheus service accepts ECS Exec (`aws ecs execute-command`)"
+}
+
 output "task_role_arn" {
   value       = aws_iam_role.ecs_task_role.arn
   description = "The ARN of the IAM role assumed by the Prometheus task"

@@ -161,6 +161,7 @@ This directory contains the Terraform implementation for the ECS single-region (
 | <a name="output_alb_endpoint"></a> [alb\_endpoint](#output\_alb\_endpoint) | (Optional) The DNS name of the Application Load Balancer (ALB) to access the Camunda Webapp. |
 | <a name="output_connectors_oidc_client_id"></a> [connectors\_oidc\_client\_id](#output\_connectors\_oidc\_client\_id) | OIDC client id used for machine-to-machine authentication (empty in basic mode). |
 | <a name="output_connectors_oidc_client_secret"></a> [connectors\_oidc\_client\_secret](#output\_connectors\_oidc\_client\_secret) | OIDC client secret for the connectors client (bundled Keycloak only; empty otherwise). |
+| <a name="output_ecs_cluster_name"></a> [ecs\_cluster\_name](#output\_ecs\_cluster\_name) | Name of the ECS cluster the Orchestration Cluster and the load test overlay run in. |
 | <a name="output_load_generator_log_group"></a> [load\_generator\_log\_group](#output\_load\_generator\_log\_group) | CloudWatch log group carrying the load generator's throughput lines, or null when enable\_load\_tests is false. |
 | <a name="output_load_generator_target"></a> [load\_generator\_target](#output\_load\_generator\_target) | The Orchestration Cluster the load generator drives, or null when enable\_load\_tests is false. |
 | <a name="output_nlb_endpoint"></a> [nlb\_endpoint](#output\_nlb\_endpoint) | (Optional) The DNS name of the Network Load Balancer (NLB) to access the Camunda Core. |
@@ -168,4 +169,5 @@ This directory contains the Terraform implementation for the ECS single-region (
 | <a name="output_orchestration_oidc_client_id"></a> [orchestration\_oidc\_client\_id](#output\_orchestration\_oidc\_client\_id) | Admin OIDC client id for machine-to-machine automation (empty in basic mode). |
 | <a name="output_orchestration_oidc_client_secret"></a> [orchestration\_oidc\_client\_secret](#output\_orchestration\_oidc\_client\_secret) | OIDC client secret for the admin orchestration client (bundled Keycloak only; empty otherwise). |
 | <a name="output_prometheus_endpoint"></a> [prometheus\_endpoint](#output\_prometheus\_endpoint) | In-VPC base URL of the load test Prometheus, or null when enable\_load\_tests is false. |
+| <a name="output_prometheus_service_name"></a> [prometheus\_service\_name](#output\_prometheus\_service\_name) | Name of the ECS service running the load test Prometheus, or null when enable\_load\_tests is false. Its task accepts ECS Exec. |
 <!-- END_TF_DOCS -->
