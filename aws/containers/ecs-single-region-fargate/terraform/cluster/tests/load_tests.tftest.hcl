@@ -85,6 +85,13 @@ run "load_tests_wired_when_enabled" {
     condition     = output.prometheus_service_name != null
     error_message = "The Prometheus service name should be reported when enable_load_tests is true, the workflow queries it through ECS Exec"
   }
+
+  # The baseline check in the load test workflow reaches Prometheus only through
+  # `aws ecs execute-command`, so the overlay must turn ECS Exec on.
+  assert {
+    condition     = module.monitoring[0].execute_command_enabled == true
+    error_message = "The load test Prometheus should accept ECS Exec, the workflow's baseline check needs it"
+  }
 }
 
 run "generator_points_at_this_cluster" {
