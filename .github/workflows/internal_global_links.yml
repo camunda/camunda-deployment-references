@@ -28,7 +28,7 @@ jobs:
             - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
 
             - name: Link Checker
-              uses: camunda/infraex-common-config/.github/actions/lychee-link-check@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/lychee-link-check@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
                   config: ./lychee-links.toml
                   token: ${{ secrets.GITHUB_TOKEN }}
