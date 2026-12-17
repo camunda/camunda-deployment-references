@@ -28,15 +28,6 @@ inputs:
     tests-c8-sm-checks-repo-path:
         description: Path to clone the c8-sm-checks repository
         default: ./.c8-sm-checks
-    vault-addr:
-        description: The URL of the Vault server
-        required: true
-    vault-jwt-path:
-        description: Vault JWT auth mount path, typically `secrets.VAULT_JWT_PATH`.
-        required: true
-    vault-jwt-audience:
-        description: GitHub OIDC audience of the Vault JWT role, typically `secrets.VAULT_JWT_AUDIENCE`.
-        required: true
     camunda-version:
         description: The version of the Camunda to test
         required: true
@@ -141,21 +132,6 @@ inputs:
 runs:
     using: composite
     steps:
-        - name: Import Secrets
-          id: secrets
-          if: ${{ inputs.enable-helm-chart-tests == 'true' || inputs.zeebe-authenticated == 'true' }}
-          uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
-          with:
-              url: ${{ inputs.vault-addr }}
-              method: jwt
-              path: ${{ inputs.vault-jwt-path }}
-              role: github-actions-smx-ci
-              jwtGithubAudience: ${{ inputs.vault-jwt-audience }}
-              exportEnv: false
-              secrets: |
-                  secret/data/products/smx/ci/dockerhub DOCKERHUB_USER;
-                  secret/data/products/smx/ci/dockerhub DOCKERHUB_PASSWORD;
-
         - name: 🧙‍♂️ Clone camunda/camunda-platform-helm
           uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
           if: ${{ inputs.enable-helm-chart-tests == 'true' }}
@@ -272,8 +248,6 @@ runs:
 
               # setup docker registry secret for tests
               echo "TEST_CREATE_DOCKER_LOGIN_SECRET=true" | tee -a "$GITHUB_ENV"
-              echo "TEST_DOCKER_USERNAME_CAMUNDA_CLOUD=${{ steps.secrets.outputs.DOCKERHUB_USERNAME }}" | tee -a "$GITHUB_ENV"
-              echo "TEST_DOCKER_PASSWORD_CAMUNDA_CLOUD=${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}" | tee -a "$GITHUB_ENV"
 
               CI_TASKS_BASE_DIR="$TESTS_CAMUNDA_HELM_CHART_REPO_PATH/test/integration/scenarios/"
               echo "CI_TASKS_BASE_DIR=$CI_TASKS_BASE_DIR" | tee -a "$GITHUB_ENV"
