@@ -237,6 +237,10 @@
     {
       "version": "26.8.2-debian-12-r5",
       "newDigest": "sha256:ba96fc74b877e21d7e8d26b182ece1cfdcc0d362d68dc368646a48a216547e15"
+    },
+    {
+      "version": "26.8.3-debian-12-r0",
+      "newDigest": "sha256:0abae89c0c5170984dada7eadc57d31fe3820a1e125d994ce3be5e0567db579f"
     }
   ]
 }

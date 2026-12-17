@@ -137,6 +137,10 @@
     {
       "version": "12-debian-12-r87",
       "newDigest": "sha256:84bf13d5c3aeaf73ea1264f378e0ef7b013d7f6403015ef0750ec4dcad6661aa"
+    },
+    {
+      "version": "12-debian-12-r88",
+      "newDigest": "sha256:6333666f3a75fb53685572c5fda7b56e3fadf79ccbd091827ad054562f97e297"
     }
   ]
 }
