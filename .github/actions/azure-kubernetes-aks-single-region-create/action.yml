@@ -282,7 +282,7 @@ runs:
 
         - name: Refresh Azure login after failed apply
           if: steps.apply.outputs.apply-rc != '0'
-          uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+          uses: camunda/infraex-common-config/.github/actions/azure-login@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
           with:
               client-id: ${{ inputs.azure-client-id }}
               tenant-id: ${{ inputs.azure-tenant-id }}
@@ -352,7 +352,7 @@ runs:
 
         - name: Refresh Azure login before retry
           if: steps.classify-apply-failure.outputs.retry == 'true'
-          uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+          uses: camunda/infraex-common-config/.github/actions/azure-login@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
           with:
               client-id: ${{ inputs.azure-client-id }}
               tenant-id: ${{ inputs.azure-tenant-id }}
@@ -384,7 +384,7 @@ runs:
 
         - name: Refresh Azure CLI login after Terraform
           if: inputs.login == 'true'
-          uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+          uses: camunda/infraex-common-config/.github/actions/azure-login@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
           with:
               client-id: ${{ inputs.azure-client-id }}
               tenant-id: ${{ inputs.azure-tenant-id }}

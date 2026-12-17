@@ -87,14 +87,13 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@892a26828f195e65540a40b4768ae4571f51ebfc # v4
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: github-actions-smx-ci
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
-                  exportEnv: false
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  export_env: 'false'
                   secrets: |
                       secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
                       secret/data/products/smx/ci/openshift RH_OPENSHIFT_TOKEN;
@@ -112,9 +111,9 @@ jobs:
               timeout-minutes: 125
               uses: ./.github/actions/aws-generic-terraform-cleanup
               env:
-                  RHCS_TOKEN: ${{ steps.secrets.outputs.RH_OPENSHIFT_TOKEN }}
+                  RHCS_TOKEN: ${{ fromJSON(steps.secrets.outputs.secrets).RH_OPENSHIFT_TOKEN }}
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}
                   max-age-hours: ${{ env.MAX_AGE_HOURS_CLUSTER }}
@@ -136,9 +135,9 @@ jobs:
               timeout-minutes: 125
               uses: ./.github/actions/aws-generic-terraform-cleanup
               env:
-                  RHCS_TOKEN: ${{ steps.secrets.outputs.RH_OPENSHIFT_TOKEN }}
+                  RHCS_TOKEN: ${{ fromJSON(steps.secrets.outputs.secrets).RH_OPENSHIFT_TOKEN }}
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   tf-bucket: ${{ env.S3_BACKEND_BUCKET }}
                   tf-bucket-region: ${{ env.S3_BUCKET_REGION }}
                   max-age-hours: 0 # the previous step alters the age and resets it to 0
@@ -183,10 +182,9 @@ jobs:
 
             - name: Notify in Slack about ROSA clusters stuck in deletion
               if: ${{ steps.stuck_clusters.outputs.text != '' }}
-              uses: slackapi/slack-github-action@0bc3581177d9a0f8d555e07689384b376528e8fa # v4.1.0
+              uses: camunda/infraex-common-config/.github/actions/slack-post-message@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
-                  method: chat.postMessage
-                  token: ${{ steps.secrets.outputs.SLACK_BOT_TOKEN }}
+                  token: ${{ fromJSON(steps.secrets.outputs.secrets).SLACK_BOT_TOKEN }}
                   payload: |
                       {
                         "channel": ${{ toJSON(env.IS_SCHEDULE == 'true' && 'C076N4G1162' || 'C07E4FF6YMB') }},
