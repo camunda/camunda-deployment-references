@@ -521,6 +521,14 @@ against Python's `zipfile`, and every bundle of every snapshot is assembled by i
 
 ## Not covered yet
 
+- Two graph references have no bundle, by decision, so their default path in Find Your Architecture
+  ends without a download: `aws-ec2-single-region` (`aws/compute/ec2-single-region`) and
+  `aws-ecs-dual-region` (`aws/containers/ecs-dual-region-fargate`). No family packages them: the
+  Kubernetes family refuses EC2, and the guided ECS contract refuses two regions (EVOLVE-DUAL.md is a
+  runbook). Both references also always deploy Connectors, where the docs default to none. The docs
+  link to their guides instead. A later family that bundles a copy of each reference, with a
+  Connectors toggle in both and the docs routing `ec2` and two-region `ecs` to it, would close this.
+  Every other default path has a bundle.
 - No release, release workflow or attestation exists yet. `release.py` prepares the assets and a
   draft; running it waits for the human gate and for the ECS and Kubernetes work to be tagged. The
   workflow of [Attestation](#attestation) is a proposal: adding it, the tag ruleset and the
