@@ -14,5 +14,4 @@ jobs:
             actions: read
             contents: read
             id-token: write
-        # Replace this temporary pin with the release SHA after the shared workflow is merged.
-        uses: camunda/infraex-common-config/.github/workflows/opensre-triage-global.yml@d9e871643caf1cef0f4fd0cb2e47e630a7b2fbb7
+        uses: camunda/infraex-common-config/.github/workflows/opensre-triage-global.yml@64e03a561ea80f7fc93d02d05c65a2bef0b77869 # 3.0.29
