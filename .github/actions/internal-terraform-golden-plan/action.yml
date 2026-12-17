@@ -90,22 +90,57 @@ runs:
               INPUTS_MODULE_DIR: ${{ inputs.module-dir }}
               PR_NUMBER: ${{ github.event.pull_request.number }}
 
-        - name: Post diff on PR
+        - name: Compute diff
+          id: diff
           if: always() && github.event_name == 'pull_request' && env.update_or_create_diff_comment == 'true'
-          uses: int128/diff-action@4829f22189ff4c107f497424c0eb2778f6a167c3 # v1
-          with:
-              base: ${{ inputs.module-dir }}test/golden/tfplan-golden.json
-              head: ${{ inputs.module-dir }}compare/tfplan-golden.json
-              update-if-exists-key: ${{ github.workflow }}/${{ github.job }}/${{ inputs.module-dir }}
-              comment-header: |
-                  ## Module ${{ inputs.module-dir }} - Terraform Golden Plan Diff
-              comment-footer: |
-                  🖲 **Check the delta diff**
-                  in the [workflow run](${{github.server_url}}/${{github.repository}}/actions/runs/${{github.run_id}}) for a detailed comparison.
+          shell: bash
+          env:
+              INPUTS_MODULE_DIR: ${{ inputs.module-dir }}
+          run: |
+              set -euo pipefail
+              diff_file="${RUNNER_TEMP}/tfplan-golden.diff"
+              diff --unified "${INPUTS_MODULE_DIR}test/golden/tfplan-golden.json" "${INPUTS_MODULE_DIR}compare/tfplan-golden.json" > "${diff_file}" || [[ $? -eq 1 ]]
+              # GitHub rejects comments above 65536 characters
+              if [[ "$(wc -c < "${diff_file}")" -gt 50000 ]]; then
+                  head -c 50000 "${diff_file}" > "${diff_file}.cut"
+                  printf '\n... (diff truncated)\n' >> "${diff_file}.cut"
+                  mv "${diff_file}.cut" "${diff_file}"
+              fi
+              echo "diff_file=${diff_file}" >> "$GITHUB_OUTPUT"
 
-                  If the changes are expected, you can use the uploaded artifact on the workflow to update the golden file on your branch.
-
-                  📟 **Alternatively, run the following command locally** to update the golden file:
-                  ```sh
-                  just regenerate-golden-file "${{ inputs.module-dir }}" "${{ inputs.s3-bucket-region }}" "${{ inputs.s3-backend-bucket }}" "${{ inputs.s3-bucket-key }}"
-                  ```
+        - name: Post diff on PR
+          if: always() && github.event_name == 'pull_request' && env.update_or_create_diff_comment == 'true' && steps.diff.outcome == 'success'
+          shell: bash
+          env:
+              GH_TOKEN: ${{ github.token }}
+              PR_NUMBER: ${{ github.event.pull_request.number }}
+              INPUTS_MODULE_DIR: ${{ inputs.module-dir }}
+              INPUTS_S3_BUCKET_REGION: ${{ inputs.s3-bucket-region }}
+              INPUTS_S3_BACKEND_BUCKET: ${{ inputs.s3-backend-bucket }}
+              INPUTS_S3_BUCKET_KEY: ${{ inputs.s3-bucket-key }}
+              DIFF_FILE: ${{ steps.diff.outputs.diff_file }}
+              RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          run: |
+              set -euo pipefail
+              body_file="${RUNNER_TEMP}/golden-plan-comment.md"
+              {
+                  echo "## Module ${INPUTS_MODULE_DIR} - Terraform Golden Plan Diff"
+                  if [[ -s "${DIFF_FILE}" ]]; then
+                      printf '%s\n' '```diff'
+                      cat "${DIFF_FILE}"
+                      printf '%s\n' '```'
+                  else
+                      echo "No diff"
+                  fi
+                  echo
+                  echo "🖲 **Check the delta diff**"
+                  echo "in the [workflow run](${RUN_URL}) for a detailed comparison."
+                  echo
+                  echo "If the changes are expected, you can use the uploaded artifact on the workflow to update the golden file on your branch."
+                  echo
+                  echo "📟 **Alternatively, run the following command locally** to update the golden file:"
+                  printf '%s\n' '```sh'
+                  echo "just regenerate-golden-file \"${INPUTS_MODULE_DIR}\" \"${INPUTS_S3_BUCKET_REGION}\" \"${INPUTS_S3_BACKEND_BUCKET}\" \"${INPUTS_S3_BUCKET_KEY}\""
+                  printf '%s\n' '```'
+              } > "${body_file}"
+              gh pr comment "${PR_NUMBER}" --body-file "${body_file}"
