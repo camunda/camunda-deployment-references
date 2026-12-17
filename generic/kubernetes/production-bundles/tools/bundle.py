@@ -464,12 +464,12 @@ def check_catalog(catalog: Catalog) -> list[str]:
         check_condition(f"target {tid} match", target["match"])
         for key, options in target["options"].items():
             check_condition(f"target {tid} options", {key: list(options)})
-        for constraint in target.get("constraints", []):
-            check_condition(f"target {tid} constraint {constraint['id']}", constraint.get("when"))
-            check_condition(f"target {tid} constraint {constraint['id']}", constraint.get("require"))
             for option, status in options.items():
                 if status not in data["statuses"]:
                     errors.append(f"target {tid}: {key}={option}: unknown status {status}")
+        for constraint in target.get("constraints", []):
+            check_condition(f"target {tid} constraint {constraint['id']}", constraint.get("when"))
+            check_condition(f"target {tid} constraint {constraint['id']}", constraint.get("require"))
         for release in target["releases"]:
             for entry in release["layers"]:
                 if entry["layer"] not in catalog.layers:
