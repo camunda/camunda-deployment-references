@@ -103,18 +103,16 @@ jobs:
               with:
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
-            - name: Set up Teleport
-              uses: teleport-actions/setup@b638ff596557cc3959eb6b5287d5e58e0c8ac6a6 # v1
+            - name: Set up Teleport and authenticate
+              uses: camunda/infraex-common-config/.github/actions/teleport-tbot@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
                   # renovate: datasource=custom.teleport-camunda depName=teleport
                   version: 18.11.13
-            - name: Authenticate with Teleport
-              uses: teleport-actions/auth-k8s@0f46164469ae4fcd4d359d40e06bab17d4be17c9 # v2
-              with:
                   proxy: camunda.teleport.sh:443
                   token: infra-ci-prod-github-action-infraex
                   kubernetes-cluster: camunda-ci-eks
                   certificate-ttl: 3h # Set a TTL for the certificate matching the job duration (worst case)
+
             - name: Write kubeconfig file
               id: write-kubeconfig
               working-directory: ./aws/kubernetes/eks-dual-region/test
@@ -142,13 +140,12 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: hashicorp/vault-action@4c06c5ccf5c0761b6029f56cfb1dcf5565918a3b # v3
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
                   url: ${{ secrets.VAULT_ADDR }}
-                  method: jwt
                   path: ${{ secrets.VAULT_JWT_PATH }}
                   role: github-actions-smx-ci
-                  jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
+                  jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   secrets: |
                       secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
 
@@ -315,7 +312,7 @@ jobs:
               timeout-minutes: 60
               uses: ./.github/actions/internal-multi-region-tests
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   cluster-0-name: ${{ env.CLUSTER_0 }}
                   cluster-1-name: ${{ env.CLUSTER_1 }}
                   cluster-0-namespace: ${{ env.CAMUNDA_NAMESPACE_0 }}
@@ -337,7 +334,7 @@ jobs:
               if: failure()
               uses: ./.github/actions/internal-debug-failed-pods
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   redact-values: |
                       ${{ steps.s3-backup.outputs.SECRET_KEY }}
                       ${{ steps.s3-backup.outputs.SESSION_TOKEN }}
@@ -348,7 +345,7 @@ jobs:
               if: failure()
               uses: ./.github/actions/internal-debug-failed-pods
               with:
-                  encryption-key: ${{ steps.secrets.outputs.CI_ENCRYPTION_KEY }}
+                  encryption-key: ${{ fromJSON(steps.secrets.outputs.secrets).CI_ENCRYPTION_KEY }}
                   redact-values: |
                       ${{ steps.s3-backup.outputs.SECRET_KEY }}
                       ${{ steps.s3-backup.outputs.SESSION_TOKEN }}

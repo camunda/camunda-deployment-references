@@ -1,5 +1,9 @@
 # Agent Conventions
 
+## GitHub Actions policy
+
+- NEVER add a third-party GitHub Action: `uses:` may reference only `actions/*`, `github/*`, `camunda/*` and local `./` actions. Use an existing `camunda/*` composite, an `actions/*` equivalent, or a `run:` step with a pinned, checksum-verified, Renovate-tracked tool. Pin every action to a full commit SHA.
+
 ## CI cost and skip labels
 
 Every cloud test workflow is gated by `internal-triage-skip`: a `skip_<filename_without_ext>`
