@@ -36,16 +36,18 @@ runs:
               jwtGithubAudience: ${{ inputs.vault-jwt-audience }}
               exportEnv: false
               secrets: |
-                  secret/data/products/smx/ci/camunda-registry MACHINE_USR;
-                  secret/data/products/smx/ci/camunda-registry MACHINE_PWD;
+                  secret/data/products/smx/ci/harbor-readonly username | HARBOR_READONLY_USERNAME;
+                  secret/data/products/smx/ci/harbor-readonly password | HARBOR_READONLY_PASSWORD;
         - name: Helm registry login
           if: contains(inputs.helm-chart-version, 'dev-latest')
           shell: bash
           run: |
               set -euo pipefail
               echo "Logging in to ${INPUTS_REGISTRY_HOST} for OCI chart pull..."
-              echo "${{ steps.secrets.outputs.MACHINE_PWD }}" | helm registry login "${INPUTS_REGISTRY_HOST}" \
-                --username "${{ steps.secrets.outputs.MACHINE_USR }}" \
+              printf '%s\n' "$HARBOR_READONLY_PASSWORD" | helm registry login "${INPUTS_REGISTRY_HOST}" \
+                --username "$HARBOR_READONLY_USERNAME" \
                 --password-stdin
           env:
               INPUTS_REGISTRY_HOST: ${{ inputs.registry-host }}
+              HARBOR_READONLY_USERNAME: ${{ steps.secrets.outputs.HARBOR_READONLY_USERNAME }}
+              HARBOR_READONLY_PASSWORD: ${{ steps.secrets.outputs.HARBOR_READONLY_PASSWORD }}

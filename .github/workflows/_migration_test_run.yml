@@ -73,10 +73,10 @@ jobs:
                   exportEnv: false
                   secrets: |
                       secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
-                      secret/data/products/smx/ci/dockerhub DOCKERHUB_USER;
-                      secret/data/products/smx/ci/dockerhub DOCKERHUB_PASSWORD;
-                      secret/data/products/smx/ci/camunda-registry MACHINE_USR;
-                      secret/data/products/smx/ci/camunda-registry MACHINE_PWD;
+                      secret/data/products/smx/ci/dockerhub-readonly DOCKERHUB_USER;
+                      secret/data/products/smx/ci/dockerhub-readonly DOCKERHUB_PASSWORD;
+                      secret/data/products/smx/ci/harbor-readonly username | HARBOR_READONLY_USERNAME;
+                      secret/data/products/smx/ci/harbor-readonly password | HARBOR_READONLY_PASSWORD;
                       secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_ID;
                       secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_SECRET;
 
@@ -93,18 +93,23 @@ jobs:
                   kubectl create namespace camunda --dry-run=client -o yaml | kubectl apply -f -
 
             - name: Create pull secrets
+              env:
+                  HARBOR_READONLY_USERNAME: ${{ steps.secrets.outputs.HARBOR_READONLY_USERNAME }}
+                  HARBOR_READONLY_PASSWORD: ${{ steps.secrets.outputs.HARBOR_READONLY_PASSWORD }}
+                  DOCKERHUB_USER: ${{ steps.secrets.outputs.DOCKERHUB_USER }}
+                  DOCKERHUB_PASSWORD: ${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}
               run: |
                   set -euo pipefail
                   kubectl create namespace "${{ env.CAMUNDA_NAMESPACE }}" --dry-run=client -o yaml | kubectl apply -f -
                   kubectl create secret docker-registry index-docker-io \
                       --docker-server=index.docker.io \
-                      --docker-username="${{ steps.secrets.outputs.DOCKERHUB_USER }}" \
-                      --docker-password="${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}" \
+                      --docker-username="$DOCKERHUB_USER" \
+                      --docker-password="$DOCKERHUB_PASSWORD" \
                       --namespace="${{ env.CAMUNDA_NAMESPACE }}"
                   kubectl create secret docker-registry registry-camunda-cloud \
                       --docker-server=registry.camunda.cloud \
-                      --docker-username="${{ steps.secrets.outputs.MACHINE_USR }}" \
-                      --docker-password="${{ steps.secrets.outputs.MACHINE_PWD }}" \
+                      --docker-username="$HARBOR_READONLY_USERNAME" \
+                      --docker-password="$HARBOR_READONLY_PASSWORD" \
                       --namespace="${{ env.CAMUNDA_NAMESPACE }}"
 
                   kubectl create secret generic identity-secret-for-components-integration \
@@ -177,6 +182,11 @@ jobs:
             # deployment a warm image cache and removes the redundant downloads.
             - name: Pre-pull source images into Kind
               timeout-minutes: 20
+              env:
+                  HARBOR_READONLY_USERNAME: ${{ steps.secrets.outputs.HARBOR_READONLY_USERNAME }}
+                  HARBOR_READONLY_PASSWORD: ${{ steps.secrets.outputs.HARBOR_READONLY_PASSWORD }}
+                  DOCKERHUB_USER: ${{ steps.secrets.outputs.DOCKERHUB_USER }}
+                  DOCKERHUB_PASSWORD: ${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}
               run: |
                   set -euo pipefail
 
@@ -185,10 +195,10 @@ jobs:
                   helm repo update
 
                   # Authenticate the host Docker daemon to the image registries.
-                  echo "${{ steps.secrets.outputs.MACHINE_PWD }}" | docker login registry.camunda.cloud \
-                      --username "${{ steps.secrets.outputs.MACHINE_USR }}" --password-stdin
-                  echo "${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}" | docker login index.docker.io \
-                      --username "${{ steps.secrets.outputs.DOCKERHUB_USER }}" --password-stdin
+                  printf '%s\n' "$HARBOR_READONLY_PASSWORD" | docker login registry.camunda.cloud \
+                      --username "$HARBOR_READONLY_USERNAME" --password-stdin
+                  printf '%s\n' "$DOCKERHUB_PASSWORD" | docker login index.docker.io \
+                      --username "$DOCKERHUB_USER" --password-stdin
 
                   TEMPLATE_ARGS=(
                       --namespace "${{ env.CAMUNDA_NAMESPACE }}"
@@ -884,6 +894,7 @@ jobs:
                       ${{ steps.local-credentials.outputs.LOCAL_CLIENT_SECRET }}
                       ${{ steps.secrets.outputs.CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}
                       ${{ steps.secrets.outputs.DOCKERHUB_PASSWORD }}
+                      ${{ steps.secrets.outputs.HARBOR_READONLY_PASSWORD }}
                   namespace: ${{ env.CAMUNDA_NAMESPACE }}
                   artifact-suffix: ${{ matrix.distro.name }}-${{ matrix.scenario.name }}
                   log-tail-lines: 500
