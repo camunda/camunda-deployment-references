@@ -58,8 +58,8 @@ jobs:
                   jwtGithubAudience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   exportEnv: false
                   secrets: |
-                      secret/data/products/smx/ci/dockerhub DOCKERHUB_USER;
-                      secret/data/products/smx/ci/dockerhub DOCKERHUB_PASSWORD;
+                      secret/data/products/smx/ci/dockerhub-readonly DOCKERHUB_USER;
+                      secret/data/products/smx/ci/dockerhub-readonly DOCKERHUB_PASSWORD;
                       secret/data/products/smx/ci/slack SLACK_BOT_TOKEN;
 
             - name: Scan repo for SNAPSHOT image references
