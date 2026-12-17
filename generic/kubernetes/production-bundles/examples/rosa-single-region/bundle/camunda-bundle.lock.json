@@ -4,8 +4,8 @@
   "name": "camunda-8.11-rosa-single-region-f8109e02",
   "generator": {
     "name": "generic/kubernetes/production-bundles/tools/bundle.py",
-    "catalogVersion": "0.2.0",
-    "catalogSha256": "88b9a6e18bb18fb10aa40db37a5b34054994bea0da2ef07e5cf044436c0a7052"
+    "catalogVersion": "0.3.0",
+    "catalogSha256": "9eee904a8811bf2d931ca6fe60c1cad8ec8387b2516d1c8728a5f20f5c92edac"
   },
   "graph": {
     "version": 2,
@@ -310,7 +310,7 @@
     }
   ],
   "files": {
-    "README.md": "616543ba584e8cfc1477b16ae71bd10ae4b09270943d9f3217c1b525ebeb71ca",
+    "README.md": "d1a7f6df0a62a6078e860fbdef23f4df8bb18f80d25bfd3231cf6970ac37c25c",
     "deploy-helm.sh": "05696415fe551bf8e131b3042967f3642f9053c5d3d9336e0835eb76833d03c5",
     "helm/camunda.values.yml": "d1efee9441e5eba58bb433ecd30fea851605aaad9c4b887443179c9e7648e35a",
     "reference/.camunda-version": "d6092549aa17b395f0b10a0911878eb248c7a59cc96c97757dd42b8b938523cc",

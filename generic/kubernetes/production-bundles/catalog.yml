@@ -15,7 +15,7 @@
 
 apiVersion: production-bundles.camunda.io/v1alpha1
 kind: Catalog
-catalogVersion: 0.2.0
+catalogVersion: 0.3.0
 
 camunda:
     minor: '8.11'
@@ -423,26 +423,45 @@ targets:
       match: {platform: [eks], regions: ['1'], storage: [search]}
       ciMatrix: .github/workflows-config/aws-kubernetes-eks-single-region/test_matrix.yml
       options:
-          signIn:
-              keycloak: validated
-              oidc: reference
+          signIn: {builtin: product, keycloak: validated, oidc: reference}
           tls: {https: validated, http: validated}
           connect: {'yes': validated, 'no': reference}
           analyze: {'yes': validated, 'no': reference}
           design: {'yes': validated, 'no': validated}
-          managementPlane: {hub: validated, identity: reference}
+          managementPlane: {hub: validated, identity: reference, none: product}
           retention: {weeks: product, years: product}
           backup: {none: validated}
       refusals:
-          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
-          managementPlane: The reference always deploys Management Identity.
           backup: The reference creates no backup bucket.
+      constraints:
+          - id: management-plane-none-needs-builtin-sign-in
+            when: {managementPlane: [none]}
+            require: {signIn: [builtin]}
+            reason: >-
+                The Keycloak and OIDC values of this reference are written for Management Identity, which registers the
+                Keycloak clients and the first user. Without the management plane, the bundle uses the built-in sign-in.
+          - id: builtin-sign-in-needs-port-forward
+            when: {signIn: [builtin]}
+            require: {tls: [http]}
+            reason: >-
+                With the built-in sign-in, the Orchestration Cluster keeps the chart's initial users, whose passwords the
+                chart writes in clear into ConfigMaps, so the bundle keeps it behind port-forward. Expose it over HTTPS
+                with Keycloak or your OIDC provider.
       notes:
           - when: {signIn: [oidc]}
             text: >-
               External OIDC (Amazon Cognito) is not deployed by CI: Cognito machine-to-machine tokens carry no
               `aud` claim (camunda/camunda#44650). Use another OIDC provider or Keycloak.
           - CI deploys Camunda Hub; the published values-*.yml keep it disabled.
+          - when: {signIn: [builtin]}
+            text: >-
+                Built-in sign-in without a management plane: the Orchestration Cluster signs users in with basic
+                authentication, and no Management Identity, Keycloak or Camunda Hub is deployed. Skip the Keycloak and
+                Camunda Hub steps of the reference guide. aws/kubernetes/eks-single-region/terraform/cluster/db.tf still
+                creates the Aurora PostgreSQL cluster of the Management Identity and Camunda Hub databases, which these
+                values do not use. Remove db.tf before `terraform apply`, or keep it for a later management plane, and
+                skip the database steps of the reference guide (setup-postgres-create-db.yml, create-setup-db-secret.sh,
+                create-external-db-secrets.sh).
       securityNotes:
           - >-
               Amazon OpenSearch Service runs without fine-grained access control and accepts anonymous requests from
@@ -462,6 +481,20 @@ targets:
               `private_vpc = true` also removes the `kubernetes.io/role/elb` tag that steers internet-facing load
               balancers, the Contour ingress's included, to the public subnets. Set `expose_public_elb = true` in the
               same `eks_cluster` module call to keep that tag and the ingress load balancer public.
+          - when: {signIn: [builtin], connect: ['yes']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
+                Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
+                exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
+          - when: {signIn: [builtin], connect: ['no']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster
+                configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress exposes
+                them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
       topology: combined
       releases:
           - id: camunda
@@ -472,6 +505,7 @@ targets:
                 - {layer: database/aws-aurora-management}
                 - {layer: exposure/contour-https, when: {tls: [https]}}
                 - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/builtin, when: {signIn: [builtin]}}
                 - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
                 - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
                 - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}
@@ -569,22 +603,42 @@ targets:
       match: {platform: [eks], regions: ['1'], storage: [rdbms]}
       ciMatrix: .github/workflows-config/aws-kubernetes-eks-single-region/test_matrix.yml
       options:
-          signIn: {keycloak: validated, oidc: reference}
+          signIn: {builtin: product, keycloak: validated, oidc: reference}
           tls: {https: validated, http: validated}
           connect: {'yes': validated, 'no': reference}
           analyze: {'no': validated}
           design: {'yes': validated, 'no': validated}
-          managementPlane: {hub: validated, identity: reference}
+          managementPlane: {hub: validated, identity: reference, none: product}
           retention: {weeks: product, years: product}
           backup: {none: validated}
       refusals:
-          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
           analyze: Optimize needs Elasticsearch or OpenSearch, which this reference does not provision.
-          managementPlane: The reference always deploys Management Identity.
           backup: The reference creates no backup bucket.
+      constraints:
+          - id: management-plane-none-needs-builtin-sign-in
+            when: {managementPlane: [none]}
+            require: {signIn: [builtin]}
+            reason: >-
+                The Keycloak and OIDC values of this reference are written for Management Identity, which registers the
+                Keycloak clients and the first user. Without the management plane, the bundle uses the built-in sign-in.
+          - id: builtin-sign-in-needs-port-forward
+            when: {signIn: [builtin]}
+            require: {tls: [http]}
+            reason: >-
+                With the built-in sign-in, the Orchestration Cluster keeps the chart's initial users, whose passwords the
+                chart writes in clear into ConfigMaps, so the bundle keeps it behind port-forward. Expose it over HTTPS
+                with Keycloak or your OIDC provider.
       notes:
           - when: {signIn: [oidc]}
             text: External OIDC (Amazon Cognito) is not deployed by CI (camunda/camunda#44650).
+          - when: {signIn: [builtin]}
+            text: >-
+                Built-in sign-in without a management plane: the Orchestration Cluster signs users in with basic
+                authentication, and no Management Identity, Keycloak or Camunda Hub is deployed. Skip the Keycloak and
+                Camunda Hub steps of the reference guide. Aurora PostgreSQL
+                (aws/kubernetes/eks-single-region-rdbms/terraform/cluster/db.tf) holds the secondary storage. The
+                Management Identity and Camunda Hub databases the reference procedure creates on it stay unused: only
+                `orchestration-postgres-secret` is referenced.
       securityNotes:
           - >-
               The EKS API endpoint is public, open to any address: aws/kubernetes/eks-single-region-rdbms/terraform/cluster/cluster.tf sets
@@ -599,6 +653,20 @@ targets:
               `private_vpc = true` also removes the `kubernetes.io/role/elb` tag that steers internet-facing load
               balancers, the Contour ingress's included, to the public subnets. Set `expose_public_elb = true` in the
               same `eks_cluster` module call to keep that tag and the ingress load balancer public.
+          - when: {signIn: [builtin], connect: ['yes']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
+                Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
+                exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
+          - when: {signIn: [builtin], connect: ['no']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster
+                configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress exposes
+                them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
       topology: combined
       releases:
           - id: camunda
@@ -609,6 +677,7 @@ targets:
                 - {layer: database/aws-aurora-management}
                 - {layer: exposure/contour-https, when: {tls: [https]}}
                 - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/builtin, when: {signIn: [builtin]}}
                 - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
                 - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
                 - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}
@@ -706,7 +775,7 @@ targets:
       options:
           signIn: {builtin: validated}
           tls: {http: validated}
-          connect: {'yes': validated}
+          connect: {'yes': validated, 'no': product}
           analyze: {'no': validated}
           design: {'no': validated}
           managementPlane: {none: validated}
@@ -715,7 +784,6 @@ targets:
       refusals:
           signIn: The dual-region reference runs the Orchestration Cluster with basic authentication only.
           tls: The dual-region reference exposes no ingress; reach it through port-forward.
-          connect: The dual-region reference always deploys Connectors.
           analyze: Optimize is not supported in a dual-region deployment.
           design: Camunda Hub is not part of the dual-region reference.
           managementPlane: Management Identity is not part of the dual-region reference.
@@ -738,6 +806,20 @@ targets:
               (generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.yml disables its TLS): the
               Camunda components send its `elastic` credentials and the process data unencrypted. Restrict the
               namespace with a NetworkPolicy, or enable ECK's TLS and switch the URLs to https.
+          - when: {connect: ['yes']}
+            text: >-
+              The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+              (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
+              Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
+              exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+              administrator after the first start, remove `demo`, and restrict who can read the namespace.
+          - when: {connect: ['no']}
+            text: >-
+              The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+              (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster
+              configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress exposes them,
+              but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own administrator after
+              the first start, remove `demo`, and restrict who can read the namespace.
       topology: multi-cluster
       releases:
           - id: region-0
@@ -786,20 +868,41 @@ targets:
       match: {platform: [aks], regions: ['1'], storage: [search]}
       ciMatrix: .github/workflows-config/azure-kubernetes-aks-single-region/test_matrix.yml
       options:
-          signIn: {keycloak: validated, oidc: reference}
+          signIn: {builtin: product, keycloak: validated, oidc: reference}
           tls: {https: validated, http: validated}
           connect: {'yes': validated, 'no': reference}
           analyze: {'yes': validated, 'no': reference}
           design: {'yes': validated, 'no': validated}
-          managementPlane: {hub: validated, identity: reference}
+          managementPlane: {hub: validated, identity: reference, none: product}
           retention: {weeks: product, years: product}
           backup: {none: validated}
       refusals:
-          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
-          managementPlane: The reference always deploys Management Identity.
           backup: The reference creates no backup bucket.
+      constraints:
+          - id: management-plane-none-needs-builtin-sign-in
+            when: {managementPlane: [none]}
+            require: {signIn: [builtin]}
+            reason: >-
+                The Keycloak and OIDC values of this reference are written for Management Identity, which registers the
+                Keycloak clients and the first user. Without the management plane, the bundle uses the built-in sign-in.
+          - id: builtin-sign-in-needs-port-forward
+            when: {signIn: [builtin]}
+            require: {tls: [http]}
+            reason: >-
+                With the built-in sign-in, the Orchestration Cluster keeps the chart's initial users, whose passwords the
+                chart writes in clear into ConfigMaps, so the bundle keeps it behind port-forward. Expose it over HTTPS
+                with Keycloak or your OIDC provider.
       notes:
           - Elasticsearch runs in the cluster, deployed with the ECK operator (generic/kubernetes/operator-based/elasticsearch).
+          - when: {signIn: [builtin]}
+            text: >-
+                Built-in sign-in without a management plane: the Orchestration Cluster signs users in with basic
+                authentication, and no Management Identity, Keycloak or Camunda Hub is deployed. Skip the Keycloak and
+                Camunda Hub steps of the reference guide. azure/kubernetes/aks-single-region/db.tf still creates the
+                Azure Database for PostgreSQL Flexible Server of the Management Identity and Camunda Hub databases,
+                which these values do not use. Remove it from the Terraform before `terraform apply`, or keep it for a
+                later management plane, and skip the database steps of the reference guide (create-setup-db-secret.sh,
+                create-external-db-secrets.sh).
       securityNotes:
           - >-
               The AKS API server is public (azure/modules/aks `private_cluster_enabled = false`, no authorized IP
@@ -809,6 +912,20 @@ targets:
               (generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.yml disables its TLS): the
               Camunda components send its `elastic` credentials and the process data unencrypted. Restrict the
               namespace with a NetworkPolicy, or enable ECK's TLS and switch the URLs to https.
+          - when: {signIn: [builtin], connect: ['yes']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
+                Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
+                exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
+          - when: {signIn: [builtin], connect: ['no']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster
+                configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress exposes
+                them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
       topology: combined
       releases:
           - id: camunda
@@ -819,6 +936,7 @@ targets:
                 - {layer: database/azure-postgresql-management}
                 - {layer: exposure/contour-https, when: {tls: [https]}}
                 - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/builtin, when: {signIn: [builtin]}}
                 - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
                 - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
                 - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}
@@ -912,27 +1030,61 @@ targets:
       match: {platform: [aks], regions: ['1'], storage: [rdbms]}
       ciMatrix: .github/workflows-config/azure-kubernetes-aks-single-region/test_matrix.yml
       options:
-          signIn: {keycloak: validated, oidc: reference}
+          signIn: {builtin: product, keycloak: validated, oidc: reference}
           tls: {https: validated, http: validated}
           connect: {'yes': validated, 'no': reference}
           analyze: {'no': validated}
           design: {'yes': validated, 'no': validated}
-          managementPlane: {hub: validated, identity: reference}
+          managementPlane: {hub: validated, identity: reference, none: product}
           retention: {weeks: product, years: product}
           backup: {none: validated}
       refusals:
-          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
           analyze: Optimize needs Elasticsearch or OpenSearch, which this reference does not provision.
-          managementPlane: The reference always deploys Management Identity.
           backup: The reference creates no backup bucket.
+      constraints:
+          - id: management-plane-none-needs-builtin-sign-in
+            when: {managementPlane: [none]}
+            require: {signIn: [builtin]}
+            reason: >-
+                The Keycloak and OIDC values of this reference are written for Management Identity, which registers the
+                Keycloak clients and the first user. Without the management plane, the bundle uses the built-in sign-in.
+          - id: builtin-sign-in-needs-port-forward
+            when: {signIn: [builtin]}
+            require: {tls: [http]}
+            reason: >-
+                With the built-in sign-in, the Orchestration Cluster keeps the chart's initial users, whose passwords the
+                chart writes in clear into ConfigMaps, so the bundle keeps it behind port-forward. Expose it over HTTPS
+                with Keycloak or your OIDC provider.
       notes:
           - >-
               One Azure Database for PostgreSQL Flexible Server holds the secondary storage and the Management Identity
               and Camunda Hub databases (azure/kubernetes/aks-single-region-rdbms/db.tf).
+          - when: {signIn: [builtin]}
+            text: >-
+                Built-in sign-in without a management plane: the Orchestration Cluster signs users in with basic
+                authentication, and no Management Identity, Keycloak or Camunda Hub is deployed. Skip the Keycloak and
+                Camunda Hub steps of the reference guide. Azure Database for PostgreSQL
+                (azure/kubernetes/aks-single-region-rdbms/db.tf) holds the secondary storage. The Management Identity
+                and Camunda Hub databases the reference procedure creates on it stay unused: only the Orchestration
+                Cluster's database Secret is referenced.
       securityNotes:
           - >-
               The AKS API server is public (azure/modules/aks `private_cluster_enabled = false`, no authorized IP
               ranges). Enable a private cluster or restrict `api_server_access_profile.authorized_ip_ranges`.
+          - when: {signIn: [builtin], connect: ['yes']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
+                Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
+                exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
+          - when: {signIn: [builtin], connect: ['no']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster
+                configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress exposes
+                them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
       topology: combined
       releases:
           - id: camunda
@@ -943,6 +1095,7 @@ targets:
                 - {layer: database/azure-postgresql-management}
                 - {layer: exposure/contour-https, when: {tls: [https]}}
                 - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/builtin, when: {signIn: [builtin]}}
                 - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
                 - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
                 - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}
@@ -1040,18 +1193,30 @@ targets:
       match: {platform: [rosa], regions: ['1'], storage: [search]}
       ciMatrix: .github/workflows-config/aws-openshift-rosa-hcp-single-region/test_matrix.yml
       options:
-          signIn: {keycloak: validated, oidc: reference}
+          signIn: {builtin: product, keycloak: validated, oidc: reference}
           tls: {https: validated, http: validated}
           connect: {'yes': validated, 'no': reference}
           analyze: {'yes': validated, 'no': reference}
           design: {'yes': validated, 'no': validated}
-          managementPlane: {hub: validated, identity: reference}
+          managementPlane: {hub: validated, identity: reference, none: product}
           retention: {weeks: product, years: product}
           backup: {none: validated}
       refusals:
-          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
-          managementPlane: The reference always deploys Management Identity.
           backup: The reference creates no backup bucket.
+      constraints:
+          - id: management-plane-none-needs-builtin-sign-in
+            when: {managementPlane: [none]}
+            require: {signIn: [builtin]}
+            reason: >-
+                The Keycloak and OIDC values of this reference are written for Management Identity, which registers the
+                Keycloak clients and the first user. Without the management plane, the bundle uses the built-in sign-in.
+          - id: builtin-sign-in-needs-port-forward
+            when: {signIn: [builtin]}
+            require: {tls: [http]}
+            reason: >-
+                With the built-in sign-in, the Orchestration Cluster keeps the chart's initial users, whose passwords the
+                chart writes in clear into ConfigMaps, so the bundle keeps it behind port-forward. Expose it over HTTPS
+                with Keycloak or your OIDC provider.
       notes:
           - >-
               Elasticsearch, PostgreSQL (CloudNativePG) and Keycloak run in the cluster, deployed by their operators
@@ -1067,6 +1232,13 @@ targets:
               router advertises HTTP/2 to Zeebe gRPC only for a Route that carries its own certificate, in addition
               to the annotation); and run create-service-ca-secret.sh. OpenShift creates
               `camunda-platform-internal-service-certificate` from the gateway Service annotation.
+          - when: {signIn: [builtin]}
+            text: >-
+                Built-in sign-in without a management plane: the Orchestration Cluster signs users in with basic
+                authentication, and no Management Identity, Keycloak or Camunda Hub is deployed. Skip the Keycloak and
+                Camunda Hub steps of the reference guide. Skip the Keycloak operator and the Management Identity and
+                Camunda Hub PostgreSQL clusters of the reference guide (generic/kubernetes/operator-based/keycloak and
+                postgresql): these values use neither.
       securityNotes:
           - >-
               The ROSA API endpoint and the application routes are public: aws/openshift/rosa-hcp-single-region/terraform/cluster/cluster.tf
@@ -1085,6 +1257,20 @@ targets:
               With Routes, the chart trusts the OpenShift service CA (`global.tls.caBundle`) and warns at render that
               the Elasticsearch URLs are plain http: the CA bundle does not encrypt that traffic. The reference CI
               renders the same warning.
+          - when: {signIn: [builtin], connect: ['yes']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
+                Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
+                exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
+          - when: {signIn: [builtin], connect: ['no']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster
+                configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress exposes
+                them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
       topology: combined
       releases:
           - id: camunda
@@ -1096,6 +1282,7 @@ targets:
                 - {layer: platform/openshift-scc}
                 - {layer: exposure/openshift-routes-https, when: {tls: [https]}}
                 - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/builtin, when: {signIn: [builtin]}}
                 - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
                 - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
                 - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}
@@ -1186,20 +1373,32 @@ targets:
       match: {platform: [rosa], regions: ['1'], storage: [rdbms]}
       ciMatrix: .github/workflows-config/aws-openshift-rosa-hcp-single-region/test_matrix.yml
       options:
-          signIn: {keycloak: validated, oidc: reference}
+          signIn: {builtin: product, keycloak: validated, oidc: reference}
           # CI deploys the RDBMS declination without a domain only (no-domain-rdbms).
           tls: {https: reference, http: validated}
           connect: {'yes': validated, 'no': reference}
           analyze: {'no': validated}
           design: {'yes': validated, 'no': validated}
-          managementPlane: {hub: validated, identity: reference}
+          managementPlane: {hub: validated, identity: reference, none: product}
           retention: {weeks: product, years: product}
           backup: {none: validated}
       refusals:
-          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
           analyze: Optimize needs Elasticsearch or OpenSearch, which the RDBMS declination of this reference does not deploy.
-          managementPlane: The reference always deploys Management Identity.
           backup: The reference creates no backup bucket.
+      constraints:
+          - id: management-plane-none-needs-builtin-sign-in
+            when: {managementPlane: [none]}
+            require: {signIn: [builtin]}
+            reason: >-
+                The Keycloak and OIDC values of this reference are written for Management Identity, which registers the
+                Keycloak clients and the first user. Without the management plane, the bundle uses the built-in sign-in.
+          - id: builtin-sign-in-needs-port-forward
+            when: {signIn: [builtin]}
+            require: {tls: [http]}
+            reason: >-
+                With the built-in sign-in, the Orchestration Cluster keeps the chart's initial users, whose passwords the
+                chart writes in clear into ConfigMaps, so the bundle keeps it behind port-forward. Expose it over HTTPS
+                with Keycloak or your OIDC provider.
       notes:
           - >-
               PostgreSQL (CloudNativePG: pg-camunda for the secondary storage, pg-identity, pg-hub) and Keycloak run
@@ -1219,6 +1418,13 @@ targets:
               router advertises HTTP/2 to Zeebe gRPC only for a Route that carries its own certificate, in addition
               to the annotation); and run create-service-ca-secret.sh. OpenShift creates
               `camunda-platform-internal-service-certificate` from the gateway Service annotation.
+          - when: {signIn: [builtin]}
+            text: >-
+                Built-in sign-in without a management plane: the Orchestration Cluster signs users in with basic
+                authentication, and no Management Identity, Keycloak or Camunda Hub is deployed. Skip the Keycloak and
+                Camunda Hub steps of the reference guide. Skip the Keycloak operator. Of the CloudNativePG clusters
+                (generic/kubernetes/operator-based/postgresql), only `pg-camunda`, the secondary storage, is used:
+                `pg-identity` and `pg-hub` stay unused.
       securityNotes:
           - >-
               The ROSA API endpoint and the application routes are public: aws/openshift/rosa-hcp-single-region/terraform/cluster/cluster.tf
@@ -1227,6 +1433,20 @@ targets:
           - >-
               The reference creates a `kubeadmin` cluster administrator with a password in the Terraform state
               (`terraform output -raw rosa_admin_password`). Connect an identity provider, then remove it.
+          - when: {signIn: [builtin], connect: ['yes']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
+                Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
+                exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
+          - when: {signIn: [builtin], connect: ['no']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster
+                configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress exposes
+                them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
       topology: combined
       releases:
           - id: camunda
@@ -1238,6 +1458,7 @@ targets:
                 - {layer: platform/openshift-scc}
                 - {layer: exposure/openshift-routes-https, when: {tls: [https]}}
                 - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/builtin, when: {signIn: [builtin]}}
                 - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
                 - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
                 - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}
@@ -1330,7 +1551,7 @@ targets:
       options:
           signIn: {builtin: validated}
           tls: {http: validated}
-          connect: {'yes': validated}
+          connect: {'yes': validated, 'no': product}
           analyze: {'no': validated}
           design: {'no': validated}
           managementPlane: {none: validated}
@@ -1339,7 +1560,6 @@ targets:
       refusals:
           signIn: The dual-region reference runs the Orchestration Cluster with basic authentication only.
           tls: The dual-region reference exposes no route; reach it through port-forward.
-          connect: The dual-region reference always deploys Connectors.
           analyze: Optimize is not supported in a dual-region deployment.
           design: Camunda Hub is not part of the dual-region reference.
           managementPlane: Management Identity is not part of the dual-region reference.
@@ -1362,12 +1582,20 @@ targets:
           - >-
               The clusters get a cluster administrator whose password is in the Terraform state. Connect an
               identity provider, then remove it.
-          - >-
+          - when: {connect: ['yes']}
+            text: >-
               The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
               (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
               Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
               exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
               administrator after the first start, remove `demo`, and restrict who can read the namespace.
+          - when: {connect: ['no']}
+            text: >-
+              The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+              (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster
+              configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress exposes them,
+              but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own administrator after
+              the first start, remove `demo`, and restrict who can read the namespace.
           - >-
               Elasticsearch, deployed by the ECK operator, serves plain HTTP inside the cluster
               (generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.yml disables its TLS): the
@@ -1440,7 +1668,7 @@ targets:
       options:
           signIn: {builtin: validated}
           tls: {http: validated}
-          connect: {'yes': validated}
+          connect: {'yes': validated, 'no': product}
           analyze: {'no': validated}
           design: {'no': validated}
           managementPlane: {none: validated}
@@ -1449,7 +1677,6 @@ targets:
       refusals:
           signIn: The multi-region reference runs the Orchestration Cluster with basic authentication only.
           tls: The multi-region reference exposes no ingress; reach it through port-forward.
-          connect: The multi-region reference always deploys Connectors.
           analyze: Optimize needs Elasticsearch or OpenSearch and cannot run on the relational secondary storage.
           design: Camunda Hub is not part of the multi-region reference; deploy it as a separate release in one region.
           managementPlane: Management Identity is not part of the multi-region reference.
@@ -1476,12 +1703,20 @@ targets:
               `endpoint_public_access_cidrs` at the terraform-aws-modules/eks default, `0.0.0.0/0`. To restrict them,
               add `endpoint_public_access_cidrs` to the `module "eks"` call in aws/modules/eks-cluster/cluster.tf:
               aws/modules/eks-cluster has no variable for it.
-          - >-
+          - when: {connect: ['yes']}
+            text: >-
               The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
               (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
               Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
               exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
               administrator after the first start, remove `demo`, and restrict who can read the namespace.
+          - when: {connect: ['no']}
+            text: >-
+              The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+              (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster
+              configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress exposes them,
+              but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own administrator after
+              the first start, remove `demo`, and restrict who can read the namespace.
       topology: multi-cluster
       releases:
           - id: region-0
@@ -1542,18 +1777,30 @@ targets:
       status: reference
       match: {platform: [gke], regions: ['1'], storage: [search]}
       options:
-          signIn: {keycloak: reference, oidc: reference}
+          signIn: {builtin: product, keycloak: reference, oidc: reference}
           tls: {https: reference, http: reference}
           connect: {'yes': reference, 'no': reference}
           analyze: {'yes': reference, 'no': reference}
           design: {'yes': reference, 'no': reference}
-          managementPlane: {hub: reference, identity: reference}
+          managementPlane: {hub: reference, identity: reference, none: product}
           retention: {weeks: product, years: product}
           backup: {none: reference}
       refusals:
-          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
-          managementPlane: The reference always deploys Management Identity.
           backup: The reference creates no backup bucket.
+      constraints:
+          - id: management-plane-none-needs-builtin-sign-in
+            when: {managementPlane: [none]}
+            require: {signIn: [builtin]}
+            reason: >-
+                The Keycloak and OIDC values of this reference are written for Management Identity, which registers the
+                Keycloak clients and the first user. Without the management plane, the bundle uses the built-in sign-in.
+          - id: builtin-sign-in-needs-port-forward
+            when: {signIn: [builtin]}
+            require: {tls: [http]}
+            reason: >-
+                With the built-in sign-in, the Orchestration Cluster keeps the chart's initial users, whose passwords the
+                chart writes in clear into ConfigMaps, so the bundle keeps it behind port-forward. Expose it over HTTPS
+                with Keycloak or your OIDC provider.
       notes:
           - >-
               New reference architecture: no CI job deploys it yet, and its Terraform is validated offline only
@@ -1561,6 +1808,15 @@ targets:
               reference's values cover it, nothing has deployed it. The Find Your Architecture graph still lists
               Google GKE as guidance without Terraform.
           - Elasticsearch runs in the cluster, deployed with the ECK operator (generic/kubernetes/operator-based/elasticsearch).
+          - when: {signIn: [builtin]}
+            text: >-
+                Built-in sign-in without a management plane: the Orchestration Cluster signs users in with basic
+                authentication, and no Management Identity, Keycloak or Camunda Hub is deployed. Skip the Keycloak and
+                Camunda Hub steps of the reference guide. gcp/kubernetes/gke-single-region/terraform/cluster/db.tf still
+                creates the Cloud SQL for PostgreSQL instance of the Management Identity and Camunda Hub databases,
+                which these values do not use. Remove it from the Terraform before `terraform apply`, or keep it for a
+                later management plane, and skip the database steps of the reference guide (create-setup-db-secret.sh,
+                create-external-db-secrets.sh).
       securityNotes:
           - >-
               The GKE control plane keeps a public endpoint, reachable only from the CIDR blocks of
@@ -1575,6 +1831,20 @@ targets:
               (generic/kubernetes/operator-based/elasticsearch/elasticsearch-cluster.yml disables its TLS): the
               Camunda components send its `elastic` credentials and the process data unencrypted. Restrict the
               namespace with a NetworkPolicy, or enable ECK's TLS and switch the URLs to https.
+          - when: {signIn: [builtin], connect: ['yes']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
+                Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
+                exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
+          - when: {signIn: [builtin], connect: ['no']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster
+                configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress exposes
+                them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
       topology: combined
       releases:
           - id: camunda
@@ -1585,6 +1855,7 @@ targets:
                 - {layer: database/gcp-cloudsql-management}
                 - {layer: exposure/contour-https, when: {tls: [https]}}
                 - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/builtin, when: {signIn: [builtin]}}
                 - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
                 - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
                 - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}
@@ -1678,19 +1949,31 @@ targets:
       status: reference
       match: {platform: [gke], regions: ['1'], storage: [rdbms]}
       options:
-          signIn: {keycloak: reference, oidc: reference}
+          signIn: {builtin: product, keycloak: reference, oidc: reference}
           tls: {https: reference, http: reference}
           connect: {'yes': reference, 'no': reference}
           analyze: {'no': reference}
           design: {'yes': reference, 'no': reference}
-          managementPlane: {hub: reference, identity: reference}
+          managementPlane: {hub: reference, identity: reference, none: product}
           retention: {weeks: product, years: product}
           backup: {none: reference}
       refusals:
-          signIn: The reference configures Management Identity with Keycloak or an external OIDC provider only.
           analyze: Optimize needs Elasticsearch or OpenSearch, which this reference does not provision.
-          managementPlane: The reference always deploys Management Identity.
           backup: The reference creates no backup bucket.
+      constraints:
+          - id: management-plane-none-needs-builtin-sign-in
+            when: {managementPlane: [none]}
+            require: {signIn: [builtin]}
+            reason: >-
+                The Keycloak and OIDC values of this reference are written for Management Identity, which registers the
+                Keycloak clients and the first user. Without the management plane, the bundle uses the built-in sign-in.
+          - id: builtin-sign-in-needs-port-forward
+            when: {signIn: [builtin]}
+            require: {tls: [http]}
+            reason: >-
+                With the built-in sign-in, the Orchestration Cluster keeps the chart's initial users, whose passwords the
+                chart writes in clear into ConfigMaps, so the bundle keeps it behind port-forward. Expose it over HTTPS
+                with Keycloak or your OIDC provider.
       notes:
           - >-
               New reference architecture: no CI job deploys it yet, and its Terraform is validated offline only
@@ -1700,6 +1983,14 @@ targets:
           - >-
               One Cloud SQL for PostgreSQL instance holds the secondary storage and the Management Identity and Camunda
               Hub databases (gcp/kubernetes/gke-single-region-rdbms/terraform/cluster/db.tf).
+          - when: {signIn: [builtin]}
+            text: >-
+                Built-in sign-in without a management plane: the Orchestration Cluster signs users in with basic
+                authentication, and no Management Identity, Keycloak or Camunda Hub is deployed. Skip the Keycloak and
+                Camunda Hub steps of the reference guide. Cloud SQL for PostgreSQL
+                (gcp/kubernetes/gke-single-region-rdbms/terraform/cluster/db.tf) holds the secondary storage. The
+                Management Identity and Camunda Hub databases the reference procedure creates on it stay unused: only
+                the Orchestration Cluster's database Secret is referenced.
       securityNotes:
           - >-
               The GKE control plane keeps a public endpoint, reachable only from the CIDR blocks of
@@ -1709,6 +2000,20 @@ targets:
           - >-
               The Cloud SQL admin password and the component database passwords are generated by Terraform and kept in
               its state: protect the state bucket (encryption, access) like a secret.
+          - when: {signIn: [builtin], connect: ['yes']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster and
+                Connectors configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress
+                exposes them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
+          - when: {signIn: [builtin], connect: ['no']}
+            text: >-
+                The Orchestration Cluster uses basic authentication with the chart's initial users, `demo`/`demo`
+                (administrator) and `connectors`/`connector`, rendered in clear into the Orchestration Cluster
+                configuration (ConfigMaps): the chart cannot read these passwords from a Secret. No ingress exposes
+                them, but anyone who can reach the pods or read the ConfigMaps can sign in. Create your own
+                administrator after the first start, remove `demo`, and restrict who can read the namespace.
       topology: combined
       releases:
           - id: camunda
@@ -1719,6 +2024,7 @@ targets:
                 - {layer: database/gcp-cloudsql-management}
                 - {layer: exposure/contour-https, when: {tls: [https]}}
                 - {layer: exposure/port-forward-http, when: {tls: [http]}}
+                - {layer: identity/builtin, when: {signIn: [builtin]}}
                 - {layer: identity/keycloak-operator, when: {signIn: [keycloak]}}
                 - {layer: identity/keycloak-operator-https, when: {signIn: [keycloak], tls: [https]}}
                 - {layer: identity/keycloak-operator-http, when: {signIn: [keycloak], tls: [http]}}

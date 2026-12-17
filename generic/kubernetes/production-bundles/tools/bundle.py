@@ -464,6 +464,9 @@ def check_catalog(catalog: Catalog) -> list[str]:
         check_condition(f"target {tid} match", target["match"])
         for key, options in target["options"].items():
             check_condition(f"target {tid} options", {key: list(options)})
+        for constraint in target.get("constraints", []):
+            check_condition(f"target {tid} constraint {constraint['id']}", constraint.get("when"))
+            check_condition(f"target {tid} constraint {constraint['id']}", constraint.get("require"))
             for option, status in options.items():
                 if status not in data["statuses"]:
                     errors.append(f"target {tid}: {key}={option}: unknown status {status}")
@@ -609,6 +612,10 @@ def resolve(catalog: Catalog, choices: dict, topology: str | None = None) -> Pla
             reason = target.get("refusals", {}).get(key, f"{target['id']} does not support it")
             raise BundleError(f"{key}={choices[key]} on {target['id']}: {reason}")
         option_status[key] = {"option": choices[key], "status": status}
+    # Options a target accepts one by one but not together (its values cover only some combinations).
+    for constraint in target.get("constraints", []):
+        if matches(constraint["when"], choices) and not matches(constraint["require"], choices):
+            raise BundleError(f"{constraint['id']} on {target['id']}: {constraint['reason']}")
     # The target's own status caps the result: an option CI deploys in the reference does not make
     # the generated values deployed by CI.
     weakest = max([target["status"], *(s["status"] for s in option_status.values())], key=STATUS_ORDER.index)
