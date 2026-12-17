@@ -3,7 +3,7 @@
 # See https://pre-commit.com/hooks.html for more hooks
 repos:
     - repo: https://github.com/camunda/infraex-common-config
-      rev: 3.0.26 # use tags until renovate supports sha: https://github.com/renovatebot/renovate/issues/22567
+      rev: 3.0.27 # use tags until renovate supports sha: https://github.com/renovatebot/renovate/issues/22567
       hooks:
           - id: update-action-readmes-docker
           - id: action-pin-spacing
@@ -139,6 +139,13 @@ repos:
             entry: go -C .github/skills/ci-feedback-loop test -count=1 ./...
             language: system
             always_run: true
+            pass_filenames: false
+
+          - id: prometheus-baseline-check-selftest
+            name: Prometheus baseline check self-test
+            entry: bash .github/scripts/prometheus-baseline-check.sh selftest
+            language: system
+            files: ^\.github/scripts/prometheus-baseline-check\.sh$
             pass_filenames: false
 
           - id: destroy-resources-selftest

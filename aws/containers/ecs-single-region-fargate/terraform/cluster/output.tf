@@ -65,3 +65,13 @@ output "load_generator_target" {
   value       = one(module.load_generator[*].grpc_address) != null ? module.orchestration_cluster.dns_a_record : null
   description = "The Orchestration Cluster the load generator drives, or null when enable_load_tests is false."
 }
+
+output "ecs_cluster_name" {
+  value       = aws_ecs_cluster.ecs.name
+  description = "Name of the ECS cluster the Orchestration Cluster and the load test overlay run in."
+}
+
+output "prometheus_service_name" {
+  value       = one(module.monitoring[*].service_name)
+  description = "Name of the ECS service running the load test Prometheus, or null when enable_load_tests is false. Its task accepts ECS Exec."
+}

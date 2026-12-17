@@ -53,9 +53,11 @@ on:
             - .github/actions/aws-configure-cli/**
             - .github/actions/internal-debug-failed-ecs-tasks/**
             - .github/actions/internal-generic-terraform-outputs/**
+            - .github/actions/internal-install-session-manager-plugin/**
             - .github/actions/internal-sanitize-tags/**
             - .github/actions/internal-terraform-drift-detect/**
             - .github/actions/internal-tests-matrix/**
+            - .github/scripts/prometheus-baseline-check.sh
             - .github/workflows/aws_ecs_single_region_fargate_load_tests.yml
             - .github/workflows-config/aws-containers-ecs-single-region-fargate-load-tests/**
             - .tool-versions
@@ -127,7 +129,7 @@ jobs:
                   fetch-depth: 0
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
 
             - name: Define tests matrix
               uses: ./.github/actions/internal-tests-matrix
@@ -164,26 +166,22 @@ jobs:
             - name: Import artifact encryption key
               id: artifact-key
               continue-on-error: true # never block cleanup; upload is skipped without a key
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   export_env: 'false'
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
+                      secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
 
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli
               with:
-                  vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
@@ -304,26 +302,22 @@ jobs:
             - name: Import artifact encryption key
               id: artifact-key
               continue-on-error: true # never block cleanup; upload is skipped without a key
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   export_env: 'false'
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
+                      secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
 
             - name: Install asdf tools with cache for the project
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
 
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli
               with:
-                  vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
@@ -418,6 +412,19 @@ jobs:
 
                   echo "✅ ${DELTA} new benchmark instances in ${LOAD_TESTS_OBSERVATION_SECONDS}s, total ${SECOND}"
 
+            - name: Install session-manager-plugin
+              if: env.TESTS_ENABLED == 'true'
+              uses: ./.github/actions/internal-install-session-manager-plugin
+
+            - name: Assert the baseline throughput rates in Prometheus
+              if: env.TESTS_ENABLED == 'true'
+              timeout-minutes: 15
+              env:
+                  ECS_CLUSTER: ${{ fromJson(steps.terraform-outputs.outputs.json_output).ecs_cluster_name.value }}
+                  PROMETHEUS_SERVICE: ${{ fromJson(steps.terraform-outputs.outputs.json_output).prometheus_service_name.value }}
+                  PROMETHEUS_ENDPOINT: ${{ fromJson(steps.terraform-outputs.outputs.json_output).prometheus_endpoint.value }}
+              run: .github/scripts/prometheus-baseline-check.sh check
+
             - name: 🔬 Load generator logs
               if: always() && env.TESTS_ENABLED == 'true'
               continue-on-error: true
@@ -487,28 +494,24 @@ jobs:
               id: artifact-key
               continue-on-error: true # never block cleanup; upload is skipped without a key
               if: env.CLEANUP_CLUSTERS == 'true'
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   export_env: 'false'
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
+                      secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
 
             - name: Install asdf tools with cache
               if: env.CLEANUP_CLUSTERS == 'true'
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
 
             - name: Configure AWS CLI
               if: env.CLEANUP_CLUSTERS == 'true'
               uses: ./.github/actions/aws-configure-cli
               with:
-                  vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
@@ -584,7 +587,7 @@ jobs:
         steps:
             - name: Notify in Slack in case of failure
               id: slack-notification
-              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
                   vault_addr: ${{ secrets.VAULT_ADDR }}
                   vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}

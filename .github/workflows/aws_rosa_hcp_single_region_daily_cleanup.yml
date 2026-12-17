@@ -73,7 +73,7 @@ jobs:
                   fetch-depth: 0
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
 
             - name: Use repo .tool-version as global version
               run: cp .tool-versions ~/.tool-versions
@@ -87,25 +87,21 @@ jobs:
 
             - name: Import Secrets
               id: secrets
-              uses: camunda/infraex-common-config/.github/actions/vault-secrets@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/vault-secrets@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
                   url: ${{ secrets.VAULT_ADDR }}
                   path: ${{ secrets.VAULT_JWT_PATH }}
-                  role: ${{ secrets.VAULT_JWT_ROLE }}
+                  role: github-actions-smx-ci
                   jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   export_env: 'false'
                   secrets: |
-                      secret/data/products/infrastructure-experience/ci/common CI_ENCRYPTION_KEY;
-                      secret/data/products/infrastructure-experience/ci/common RH_OPENSHIFT_TOKEN;
-                      secret/data/products/infrastructure-experience/ci/common SLACK_BOT_TOKEN;
+                      secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
+                      secret/data/products/smx/ci/openshift RH_OPENSHIFT_TOKEN;
+                      secret/data/products/smx/ci/slack SLACK_BOT_TOKEN;
 
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli
               with:
-                  vault-addr: ${{ secrets.VAULT_ADDR }}
-                  vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
-                  vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   aws-profile: ${{ env.AWS_PROFILE }}
                   aws-region: ${{ env.AWS_REGION }}
 
@@ -186,7 +182,7 @@ jobs:
 
             - name: Notify in Slack about ROSA clusters stuck in deletion
               if: ${{ steps.stuck_clusters.outputs.text != '' }}
-              uses: camunda/infraex-common-config/.github/actions/slack-post-message@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/slack-post-message@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
                   token: ${{ fromJSON(steps.secrets.outputs.secrets).SLACK_BOT_TOKEN }}
                   payload: |
@@ -200,7 +196,7 @@ jobs:
             - name: Notify in Slack in case of failure
               id: slack-notification
               if: ${{ failure() && steps.retry_delete_clusters.outcome == 'failure' }}
-              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@dd458df3635e45f5b1d007877bb004d467858952 # 3.0.26
+              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
               with:
                   vault_addr: ${{ secrets.VAULT_ADDR }}
                   vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
