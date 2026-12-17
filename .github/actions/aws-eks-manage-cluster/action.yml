@@ -56,9 +56,9 @@ inputs:
 
     tf-terraform-version:
         description: The version of Terraform CLI to install. Instead of full version string you can also specify constraint string starting with "<" (for
-            example `<1.13.0`) to install the latest version satisfying the constraint. A value of `latest` will install the latest version of Terraform
-            CLI. Defaults to `latest`.
-        default: latest
+            example `<1.13.0`) to install the latest version satisfying the constraint. An empty value or `latest` uses the `terraform` version in the consumer
+            repository's `.tool-versions` file.
+        default: ''
 
     tf-terraform-wrapper:
         description: Whether or not to install a wrapper to wrap subsequent calls of the `terraform` binary and expose its STDOUT, STDERR, and exit code
@@ -102,7 +102,7 @@ runs:
           uses: camunda/camunda-deployment-references/.github/actions/aws-utility-action@ad823cf70a53b38c9ab55d3abaf58fa81c6dab35 # main
           with:
               awscli-version: ${{ inputs.awscli-version }}
-              terraform-version: ${{ inputs.terraform-version }}
+              terraform-version: ${{ inputs.tf-terraform-version }}
 
               aws-region: ${{ inputs.aws-region }}
               s3-backend-bucket: ${{ inputs.s3-backend-bucket }}
