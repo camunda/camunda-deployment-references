@@ -159,10 +159,11 @@ silently breaks the others.
   the same session, without waiting for the merge. Follow the `backport`
   skill (`.github/skills/backport/SKILL.md`), and review the backports in the
   same context as the original.
-  Target versions follow the [Camunda 8 release policy](https://docs.camunda.io/docs/reference/announcements-release-notes/release-policy/):
-  by default the three supported minors (today 8.10, 8.9, 8.8). Include 8.7
-  and 8.6 only while they are under extended support (ESUP). Check that page
-  before each backport: it is the source of truth.
+  Resolve target versions at backport time, never from a list written here.
+  Read the [Camunda 8 release policy](https://docs.camunda.io/docs/reference/announcements-release-notes/release-policy/)
+  and the release announcements: by default, the supported minors (the last
+  three). Add an older minor only while it is under extended support (ESUP).
+  Then keep only the versions that exist in this repo.
 - **Docs:** follow `docs/ci.md` ("Customer-Facing Repo") for camunda-docs
   PRs. Open that PR in the same session and cross-link both PRs.
 - If no backport or docs change is needed, state why in one line in the PR body.
