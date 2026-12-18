@@ -11,16 +11,6 @@
 5.7.mysql_aurora.2.12.4
 5.7.mysql_aurora.2.12.5
 5.7.mysql_aurora.2.12.6
-8.0.mysql_aurora.3.04.0
-8.0.mysql_aurora.3.04.1
-8.0.mysql_aurora.3.04.2
-8.0.mysql_aurora.3.04.3
-8.0.mysql_aurora.3.04.4
-8.0.mysql_aurora.3.04.6
-8.0.mysql_aurora.3.08.0
-8.0.mysql_aurora.3.08.1
-8.0.mysql_aurora.3.08.2
-8.0.mysql_aurora.3.09.0
 8.0.mysql_aurora.3.10.0
 8.0.mysql_aurora.3.10.1
 8.0.mysql_aurora.3.10.2
