@@ -20,6 +20,7 @@ Changes will appear here during the development cycle.
 
 ### CI
 
+- Manual OpenSRE triage runs accept a lookback window in minutes, with a default of 60 minutes.
 - A scheduled workflow sends each new failure of a non-PR CI run to OpenSRE for an AI diagnosis, and posts the result in the thread of the Slack failure alert. The diagnosis is marked as unverified. OpenSRE runs in a job with no permissions and receives only the OpenRouter key ([#4421](https://github.com/camunda/camunda-deployment-references/pull/4421)).
 - The lint hooks and the tool installer no longer use third-party pre-commit hook repositories or asdf plugins. `.pre-commit-config.yaml` takes the hooks from camunda/infraex-common-config, `.tool-versions` lists the tools that the hooks run, and `just install-tooling` and the `asdf-install-tooling` action install them from the vendors' release pages. Before, the hooks came from ten third-party repositories and the tools from asdf plugins ([#4367](https://github.com/camunda/camunda-deployment-references/pull/4367)).
 - The EKS golden plans use node group `release_version` `1.37.3`, up from `1.37.1`. The SSM AMI lookup now returns the newer release, and the `compare` jobs of the five EKS modules failed against the old golden files ([#4395](https://github.com/camunda/camunda-deployment-references/pull/4395)).
