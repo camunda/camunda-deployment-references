@@ -151,3 +151,19 @@ silently breaks the others.
   remove a worktree the session did not create.
 - Scratch files still go to the worktree's own `debug/` directory, which is
   gitignored there too.
+
+## Companion PRs
+
+- **Backports:** the backport action was removed. When a PR targets `main`
+  and the change applies to `stable/*` branches, open the backport PR(s) in
+  the same session, without waiting for the merge. Follow the `backport`
+  skill (`.github/skills/backport/SKILL.md`), and review the backports in the
+  same context as the original.
+  Resolve target versions at backport time, never from a list written here.
+  Read the [Camunda 8 release policy](https://docs.camunda.io/docs/reference/announcements-release-notes/release-policy/)
+  and the release announcements: by default, the supported minors (the last
+  three). Add an older minor only while it is under extended support (ESUP).
+  Then keep only the versions that exist in this repo.
+- **Docs:** follow `docs/ci.md` ("Customer-Facing Repo") for camunda-docs
+  PRs. Open that PR in the same session and cross-link both PRs.
+- If no backport or docs change is needed, state why in one line in the PR body.
