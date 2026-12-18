@@ -74,14 +74,14 @@ resource "aws_lb" "main" {
   count = local.enable_alb ? 1 : 0
 
   name               = "${var.prefix}-alb-webui"
-  internal           = false
+  internal           = var.internal_load_balancers
   load_balancer_type = "application"
   security_groups = [
     aws_security_group.allow_remote_80_443.id,
     aws_security_group.allow_remote_9090.id,
     aws_security_group.allow_necessary_camunda_ports_within_vpc.id,
   ]
-  subnets = module.vpc.public_subnets
+  subnets = var.internal_load_balancers ? module.vpc.private_subnets : module.vpc.public_subnets
 }
 
 resource "aws_lb_listener" "http_webui" {
@@ -142,14 +142,14 @@ resource "aws_lb" "grpc" {
   count = local.enable_nlb ? 1 : 0
 
   name               = "${var.prefix}-nlb-grpc"
-  internal           = false
+  internal           = var.internal_load_balancers
   load_balancer_type = "network"
   security_groups = [
     aws_security_group.allow_remote_grpc.id,
     aws_security_group.allow_necessary_camunda_ports_within_vpc.id,
   ]
 
-  subnets = module.vpc.public_subnets
+  subnets = var.internal_load_balancers ? module.vpc.private_subnets : module.vpc.public_subnets
 }
 
 resource "aws_lb_listener" "grpc" {
