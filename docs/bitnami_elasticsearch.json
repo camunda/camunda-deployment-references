@@ -687,6 +687,10 @@
       "newDigest": "sha256:168a6b6773c0500c85cab8550bd047501ed54e667fdfd66af943f89691419523"
     },
     {
+      "version": "9.4.10-debian-12-r5",
+      "newDigest": "sha256:0d2ab9f64d8449e42d080688bb1bc0cb1b8c753876b948b38109c7aeea9930b1"
+    },
+    {
       "version": "9.5.0-debian-12-r0",
       "newDigest": "sha256:1cdb986a0295af6fa0962eb3d88ed4825f58f3685943894dae9c969ecaee5ad4"
     },
