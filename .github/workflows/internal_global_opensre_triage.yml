@@ -1,0 +1,17 @@
+---
+name: Internal - Global - OpenSRE Triage
+
+on:
+    schedule:
+        - cron: '*/15 * * * *'
+    workflow_dispatch:
+
+permissions: {}
+
+jobs:
+    opensre-triage:
+        permissions:
+            actions: read
+            contents: read
+            id-token: write
+        uses: camunda/infraex-common-config/.github/workflows/opensre-triage-global.yml@64e03a561ea80f7fc93d02d05c65a2bef0b77869 # 3.0.29
