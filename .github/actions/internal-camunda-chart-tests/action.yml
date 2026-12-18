@@ -263,22 +263,20 @@ runs:
               CAMUNDA_RELEASE_NAME: ${{ inputs.test-release-name || '' }}
               INPUTS_ZEEBE_TOPOLOGY_GOLDEN_FILE: ${{ inputs.zeebe-topology-golden-file }}
               INPUTS_ZEEBE_TOPOLOGY_CHECK_SCRIPT: ${{ inputs.zeebe-topology-check-script }}
-              INPUTS_ZEEBE_AUTHENTICATED: ${{ inputs.zeebe-authenticated }}
+              ZEEBE_CLIENT_ID: >-
+                  ${{ inputs.zeebe-authenticated == 'true' &&
+                  fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID || '' }}
+              ZEEBE_CLIENT_SECRET: >-
+                  ${{ inputs.zeebe-authenticated == 'true' &&
+                  fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET || '' }}
           run: |
               set -euo pipefail
 
               reference_file="${INPUTS_ZEEBE_TOPOLOGY_GOLDEN_FILE}"
               topology_check_script="${INPUTS_ZEEBE_TOPOLOGY_CHECK_SCRIPT}"
-              zeebe_authenticated="${INPUTS_ZEEBE_AUTHENTICATED}"
 
               echo "Using golden reference file to compare against: $reference_file"
               echo "Using topology check script: $topology_check_script"
-
-              if [[ "$zeebe_authenticated" == "true" ]]; then
-                echo "Using authenticated Zeebe client credentials..."
-                export ZEEBE_CLIENT_ID="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_ID }}"
-                export ZEEBE_CLIENT_SECRET="${{ fromJSON(steps.secrets.outputs.secrets).CI_CAMUNDA_USER_TEST_CLIENT_SECRET }}"
-              fi
 
               # function to help with port-forwarding in the background
               start_port_forward() {
@@ -339,7 +337,7 @@ runs:
                 # Remove any topology file from a previous attempt so a failed
                 # fetch cannot be mistaken for a fresh result (or reuse a stale one).
                 rm -f zeebe-topology.json
-                eval "$topology_check_script" || true
+                "$topology_check_script" || true
                 # The script may not have produced the file (transient
                 # connectivity/auth issues). Guard the read so a missing file
                 # yields an empty topology and a retryable state instead of
