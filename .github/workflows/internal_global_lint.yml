@@ -19,4 +19,5 @@ jobs:
             # Pins deliberately parked on a development version carry `renovate-inert-ok`;
             # this branch has none, every annotation on it resolves.
             check-renovate-lookup: true
+            vault-secret-path: secret/data/products/smx/ci/github-app-smx-misc
         secrets: inherit

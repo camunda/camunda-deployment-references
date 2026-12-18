@@ -441,16 +441,16 @@ jobs:
                   jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   export_env: 'false'
                   secrets: |
-                      secret/data/products/smx/ci/dockerhub DOCKERHUB_USER;
-                      secret/data/products/smx/ci/dockerhub DOCKERHUB_PASSWORD;
+                      secret/data/products/smx/ci/dockerhub-readonly DOCKERHUB_USER;
+                      secret/data/products/smx/ci/dockerhub-readonly DOCKERHUB_PASSWORD;
                       secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_ID;
                       secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_SECRET;
                       secret/data/products/smx/ci/azure AZURE_CLIENT_ID;
                       secret/data/products/smx/ci/azure AZURE_TENANT_ID;
                       secret/data/products/smx/ci/azure AZURE_SUBSCRIPTION_ID;
                       secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
-                      secret/data/products/smx/ci/camunda-registry MACHINE_USR;
-                      secret/data/products/smx/ci/camunda-registry MACHINE_PWD;
+                      secret/data/products/smx/ci/harbor-readonly username | HARBOR_READONLY_USERNAME;
+                      secret/data/products/smx/ci/harbor-readonly password | HARBOR_READONLY_PASSWORD;
 
 
             - name: 🚢 Retrieve environment variables from outputs
@@ -708,6 +708,9 @@ jobs:
 
             - name: 🏁 Install Camunda 8 using the generic/kubernetes helm chart procedure
               timeout-minutes: 10
+              env:
+                  HARBOR_READONLY_USERNAME: ${{ fromJSON(steps.secrets.outputs.secrets).HARBOR_READONLY_USERNAME }}
+                  HARBOR_READONLY_PASSWORD: ${{ fromJSON(steps.secrets.outputs.secrets).HARBOR_READONLY_PASSWORD }}
               run: |
                   set -euo pipefail
 
@@ -727,8 +730,8 @@ jobs:
 
                     kubectl create secret docker-registry registry-camunda-cloud \
                         --docker-server=registry.camunda.cloud \
-                        --docker-username="${{ fromJSON(steps.secrets.outputs.secrets).MACHINE_USR }}" \
-                        --docker-password="${{ fromJSON(steps.secrets.outputs.secrets).MACHINE_PWD }}" \
+                        --docker-username="${HARBOR_READONLY_USERNAME}" \
+                        --docker-password="${HARBOR_READONLY_PASSWORD}" \
                         --namespace="$CAMUNDA_NAMESPACE"
 
                     kubectl create secret generic identity-secret-for-components-integration \

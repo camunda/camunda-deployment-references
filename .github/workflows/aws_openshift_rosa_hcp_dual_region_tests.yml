@@ -348,8 +348,8 @@ jobs:
                   jwt_audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
                   export_env: 'false'
                   secrets: |
-                      secret/data/products/smx/ci/dockerhub DOCKERHUB_USER;
-                      secret/data/products/smx/ci/dockerhub DOCKERHUB_PASSWORD;
+                      secret/data/products/smx/ci/dockerhub-readonly DOCKERHUB_USER;
+                      secret/data/products/smx/ci/dockerhub-readonly DOCKERHUB_PASSWORD;
                       secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_ID;
                       secret/data/products/smx/ci/camunda-test-user CI_CAMUNDA_USER_TEST_CLIENT_SECRET;
                       secret/data/products/smx/ci/openshift RH_OPENSHIFT_TOKEN;
@@ -749,7 +749,7 @@ jobs:
                   vault-addr: ${{ secrets.VAULT_ADDR }}
                   vault-auth-method: jwt
                   vault-jwt-path: ${{ secrets.VAULT_JWT_PATH }}
-                  vault-jwt-role: ${{ secrets.VAULT_JWT_ROLE }}
+                  vault-jwt-role: github-actions-smx-infra-extras-ci
                   vault-jwt-audience: ${{ secrets.VAULT_JWT_AUDIENCE }}
 
     cleanup-clusters:
