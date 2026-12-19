@@ -666,6 +666,10 @@ jobs:
                   yq '. *+ load("generic/kubernetes/operator-based/elasticsearch/camunda-elastic-values.yml")' values.yml > values-result.yml
                   cat values-result.yml && mv values-result.yml values.yml
 
+                  echo "Apply ROSA HCP overlay (Raft segment preallocation for AWS EBS, camunda/camunda#67137):"
+                  yq '. *+ load("aws/openshift/rosa-hcp-dual-region/helm-values/raft-segment-preallocation.yml")' values.yml > values-result.yml
+                  cat values-result.yml && mv values-result.yml values.yml
+
                   echo "Region 0:"
                   yq '. *+ load("generic/openshift/dual-region/helm-values/values-region-0.yml")' values.yml > values-region-0-result.yml
                   cat values-region-0-result.yml && mv values-region-0-result.yml values-region-0.yml
