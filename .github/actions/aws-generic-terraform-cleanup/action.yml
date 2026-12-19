@@ -72,7 +72,7 @@ inputs:
         description: Version of the OpenShift to install
         required: true
         # renovate: datasource=custom.rosa-camunda depName=red-hat-openshift versioning=semver
-        default: 4.22.24
+        default: 4.22.25
 
     delete-ghost-rosa-clusters:
         description: Specify whether to delete ghost rosa clusters (true or false)
@@ -117,7 +117,7 @@ runs:
     steps:
 
         - name: Install asdf tools with cache
-          uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
+          uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a8235013b841108b1466013d3451e60a0fcdd83c # 3.0.30
 
         - name: Install Cloud Nuke for retry
           shell: bash
