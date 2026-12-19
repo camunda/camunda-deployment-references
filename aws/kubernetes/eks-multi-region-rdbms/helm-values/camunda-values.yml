@@ -248,6 +248,13 @@ orchestration:
         - name: CAMUNDA_DATA_SNAPSHOTPERIOD
           value: 5m
 
+        # Raft segment preallocation: FILL instead of the posix-or-fill default of 8.9+.
+        # On AWS EBS (gp3, ext4) posix-or-fill raises commit and processing latency about 5x,
+        # see https://github.com/camunda/camunda/issues/67137. Remove this once the product
+        # default changes or picks the strategy per file system.
+        - name: CAMUNDA_CLUSTER_RAFT_SEGMENTPREALLOCATIONSTRATEGY
+          value: FILL
+
     # A Zeebe broker resolves its initialContactPoints only once at startup; if
     # a cross-region "*.svc.clusterset.local" name is not yet published by
     # Submariner Lighthouse at that moment (NXDOMAIN), the broker hangs forever
