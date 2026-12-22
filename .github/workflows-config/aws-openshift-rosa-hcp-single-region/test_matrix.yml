@@ -17,7 +17,7 @@ matrix:
           # Therefore, to ensure compatibility and support, we test the latest and the older.
           # For more details, refer to the official support policy at https://endoflife.date/red-hat-openshift.
 
-        - name: OpenShift 4.19
+        - name: OpenShift 4.20
           schedule_only: true
           private_vpc: false
           # The minor is pinned on purpose: this entry is the oldest end of the support
@@ -25,10 +25,12 @@ matrix:
           # rescue it when the whole minor goes end of life — 4.18 reached EOL on 2026-08-25
           # and cluster creation started failing with `CLUSTERS-MGMT-400: Version
           # 'openshift-v4.18.51' reached end of life`, while Renovate only ever offered
-          # another dead 4.18 patch. Moving the minor is the manual step the warning above
-          # asks for. Red Hat currently supports 4.19 through 4.22.
-          # renovate: datasource=custom.rosa-camunda depName=red-hat-openshift versioning=regex:^4.19(\.(?<patch>\d+))?$
-          version: 4.19.58
+          # another dead 4.18 patch. 4.19 followed on ROSA HCP between 2026-12-14 and
+          # 2026-12-21 (`Version 'openshift-v4.19.55' reached end of life`). Moving the minor
+          # is the manual step the warning above asks for. Red Hat currently supports 4.20
+          # through 4.22.
+          # renovate: datasource=custom.rosa-camunda depName=red-hat-openshift versioning=regex:^4.20(\.(?<patch>\d+))?$
+          version: 4.20.49
 
     scenario:
         - name: rosa-hcp-single-region
