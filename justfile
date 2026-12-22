@@ -36,9 +36,8 @@ regenerate-golden-file module_dir backend_bucket_region backend_bucket_name back
 
   cd {{ justfile_directory() }}/{{ module_dir }}
 
-  # Remove only the working directory. The committed .terraform.lock.hcl must survive: a
-  # `.terraform*` glob deletes it too, and `terraform init` then rewrites it with the hashes
-  # of the current platform only, dropping those of the other platforms.
+  # Keep the committed .terraform.lock.hcl: if it is deleted, `terraform init` creates a new
+  # one that drops the other platforms' `h1:` hashes.
   rm -Rf {{ justfile_directory() }}/{{ module_dir }}/.terraform
 
   # Copy *.tf files from test/fixtures/golden to the current directory before running the plan.
