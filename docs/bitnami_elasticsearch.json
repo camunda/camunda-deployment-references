@@ -315,6 +315,10 @@
       "newDigest": "sha256:5b95d4f9511bdf16cbfd49d3045d6fe0cc06fa81b81b8742cf364c637afa8c18"
     },
     {
+      "version": "8.19.27-debian-12-r0",
+      "newDigest": "sha256:8ea1f6537587ffcaed8230427b94ae266e9bba64821299c9fa498ebd4a1085b9"
+    },
+    {
       "version": "9.0.8-debian-12-r1",
       "newDigest": "sha256:f30618ae8626fec1bd1edaa7a8a6c576b40a498b1e0036fca0f454f47e683385"
     },
@@ -793,6 +797,10 @@
     {
       "version": "9.5.8-debian-12-r0",
       "newDigest": "sha256:94df7dcc681472781f31ddb5abb47bf1ea2e1e36412b5220730aacb17435382b"
+    },
+    {
+      "version": "9.5.9-debian-12-r0",
+      "newDigest": "sha256:39e6cce686e6ae867d6b1b3d281cb86bc9e40e98fd86041e105b457f01990339"
     }
   ]
 }
