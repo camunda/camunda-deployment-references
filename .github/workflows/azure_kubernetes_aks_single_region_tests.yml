@@ -176,7 +176,7 @@ jobs:
                   fetch-depth: 0
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@3dda2c233b13b955cd3c03319b669697f79ce303 # 3.0.32
 
             - name: Import Secrets
               id: secrets
@@ -201,7 +201,7 @@ jobs:
                   aws-region: ${{ env.AWS_REGION }}
 
             - name: Azure Login with OIDC
-              uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+              uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
               timeout-minutes: 10
               with:
                   client-id: ${{ steps.secrets.outputs.AZURE_CLIENT_ID }}
@@ -283,7 +283,7 @@ jobs:
               if: failure() && steps.create_cluster.outcome == 'failure'
               continue-on-error: true
               timeout-minutes: 10
-              uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+              uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
               with:
                   client-id: ${{ steps.secrets.outputs.AZURE_CLIENT_ID }}
                   tenant-id: ${{ steps.secrets.outputs.AZURE_TENANT_ID }}
@@ -425,7 +425,7 @@ jobs:
         outputs:
             config: ${{ steps.read-workflow.outputs.result }}
         steps:
-            - uses: camunda/infra-global-github-actions/matrix-outputs-read@d54c4bb50dbcbf50e5ba177db504b8b97ce20a8d # main
+            - uses: camunda/infra-global-github-actions/matrix-outputs-read@aef3af41691099a4578ee503384d003eb1a1fa46 # main
               id: read-workflow
               with:
                   matrix-step-name: prepare-clusters
@@ -466,7 +466,7 @@ jobs:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
             - name: Install asdf tools with cache for the project
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@3dda2c233b13b955cd3c03319b669697f79ce303 # 3.0.32
 
             - name: Import Secrets
               id: secrets
@@ -519,7 +519,7 @@ jobs:
                   aws-region: ${{ env.AWS_REGION }}
 
             - name: Azure Login with OIDC
-              uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+              uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
               timeout-minutes: 10
               with:
                   client-id: ${{ steps.secrets.outputs.AZURE_CLIENT_ID }}
@@ -1092,7 +1092,7 @@ jobs:
 
             - name: Install asdf tools with cache
               if: env.CLEANUP_CLUSTERS == 'true'
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@3dda2c233b13b955cd3c03319b669697f79ce303 # 3.0.32
 
             - name: Import Secrets
               id: secrets
@@ -1112,7 +1112,7 @@ jobs:
                       secret/data/products/smx/ci/azure AZURE_SUBSCRIPTION_ID;
 
             - name: Azure Login with OIDC
-              uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+              uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
               if: env.CLEANUP_CLUSTERS == 'true'
               timeout-minutes: 10
               with:
@@ -1202,7 +1202,7 @@ jobs:
         steps:
             - name: Notify in Slack in case of failure
               id: slack-notification
-              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@a1d7a62f44ca9230e3ee89845b50508d113f02b8 # 3.0.27
+              uses: camunda/infraex-common-config/.github/actions/report-failure-on-slack@3dda2c233b13b955cd3c03319b669697f79ce303 # 3.0.32
               with:
                   vault_addr: ${{ secrets.VAULT_ADDR }}
                   vault_jwt_path: ${{ secrets.VAULT_JWT_PATH }}
