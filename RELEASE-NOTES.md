@@ -18,6 +18,10 @@ Changes will appear here during the development cycle.
 
 - Added `keycloak-grant-identity-admin-api.sh` to the operator-based Keycloak, run after the Camunda Helm install by the Kind deploy procedures and the AKS, EKS, ROSA and operator-based test workflows. It assigns the `kc-admin-api` client scope to Identity's `camunda-identity` client. Keycloak 26.8.2 requires it on the Admin REST API (CVE-2026-19688), and without it Management Identity stops at startup with HTTP 401 ([camunda/camunda#69230](https://github.com/camunda/camunda/issues/69230)).
 
+### AWS EC2
+
+- The EC2 single-region `procedure/all-in-one-install.sh` sets `CAMUNDA_CLUSTER_RAFT_SEGMENTPREALLOCATIONSTRATEGY=FILL` in the broker environment file. The shared `generic/compute/debian` configuration does not change. Before, the brokers used the `posix-or-fill` default of 8.9+, which raises commit and processing latency about 5x on AWS EBS gp3 with ext4. `FILL` is the 8.8 default. The setting is removed once the product default changes or picks the strategy per file system ([camunda/camunda#67137](https://github.com/camunda/camunda/issues/67137)).
+
 ### CI
 
 - A scheduled workflow sends each new failure of a non-PR CI run to OpenSRE for an AI diagnosis, and posts the result in the thread of the Slack failure alert. The diagnosis is marked as unverified. OpenSRE runs in a job with no permissions and receives only the OpenRouter key ([#4421](https://github.com/camunda/camunda-deployment-references/pull/4421)).
