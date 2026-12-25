@@ -14,4 +14,4 @@ jobs:
             actions: read
             contents: read
             id-token: write
-        uses: camunda/infraex-common-config/.github/workflows/opensre-triage-global.yml@64e03a561ea80f7fc93d02d05c65a2bef0b77869 # 3.0.29
+        uses: camunda/infraex-common-config/.github/workflows/opensre-triage-global.yml@3dda2c233b13b955cd3c03319b669697f79ce303 # 3.0.32
