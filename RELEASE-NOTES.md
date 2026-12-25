@@ -4,6 +4,10 @@
 
 Changes will appear here during the development cycle.
 
+### AWS EKS
+
+- The EKS single-region Helm values (`eks-single-region`, `eks-single-region-irsa`, `eks-single-region-rdbms`) set `CAMUNDA_CLUSTER_RAFT_SEGMENTPREALLOCATIONSTRATEGY=FILL` on the Orchestration Cluster. Before, the brokers used the `posix-or-fill` default of 8.9+, which raises commit and processing latency about 5x on AWS EBS gp3 with ext4. `FILL` is the 8.8 default. The setting is removed once the product default changes or picks the strategy per file system ([camunda/camunda#67137](https://github.com/camunda/camunda/issues/67137)).
+
 ### AWS ECS Fargate and AWS EKS
 
 - ECS and EKS `aurora_settled_global()` waits until a global cluster member reports `IsWriter` before the failover reads the topology. Before, it could read a topology with no writer right after a global cluster membership change. Tune it with `AURORA_WRITER_TRIES` (default 12) and `AURORA_WRITER_POLL_SECONDS` (default 15) ([#3971](https://github.com/camunda/camunda-deployment-references/pull/3971)).
