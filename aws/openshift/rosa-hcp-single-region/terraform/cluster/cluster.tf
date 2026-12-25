@@ -47,7 +47,7 @@ module "rosa_cluster" {
   private = local.rosa_private_cluster
 
   # renovate: datasource=custom.rosa-camunda depName=red-hat-openshift versioning=semver
-  openshift_version = "4.20.49"
+  openshift_version = "4.20.51"
 
   tags = local.rosa_tags
 }
