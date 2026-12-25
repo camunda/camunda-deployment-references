@@ -18,6 +18,30 @@ variable "db_subnet_address_prefix" {
 }
 
 # AKS network configuration
+variable "api_server_authorized_ranges" {
+  description = "Public CIDR ranges allowed to access the AKS API server; empty allows all. Do not set for a private cluster."
+  type        = list(string)
+  default     = []
+}
+
+variable "private_cluster_enabled" {
+  description = "Enable a private AKS API server; clients need network and DNS access to the private endpoint. Changing this replaces the cluster."
+  type        = bool
+  default     = false
+}
+
+variable "key_vault_network_access" {
+  description = "AKS KMS Key Vault network access: Public or Private. Private requires a separately configured private Key Vault and network access."
+  type        = string
+  default     = "Public"
+}
+
+variable "https_source_address_prefixes" {
+  description = "Source address prefixes for HTTPS to the AKS subnet; [\"*\"] allows all."
+  type        = list(string)
+  default     = ["*"]
+}
+
 variable "aks_network_plugin" {
   description = "Network plugin to use for Kubernetes networking"
   type        = string

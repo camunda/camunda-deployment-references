@@ -65,9 +65,23 @@ resource "azurerm_kubernetes_cluster" "aks" {
     # Versionless key + vault ID select the new AKS KMS (CMK) experience; AKS 1.37 rejects legacy KMS without a vault ID.
     key_vault_key_id         = var.kms_key_id
     key_vault_id             = var.kms_key_vault_id
-    key_vault_network_access = "Public"
+    key_vault_network_access = var.key_vault_network_access
   }
 
-  private_cluster_enabled           = false
+  dynamic "api_server_access_profile" {
+    for_each = length(var.api_server_authorized_ranges) > 0 ? [1] : []
+    content {
+      authorized_ip_ranges = var.api_server_authorized_ranges
+    }
+  }
+
+  private_cluster_enabled           = var.private_cluster_enabled
   role_based_access_control_enabled = true
+
+  lifecycle {
+    precondition {
+      condition     = !var.private_cluster_enabled || length(var.api_server_authorized_ranges) == 0
+      error_message = "API server authorized ranges are not supported for private AKS clusters."
+    }
+  }
 }
