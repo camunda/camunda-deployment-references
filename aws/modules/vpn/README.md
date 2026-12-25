@@ -56,11 +56,15 @@ No modules.
 
 | Name | Description |
 | ---- | ----------- |
+| <a name="output_acm_certificate_arns"></a> [acm\_certificate\_arns](#output\_acm\_certificate\_arns) | ARNs of the server and CA certificates imported into ACM |
+| <a name="output_log_group_name"></a> [log\_group\_name](#output\_log\_group\_name) | Name of the CloudWatch log group of the VPN connection logs |
+| <a name="output_security_group_id"></a> [security\_group\_id](#output\_security\_group\_id) | ID of the security group attached to the Client VPN endpoint, to allow VPN clients in other security groups |
 | <a name="output_vpn_ca_cert"></a> [vpn\_ca\_cert](#output\_vpn\_ca\_cert) | Public key of the CA Root used for x509 auth |
 | <a name="output_vpn_ca_key"></a> [vpn\_ca\_key](#output\_vpn\_ca\_key) | Private key of the CA Root used for x509 auth |
 | <a name="output_vpn_clients_keys"></a> [vpn\_clients\_keys](#output\_vpn\_clients\_keys) | Map of the clients public and private keys |
 | <a name="output_vpn_configs"></a> [vpn\_configs](#output\_vpn\_configs) | Output the VPN configuration content for each client |
 | <a name="output_vpn_endpoint"></a> [vpn\_endpoint](#output\_vpn\_endpoint) | Endpoint of the VPN |
+| <a name="output_vpn_endpoint_id"></a> [vpn\_endpoint\_id](#output\_vpn\_endpoint\_id) | ID of the Client VPN endpoint |
 | <a name="output_vpn_server_cert"></a> [vpn\_server\_cert](#output\_vpn\_server\_cert) | Public key of the server cert used for x509 auth |
 | <a name="output_vpn_server_key"></a> [vpn\_server\_key](#output\_vpn\_server\_key) | Private key of the server cert |
 <!-- END_TF_DOCS -->
