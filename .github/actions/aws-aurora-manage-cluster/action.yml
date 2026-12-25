@@ -78,8 +78,8 @@ inputs:
         required: false
 
     tf-terraform-version:
-        description: The version of Terraform CLI to install. Defaults to `latest`.
-        default: latest
+        description: The version of Terraform CLI to install. An empty value or `latest` uses the `terraform` version in the consumer repository's `.tool-versions` file.
+        default: ''
 
     tf-terraform-wrapper:
         description: |
@@ -120,7 +120,7 @@ runs:
           uses: camunda/camunda-deployment-references/.github/actions/aws-utility-action@9b645dc14bc45e8680708b7aedcc6014a9991217 # main
           with:
               awscli-version: ${{ inputs.awscli-version }}
-              terraform-version: ${{ inputs.terraform-version }}
+              terraform-version: ${{ inputs.tf-terraform-version }}
 
               aws-region: ${{ inputs.aws-region }}
 
