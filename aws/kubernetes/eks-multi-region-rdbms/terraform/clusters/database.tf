@@ -81,7 +81,7 @@ variable "database_username" {
 variable "database_engine_version" {
   type = string
   # renovate: datasource=custom.aurora-pg-camunda depName=aurora-postgresql versioning=loose
-  default     = "18.6"
+  default     = "18.7"
   description = "Aurora PostgreSQL engine version. For supported versions, see https://docs.camunda.io/docs/reference/supported-environments/"
 }
 
