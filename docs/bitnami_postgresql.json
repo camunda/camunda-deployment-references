@@ -395,6 +395,10 @@
       "newDigest": "sha256:50b005ad045d432b5f7e740991b79b8a9692bf6e6dbbf606121981ce817b6ed0"
     },
     {
+      "version": "14.25.0-debian-12-r19",
+      "newDigest": "sha256:6d4f2cb60129819e8cb9df754bb013160204fb61dd368d56b40007cce4b4cadc"
+    },
+    {
       "version": "15.15.0-debian-12-r0",
       "newDigest": "sha256:fc2e864ca5117330c010054894e62ab8855bb425d8139c9ab969975cf726dfa0"
     },
@@ -783,6 +787,14 @@
       "newDigest": "sha256:b1872a3e5d12fbac6328730bf3feb4ddb757994467b452772d9c67c90ad4722c"
     },
     {
+      "version": "15.20.0-debian-12-r19",
+      "newDigest": "sha256:be9a78d67ef3acf25aec795b73111357d17c27e1c222b01bbfe4dd4061de8d99"
+    },
+    {
+      "version": "15.20.0-debian-12-r20",
+      "newDigest": "sha256:f961d3211d29ec6419d947b6dd0559fbd132ba1097dfa36f0f33a2812f18e4df"
+    },
+    {
       "version": "16.11.0-debian-12-r0",
       "newDigest": "sha256:760d6a0a2a490cae41b6fd1b74c8cb3207bbffc5ea7e6725f92a75542a44a1b6"
     },
@@ -1153,6 +1165,14 @@
     {
       "version": "16.16.0-debian-12-r17",
       "newDigest": "sha256:837cc010bf4027747669163c57826fb5fa37c0ea6cb008c84161bf55992ef33f"
+    },
+    {
+      "version": "16.16.0-debian-12-r18",
+      "newDigest": "sha256:394b175f3a1273ff37d9f8207e5830f18d5599288002b6f56c3c782c9c6f4d92"
+    },
+    {
+      "version": "16.16.0-debian-12-r19",
+      "newDigest": "sha256:7627bfa4cdd007effa38deb60c08d55c7c8e2eefdf46cf566e52a5b5305fc125"
     },
     {
       "version": "17.6.0-debian-12-r28",
@@ -1559,6 +1579,10 @@
       "newDigest": "sha256:101eaaac4f43843b7e82af8250ed55dd87ab87faf558f050d5c8d5268a55fc06"
     },
     {
+      "version": "17.12.0-debian-12-r21",
+      "newDigest": "sha256:42fcd171192e4fe5d2735f5615b9142162a3f05597f7994cca119c87e12ad9f3"
+    },
+    {
       "version": "18.0.0-debian-12-r16",
       "newDigest": "sha256:1c4144964df608d7ef3d9101ccaf92f762a4e704415944b94cae0215d8a2b698"
     },
@@ -1929,6 +1953,14 @@
     {
       "version": "18.7.0-debian-12-r18",
       "newDigest": "sha256:507198f92f8305b831a57ac8023dfd7add3b5f510186a7c56ec40ae0adbf3651"
+    },
+    {
+      "version": "18.7.0-debian-12-r19",
+      "newDigest": "sha256:4c6bf7d5a4f0a6ee0e591580a295f244ae1fc2850e052ba81e19bd994d101b79"
+    },
+    {
+      "version": "18.7.0-debian-12-r20",
+      "newDigest": "sha256:ee42b95fe1f28eb9f31ce02fc5ec1a8c224d23767e197119a21c6ca10a22a49a"
     }
   ]
 }
