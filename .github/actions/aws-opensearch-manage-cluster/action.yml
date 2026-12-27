@@ -113,7 +113,7 @@ runs:
     steps:
         - name: Use Utility Actions
           id: utility
-          uses: camunda/camunda-deployment-references/.github/actions/aws-utility-action@9f35942873f474c2cfddc4ff72b5c76eeef2062c # main
+          uses: camunda/camunda-deployment-references/.github/actions/aws-utility-action@2340c8d1f7f60650dad612f1a8f2eba0a6f233ad # main
           with:
               awscli-version: ${{ inputs.awscli-version }}
               terraform-version: ${{ inputs.tf-terraform-version }}
