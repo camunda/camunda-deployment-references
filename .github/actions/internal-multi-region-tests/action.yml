@@ -158,7 +158,7 @@ runs:
                 # Select the target minor after checkout, or the newest available chart.
                 # TODO: [release-duty] use the published 8.11 chart (16.x) when available.
                 # renovate-helm-main: digest tracked against camunda-platform-helm main
-                CHART_GIT_REF="b4d3b311fe48c59c70ee2d1678ae05ec702b67c9"
+                CHART_GIT_REF="3df4b49d3548371e040da9a89c4efc3e76693c8f"
                 _camunda_version="$(cat .camunda-version)"
                 mkdir -p debug
                 CHART_CHECKOUT="$(mktemp -d "$PWD/debug/chart-checkout.XXXXXX")/camunda-platform-helm"
