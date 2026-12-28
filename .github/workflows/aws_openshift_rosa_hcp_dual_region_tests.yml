@@ -318,7 +318,7 @@ jobs:
         outputs:
             config: ${{ steps.read-workflow.outputs.result }}
         steps:
-            - uses: camunda/infra-global-github-actions/matrix-outputs-read@aef3af41691099a4578ee503384d003eb1a1fa46 # main
+            - uses: camunda/infra-global-github-actions/matrix-outputs-read@94bbc8482e0d9d29f2fc0ef6bef61c223fbc50b4 # main
               id: read-workflow
               with:
                   matrix-step-name: prepare-clusters
@@ -991,7 +991,7 @@ jobs:
             - integration-tests
         steps:
             - name: Retrigger job
-              uses: camunda/infra-global-github-actions/rerun-failed-run@aef3af41691099a4578ee503384d003eb1a1fa46 # main
+              uses: camunda/infra-global-github-actions/rerun-failed-run@94bbc8482e0d9d29f2fc0ef6bef61c223fbc50b4 # main
               with:
                   error-messages: '' # retry no matter the error as we want to ensure that the last retries will trigger the cleanup
                   run-id: ${{ github.run_id }}
