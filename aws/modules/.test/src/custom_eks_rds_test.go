@@ -333,6 +333,9 @@ func (suite *CustomEKSRDSTestSuite) TestCustomEKSAndRDS() {
 	// deploy the postgres-client Job to test the connection
 	k8s.KubectlApply(suite.T(), pgKubeCtlOptions, "../../fixtures/postgres-client.yml")
 	errJob := utils.WaitForJobCompletion(kubeClient, auroraNamespace, "postgres-client", 5*time.Minute, jobListOptions)
+	if errJob != nil {
+		suite.T().Log(utils.DescribeJob(kubeClient, auroraNamespace, "postgres-client"))
+	}
 	suite.Require().NoError(errJob)
 
 	// Retrieve RDS information
