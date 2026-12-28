@@ -104,7 +104,7 @@ export CAMUNDA_ZONE_REPLICAS
 #
 # TODO: [release-duty] use the published 8.11 chart (16.x) when available.
 # renovate-helm-main: digest tracked against camunda-platform-helm main
-export CAMUNDA_HELM_CHART_GIT_REF="${CAMUNDA_HELM_CHART_GIT_REF:-3df4b49d3548371e040da9a89c4efc3e76693c8f}"
+export CAMUNDA_HELM_CHART_GIT_REF="${CAMUNDA_HELM_CHART_GIT_REF:-4ad877644c205d378db90be895c20ddc97c79b3a}"
 
 # TODO: [release-duty] drop the source build and switch HELM_CHART_REF to
 # https://helm.camunda.io when the published 8.11 chart (16.x) is available.

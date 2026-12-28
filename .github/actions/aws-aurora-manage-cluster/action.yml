@@ -117,7 +117,7 @@ runs:
           id: utility
           # see https://github.com/orgs/community/discussions/41927 it's not possible to optimize this yet
           # steps.uses  cannot access the github context.
-          uses: camunda/camunda-deployment-references/.github/actions/aws-utility-action@2340c8d1f7f60650dad612f1a8f2eba0a6f233ad # main
+          uses: camunda/camunda-deployment-references/.github/actions/aws-utility-action@7f46022cc8ce6727d6d39078644c1f1cee70923e # main
           with:
               awscli-version: ${{ inputs.awscli-version }}
               terraform-version: ${{ inputs.terraform-version }}
