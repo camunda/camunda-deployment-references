@@ -14,7 +14,7 @@ jobs:
             issues: read
             pull-requests: write
             id-token: write # required for Vault JWT login
-        uses: camunda/infraex-common-config/.github/workflows/copilot-review-global.yml@a8235013b841108b1466013d3451e60a0fcdd83c # 3.0.30
+        uses: camunda/infraex-common-config/.github/workflows/copilot-review-global.yml@8dbac183aed4859abc1d7371af126ba15bb6ef5a # 3.0.33
         secrets:
             VAULT_ADDR: ${{ secrets.VAULT_ADDR }}
             VAULT_JWT_PATH: ${{ secrets.VAULT_JWT_PATH }}
