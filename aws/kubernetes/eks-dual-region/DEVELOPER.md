@@ -68,7 +68,7 @@ CHART_DIR="$(mktemp -d "$PWD/debug/chart-checkout.XXXXXX")"
 git init --quiet "$CHART_DIR"
 git -C "$CHART_DIR" remote add origin https://github.com/camunda/camunda-platform-helm.git
 # renovate-helm-main: digest tracked against camunda-platform-helm main
-git -C "$CHART_DIR" fetch --depth 1 origin 3df4b49d3548371e040da9a89c4efc3e76693c8f
+git -C "$CHART_DIR" fetch --depth 1 origin 4ad877644c205d378db90be895c20ddc97c79b3a
 git -C "$CHART_DIR" checkout --detach FETCH_HEAD
 helm dependency update "$CHART_DIR/charts/camunda-platform-8.11"
 export HELM_CHART_NAME="$CHART_DIR/charts/camunda-platform-8.11"
