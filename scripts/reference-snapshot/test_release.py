@@ -450,7 +450,7 @@ class PublishTest(ReleaseTestCase):
         self.assertEqual(calls[0], f"api repos/camunda/camunda-deployment-references/commits/{TAG} --jq .sha")
         self.assertEqual(calls[1], "api repos/camunda/camunda-deployment-references/releases?per_page=100&page=1")
         self.assertTrue(calls[2].startswith(f"release create {TAG} "))
-        self.assertIn("--verify-tag --draft", calls[2])
+        self.assertIn("--verify-tag --draft --latest=false --title", calls[2], "a final tag: no --prerelease, never latest")
         for asset in (f"{NAME}.zip", f"{NAME}-reference.zip", f"{NAME}.release.json", "docs-manifest.json", "SHA256SUMS"):
             self.assertIn(str(self.dist / asset), calls[2])
         self.assertTrue(calls[3].startswith(f"release upload {TAG} "))
@@ -480,6 +480,21 @@ class PublishTest(ReleaseTestCase):
         self.assertEqual(len(uploads), 1)
         self.assertEqual(uploads[0].count(".zip"), 1, "only the missing asset is uploaded")
         self.assertNotIn("--clobber", " ".join(calls))
+        self.assertEqual(self.draft_assets(), {p.name for p in self.dist.iterdir()})
+
+    def test_alpha_and_weekly_tags_are_prereleases(self):
+        for tag, flags in (("8.11-alpha-04bfdef4", ["--draft", "--latest=false", "--prerelease"]),
+                           ("8.11-26w50a", ["--draft", "--latest=false", "--prerelease"]),
+                           ("8.11.0", ["--draft", "--latest=false"])):
+            _, create = release.publish_commands(self.dist, {"repository": "https://github.com/o/r", "tag": tag, "name": "n"}, "notes")
+            with self.subTest(tag=tag):
+                self.assertEqual(create[create.index("--verify-tag") + 1:create.index("--title")], flags)
+
+    def test_resume_without_a_draft_creates_it(self):
+        # A workflow re-run after a failure before the create: --resume then starts the draft.
+        out = self.publish(really=True, resume=True)
+        self.assertIn("holds the 7 assets", out)
+        self.assertEqual(len([c for c in self.gh_calls() if c.startswith("release create")]), 1)
         self.assertEqual(self.draft_assets(), {p.name for p in self.dist.iterdir()})
 
     def test_resume_refuses_a_draft_asset_that_differs(self):

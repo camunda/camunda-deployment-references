@@ -21,8 +21,9 @@
       Check DIST against the exact expected tag, commit, count and hashes, then print the `gh`
       commands that create a draft release with those assets. Only with --publish are they run: a
       check that the tag on GitHub is the commit and has no release yet, `gh release create
-      --verify-tag --draft` with the metadata, the bundles in batches paced under GitHub's
-      content-creation limit, then a check that the draft holds exactly the assets of SHA256SUMS.
+      --verify-tag --draft --latest=false` with the metadata (--prerelease unless the tag is X.Y.Z),
+      the bundles in batches paced under GitHub's content-creation limit, then a check that the
+      draft holds exactly the assets of SHA256SUMS.
       With --resume, an incomplete draft of this release is finished instead: its assets must match
       by digest, and only the missing ones are uploaded. Nothing is public until a maintainer
       publishes the draft.
@@ -58,11 +59,13 @@ DOCS_SCHEMA = "camunda-reference-docs-manifest/v1"
 DOCS_ASSET = "docs-manifest.json"
 SUMS = "SHA256SUMS"
 TAG_RE = re.compile(r"^[0-9]+\.[0-9]+[0-9A-Za-z.-]*$")
+# A final release is `X.Y.Z`; an alpha or a weekly tag is a pre-release.
+FINAL_TAG_RE = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
 COMMIT_RE = re.compile(r"^[0-9a-f]{40}$")
 SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 # Bundle names are `camunda-<minor>-<target>-<8 hex>`; the snapshot's own assets are `camunda-reference-…`.
 BUNDLE_RE = re.compile(r"^camunda-(?!reference-)[0-9a-z][0-9a-z.-]*$")
-# The release workflow the provenance must come from. Proposed, not in the repository (README, "Attestation").
+# The release workflow the provenance must come from (README, "Attestation"); test_workflow.py ties the two.
 SIGNER_WORKFLOW = ".github/workflows/internal_global_reference_snapshot_release.yml"
 PREDICATE_TYPE = "https://slsa.dev/provenance/v1"
 OIDC_ISSUER = "https://token.actions.githubusercontent.com"
@@ -511,7 +514,9 @@ def publish_commands(dist, release, notes_file):
     tag, name = release["tag"], release["name"]
     fixed = sorted(fixed_assets(name)) + [SUMS]
     check = ["gh", "api", f"repos/{slug}/commits/{tag}", "--jq", ".sha"]
-    create = ["gh", "release", "create", tag, *(str(Path(dist) / a) for a in fixed), "--repo", slug, "--verify-tag", "--draft",
+    # Never "latest": internal_global_release_stable_branches.yml sets it on the stable releases.
+    flags = ["--draft", "--latest=false"] + ([] if FINAL_TAG_RE.match(tag) else ["--prerelease"])
+    create = ["gh", "release", "create", tag, *(str(Path(dist) / a) for a in fixed), "--repo", slug, "--verify-tag", *flags,
               "--title", name, "--notes-file", str(notes_file)]
     return check, create
 
