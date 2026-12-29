@@ -77,7 +77,7 @@ else
     # On OpenShift, the upstream manifest has hardcoded runAsUser/runAsGroup
     # that are rejected by the restricted-v2 SCC — download and patch them out
     echo "OpenShift detected - patching manifest for SCC compatibility..."
-    curl -sL "${CNPG_MANIFEST_URL}" > /tmp/cnpg-manifest.yaml
+    curl -fsSL --retry 5 --retry-all-errors -o /tmp/cnpg-manifest.yaml "${CNPG_MANIFEST_URL}"
     yq -i '(select(.kind == "Deployment" and .metadata.name == "cnpg-controller-manager") | .spec.template.spec.containers[].securityContext) |= del(.runAsUser, .runAsGroup)' /tmp/cnpg-manifest.yaml
     kubectl apply -n "$OPERATOR_NAMESPACE" --server-side -f /tmp/cnpg-manifest.yaml
     rm -f /tmp/cnpg-manifest.yaml
