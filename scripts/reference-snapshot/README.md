@@ -111,7 +111,7 @@ Read from git at the commit (`git ls-tree`, `git cat-file`), never from the work
   vendored file set. Upstream `examples/`, `tests/`, `docs/`, `wrappers/` (at any depth), dotfiles and
   Markdown stay out; `LICENSE` (Apache-2.0 for all of them) stays in. Today: `terraform-aws-modules/vpc/aws`
   6.7.3 (ECS network) and 6.9.0, `eks/aws` 21.30.2, `kms/aws` 4.0.0 (called by EKS), `iam/aws`
-  6.12.0 (Kubernetes EKS roots), and `terraform-redhat/rosa-hcp/rhcs` 1.7.7 (ROSA roots);
+  6.12.0 (Kubernetes EKS roots), and `terraform-redhat/rosa-hcp/rhcs` 1.7.8 (ROSA roots);
 - **patches**: every registry module call is rewritten to the relative path of its vendored copy,
   and its `version` line is removed. Terraform refuses a version on a local source. The `=` signs
   of the remaining group are re-padded as `terraform fmt` would. A registry call without a pin,
