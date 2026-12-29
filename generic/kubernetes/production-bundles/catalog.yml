@@ -36,44 +36,44 @@ chart:
         repository: https://github.com/camunda/camunda-platform-helm
         # Must equal _chart_default_git_ref in
         # generic/kubernetes/single-region/procedure/build-camunda-chart.sh (checked by the tests).
-        commit: ece677d549953c0550c77b96f0dd1ffe3e73945a
+        commit: 4ad877644c205d378db90be895c20ddc97c79b3a
         path: charts/camunda-platform-8.11
         # git tree id of `path` at `commit`: a content checksum of the whole chart directory.
-        tree: f5497856bb8f275983809edbfb8c0fe1a84f4ad4
+        tree: 5eaaed4712a9fc96f988f41ba7b353c945631247
 
 # Image digests copied from charts/camunda-platform-8.11/values-digest.yaml at chart.source.commit
-# (blob bd69fc865192f0162f8154468b8f4d4e464943c2). The tags are moving pre-release tags; the digest wins.
+# (blob 524f091730647dc4a418586a3666e24304737400). The tags are moving pre-release tags; the digest wins.
 images:
     - component: orchestration-cluster
       valuesPath: orchestration.image
       repository: camunda/camunda
       tag: 8.11-SNAPSHOT
-      digest: sha256:5678401f13c140b9c142fd0a59bbf409aed912baf4d7c3dfbd72abdd8a4a39a4
+      digest: sha256:cea94e7ab4fc3472d9355c4d27f9fb9cfd8ad07060d600d362b012c5545318d2
     - component: connectors
       valuesPath: connectors.image
       repository: camunda/connectors-bundle
       tag: 8.11-SNAPSHOT
-      digest: sha256:6b8a2d79ca530c60780ce1ec0a491a0ad5135b2f919127049dd55343213c2571
+      digest: sha256:712451c7cc417be8d646819aa1ee2689824a42b63e16be706f24e035ac2e6d06
     - component: optimize
       valuesPath: optimize.image
       repository: camunda/optimize
       tag: 8.11-SNAPSHOT
-      digest: sha256:14dacb577ba59c352aa06dc73632600d4256b1a91068986d5d1fb2c27c7d1180
+      digest: sha256:bff14a58838eeb71c112d2e45c930b941eb6ba344e44f391657a73c92592c2b5
     - component: management-identity
       valuesPath: identity.image
       repository: camunda/identity
       tag: SNAPSHOT
-      digest: sha256:d1cccc2bc5748066f07416ccb7f6fe3918c02c34aee1111ac3907c447e0bfc55
+      digest: sha256:55c1e6948ccec2b4bf4258859ccee1b5aea56036a1b6fa7674e6c02c124d35b4
     - component: hub
       valuesPath: camundaHub.restapi.image
       repository: camunda/hub
       tag: SNAPSHOT
-      digest: sha256:89710c8a24a2a6f1682edaedb1a8585501a7a98658fa91504d055138ba192391
+      digest: sha256:be876527f274ce38aba8e61f36cdaa1ea80f98e0ebde226fc57e5fd5c8a3d752
     - component: hub
       valuesPath: camundaHub.websockets.image
       repository: camunda/hub-websockets
       tag: SNAPSHOT
-      digest: sha256:a60698497f4ef2e660ddfb240d97b682b974dbba8556434823bba8225bdcb6cc
+      digest: sha256:a26bb9da92dcb1b1fc7a82a15ed9a5afef9d46297b0eedf4aa6950b1ddfac24d
 
 # The graph choices this catalog reads (graph question ids and option ids, camunda-docs
 # src/components/GuidedDeployment/model.js `questions`). The other answers (tasks, monitor,
