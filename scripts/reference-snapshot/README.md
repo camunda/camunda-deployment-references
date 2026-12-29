@@ -14,10 +14,12 @@ They look a choice set up, fetch its files by sha256 and write the zip. The zip'
 recorded in the manifest, so the docs can check the result.
 
 > **Status: `camunda-reference-snapshot/v1`, preview.** Snapshots are built and validated locally
-> and in CI (`internal_global_lint_terraform_test.yml`). None is published yet: `release.py` prepares
-> the release assets of a tag (a zip per bundle, the docs manifest, the full snapshot) and can create
-> a draft release (see [Release](#release)), but running it, and any attestation workflow, is a
-> human decision. A snapshot of an untagged commit is marked
+> and in CI (`internal_global_lint_terraform_test.yml`). `release.py` prepares the release assets of
+> a tag (a zip per bundle, the docs manifest, the full snapshot) and creates a draft release. The
+> workflow [`internal_global_reference_snapshot_release.yml`](../../.github/workflows/internal_global_reference_snapshot_release.yml)
+> runs it, attested, when a maintainer dispatches it on a tag (see [Release](#release)). The one
+> pre-release published so far, `8.11-alpha-04bfdef4`, predates that workflow and has no
+> attestation. A snapshot of an untagged commit is marked
 > `"publishable": false`. The bundle families keep their own support
 > status (ECS: `preview`; Kubernetes: `product` or `reference`, render-validated only). No bundle
 > has been applied or installed by CI.
@@ -31,8 +33,11 @@ recorded in the manifest, so the docs can check the result.
 | [`locks/`](locks) | Provider locks of the Terraform roots that commit none (the Kubernetes references) |
 | [`validate.sh`](validate.sh) | Two builds byte-compared, checksums, every bundle in Python and Node, offline Terraform |
 | [`release.py`](release.py) | Release assets of a tag after two identical builds and a full verification: a zip per bundle, `docs-manifest.json`, the full snapshot; a draft GitHub release only with `--publish`; the provenance check of the assets |
+| [`internal_global_reference_snapshot_release.yml`](../../.github/workflows/internal_global_reference_snapshot_release.yml) | The release workflow: `release.py build`, the attestation, `verify-provenance`, then the draft (see [Attestation](#attestation)) |
+| [`requirements-release.txt`](requirements-release.txt) | PyYAML, hash-pinned, for the release workflow |
 | [`test_snapshot.py`](test_snapshot.py) | Unit tests: patching, lookup, zip bytes of Python and `bundle.mjs` |
 | [`test_release.py`](test_release.py) | Unit tests of `release.py` on a fixture snapshot, 596 bundles included, with a stub `gh` that keeps the draft |
+| [`test_workflow.py`](test_workflow.py) | The release workflow is `SIGNER_WORKFLOW`, with its trigger, permissions, pins and step order |
 
 ## Build and validate
 
@@ -172,8 +177,16 @@ sorted by path.
 A release publishes one tagged snapshot as GitHub release assets. The docs link each choice set
 straight to its own zip, an immutable asset of the release tag, and read a small docs manifest that
 maps every choice set to that asset or to its refusal. The full snapshot stays in the release for
-offline use and to reproduce the build. [`release.py`](release.py) prepares it; nothing in this
-repository runs it on its own, and no release has been made yet.
+offline use and to reproduce the build. [`release.py`](release.py) prepares it. The release
+workflow runs it, attested, only when a maintainer dispatches it (see [Runbook](#runbook)); nothing
+runs it on a schedule or on a push.
+
+A release needs a tag that has no release yet. On `main` that is an alpha tag,
+`<minor>-alpha-<first 8 hex of the commit>`, as `8.11-alpha-04bfdef4`. `release.py` creates the
+draft as a pre-release for every tag but `X.Y.Z`, and never as the latest release: the stable
+releases of `internal_global_release_stable_branches.yml` own that. The weekly tags of the stable
+branches, `8.x-YYwWWa`, get their release from that workflow, so `publish` refuses them (see
+[Not covered yet](#not-covered-yet)).
 
 ### 1. Rehearse and record the expected hashes
 
@@ -251,8 +264,8 @@ caller's credentials:
 1. `gh api repos/camunda/camunda-deployment-references/commits/<tag> --jq .sha` must be `--commit`:
    the pushed tag is the one that was built;
 2. the tag has no release yet, draft or published (`gh api repos/…/releases`, every page);
-3. `gh release create <tag> <metadata, the two snapshot zips, SHA256SUMS> --verify-tag --draft`:
-   a draft, never a public release;
+3. `gh release create <tag> <metadata, the two snapshot zips, SHA256SUMS> --verify-tag --draft
+   --latest=false`, with `--prerelease` unless the tag is `X.Y.Z`: a draft, never a public release;
 4. `gh release upload <tag> <40 bundle zips>`, one batch a minute, never with `--clobber`. The run
    stops itself before 450 uploads (see Limits);
 5. the draft's asset list (`gh api repos/…/releases/<id>/assets`, every page) is exactly the local
@@ -288,6 +301,8 @@ minute, staying under the per-minute figure. It stops before 450 requests in one
 for other requests on the same token. For 596 bundles the first run makes 446 requests in about 11
 minutes: the create, 5 assets with it, and 440 bundles. It then stops with the count left.
 `publish --publish --resume`, an hour later, uploads the other 156 and checks the draft. A run that GitHub stops anyway resumes the same way.
+In the release workflow, the first run fails at that pause on purpose. Re-run it an hour later: it
+builds and attests again, and its `publish --resume` finishes the draft.
 
 ### 4. Pin the release in the docs
 
@@ -310,69 +325,74 @@ $base/camunda-reference-8.11-8.11.0.zip`; the full snapshot stays in every relea
 
 ### Attestation
 
-No attestation exists, and `release.py` makes none. A build provenance attestation is signed with a
-GitHub Actions OIDC token (Sigstore); a workstation cannot produce one. The repository has no
-release workflow today. The proposal below is for a maintainer to add: it changes workflow triggers
-and permissions, which is theirs to own.
-
-**Proposed workflow** `.github/workflows/internal_global_reference_snapshot_release.yml`. The name
-is the one `release.py` records as the signer (`SIGNER_WORKFLOW`); change both together.
+[`internal_global_reference_snapshot_release.yml`](../../.github/workflows/internal_global_reference_snapshot_release.yml)
+builds, attests and uploads a release. A build provenance attestation is signed with a GitHub Actions
+OIDC token (Sigstore), so a workstation cannot produce one. The workflow path is the signer that
+`release.py` records (`SIGNER_WORKFLOW`): change both together. `test_workflow.py` ties them and
+checks the points below.
 
 - Started by hand (`workflow_dispatch`) on a tag ref, with the four expectations of step 1 as
   inputs. A tag push cannot carry them: the hashes depend on the tagged commit, so that commit
-  cannot hold them.
-- The tags are protected by a ruleset (creation, update and deletion of `8.*` limited to the release
-  maintainers), so the ref the job checks out is the one they reviewed.
-- The job runs in an environment, `reference-release`, with required reviewers and a deployment
-  rule allowing only those tags.
-- Least privilege, on the job: `contents: write` (create the draft and upload), `id-token: write`
-  (the OIDC token Sigstore signs with), `attestations: write` (store the attestation). Nothing else:
-  no `artifact-metadata`, which `actions/attest` needs only for container registry storage records.
+  cannot hold them. The inputs reach the scripts through `env`, never through an expression in a
+  script. GitHub runs the workflow file of the dispatched tag, so a tag can only be released when
+  its commit contains the workflow.
+- Order: `release.py build`, `actions/attest` with `subject-checksums: dist/SHA256SUMS`,
+  `release.py verify-provenance --bundle <the attestation just made> --run`, then
+  `release.py publish --publish --resume`. It never publishes the draft.
+- Least privilege: `permissions: {}` at the top; the release job gets `contents: write` (create the
+  draft and upload), `id-token: write` (the OIDC token Sigstore signs with) and `attestations: write`
+  (store the attestation). Nothing else: `actions/attest` needs `artifact-metadata` only for
+  container registry storage records.
+- Every action is pinned by commit. Python and Node come from `.tool-versions`, PyYAML from
+  `requirements-release.txt` with its hash; no cache is restored.
+- One run per tag (`concurrency`, never cancelled), 90 minutes at most: two builds, about 600
+  provenance checks and up to 446 paced uploads.
+- A re-run, after the pause at the hourly upload budget or a failure, attests again; the new
+  attestation verifies like the first, and `publish --resume` finishes the draft, or creates it when
+  none exists yet.
 
-```yaml
-on:
-    workflow_dispatch:
-        inputs:
-            bundles: { required: true, type: number }
-            zip-sha256: { required: true, type: string }
-            manifest-sha256: { required: true, type: string }
-            sums-sha256: { required: true, type: string }
-permissions: {}
-jobs:
-    release:
-        if: github.ref_type == 'tag'
-        runs-on: ubuntu-latest
-        environment: reference-release
-        permissions: { contents: write, id-token: write, attestations: write }
-        env:
-            BUNDLES: ${{ inputs.bundles }}
-            ZIP_SHA256: ${{ inputs.zip-sha256 }}
-            MANIFEST_SHA256: ${{ inputs.manifest-sha256 }}
-            SUMS_SHA256: ${{ inputs.sums-sha256 }}
-            GH_TOKEN: ${{ github.token }}
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-              with: { persist-credentials: false }
-            # Python 3.11 with PyYAML, node and git, as `release.py build` needs them
-            - run: >-
-                  python3 scripts/reference-snapshot/release.py build dist --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA"
-                  --expect-bundles "$BUNDLES" --expect-zip-sha256 "$ZIP_SHA256" --expect-manifest-sha256 "$MANIFEST_SHA256" --expect-sums-sha256 "$SUMS_SHA256"
-            - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
-              id: attest
-              with:
-                  subject-checksums: dist/SHA256SUMS
-            # offline, against the bundle just made: no attestation API call per asset
-            - env: { ATTESTATION_BUNDLE: "${{ steps.attest.outputs.bundle-path }}" }
-              run: >-
-                  python3 scripts/reference-snapshot/release.py verify-provenance dist --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA"
-                  --expect-bundles "$BUNDLES" --expect-zip-sha256 "$ZIP_SHA256" --expect-manifest-sha256 "$MANIFEST_SHA256" --expect-sums-sha256 "$SUMS_SHA256" --bundle "$ATTESTATION_BUNDLE" --run
-            # --resume: a re-run of this workflow, an hour after a pause at the rate limit, finishes the draft
-            - run: >-
-                  python3 scripts/reference-snapshot/release.py publish dist --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA"
-                  --expect-bundles "$BUNDLES" --expect-zip-sha256 "$ZIP_SHA256" --expect-manifest-sha256 "$MANIFEST_SHA256" --expect-sums-sha256 "$SUMS_SHA256" --publish --resume
+**The `reference-release` environment.** The release job runs in it, so a reviewer approves every
+run before the job gets its token. GitHub creates a missing environment, without protection, the
+first time a job that names it runs. The workflow therefore starts with a job that names no
+environment and has no permission: it reads the environment from the public API and stops the run
+unless it exists with required reviewers who cannot approve their own run, no administrator bypass,
+and deployment policies that are tag patterns only. Set it up before the first dispatch, in
+camunda/infraex-terraform, `github/repositories.tf`, beside `terraform-plan-main`:
+
+```hcl
+data "github_team" "smx" {
+  slug = "smx"
+}
+
+resource "github_repository_environment" "deployment_references_reference_release" {
+  repository          = "camunda-deployment-references"
+  environment         = "reference-release"
+  can_admins_bypass   = false
+  prevent_self_review = true
+
+  reviewers {
+    teams = [data.github_team.smx.id]
+  }
+
+  deployment_branch_policy {
+    protected_branches     = false
+    custom_branch_policies = true
+  }
+}
+
+resource "github_repository_environment_deployment_policy" "deployment_references_reference_release" {
+  repository  = github_repository_environment.deployment_references_reference_release.repository
+  environment = github_repository_environment.deployment_references_reference_release.environment
+  tag_pattern = "8.*"
+}
 ```
 
-One attestation then covers every asset of `SHA256SUMS`, the two metadata files included.
+The tags themselves are already restricted: the `team-only-tags` ruleset limits creating, updating
+and deleting every tag to the maintain and admin roles and three GitHub Apps, so no further tag
+ruleset is needed. Immutable releases are not enabled on the repository; enabling them would lock
+the assets and the tag once a maintainer publishes the draft.
+
+One attestation covers every asset of `SHA256SUMS`, the two metadata files included.
 `SHA256SUMS` itself is not a subject; it is checked against the subjects, asset by asset.
 
 **Verification.** For every asset, `release.py verify-provenance` checks `dist/` as `publish` does,
@@ -392,8 +412,33 @@ These values are in `docs-manifest.json` (`release.attestation`) and `.release.j
 `docs-manifest.json` at build time: it pins the sha256 of every bundle zip. A reader can verify the
 one zip they downloaded the same way.
 
-Until a workflow attests a release, the trust anchor is the sha256 pinned in the docs, checked
-against a deterministic build of the tag that anyone can repeat with `release.py build`.
+A release made without the workflow has no attestation. Its trust anchor is the sha256 pinned in
+the docs, checked against a deterministic build of the tag that anyone can repeat with
+`release.py build`.
+
+### Runbook
+
+The workflow must be on the default branch before it can be dispatched, and the tag must contain
+it: the first attested release is a tag of `main` after this workflow merged. The
+`reference-release` environment must exist (above).
+
+1. **Rehearse.** On a clean checkout of the commit, with the Python and Node of `.tool-versions`,
+   tag it locally (`git tag 8.11-alpha-<8 hex> <commit>`, not pushed) and run step 1 of
+   [Release](#release) with `--expect-bundles` set to the catalog's count. Record the four hashes
+   `build` prints. Run `publish` without `--publish` to see the plan. Delete the local tag.
+2. **Tag.** A maintainer creates and pushes the same tag on the same commit:
+   `git tag -a 8.11-alpha-<8 hex> <commit> -m "Camunda Reference Architectures 8.11-alpha-<8 hex>"`,
+   then `git push origin refs/tags/8.11-alpha-<8 hex>`.
+3. **Dispatch.** `gh workflow run internal_global_reference_snapshot_release.yml --ref 8.11-alpha-<8 hex>
+   -f bundles=<count> -f zip-sha256=<…> -f manifest-sha256=<…> -f sums-sha256=<…>`.
+4. **Approve.** A reviewer of `reference-release` other than the dispatcher checks the tag, the
+   commit and the four inputs against the rehearsal, then approves the deployment. With about 600
+   bundles the run stops at the hourly upload budget; re-run it an hour later (approve again).
+5. **Review the draft.** The draft is a pre-release and not the latest release. Check its asset
+   count, `sha256sum -c SHA256SUMS` on a download, and one asset with the `gh attestation verify`
+   command above (without `--bundle`).
+6. **Publish** the draft on GitHub, leaving "Set as the latest release" unticked.
+7. **Pin in the docs** (step 4 of [Release](#release)).
 
 ### The docs manifest
 
@@ -529,10 +574,14 @@ against Python's `zipfile`, and every bundle of every snapshot is assembled by i
   link to their guides instead. A later family that bundles a copy of each reference, with a
   Connectors toggle in both and the docs routing `ec2` and two-region `ecs` to it, would close this.
   Every other default path has a bundle.
-- No release, release workflow or attestation exists yet. `release.py` prepares the assets and a
-  draft; running it waits for the human gate and for the ECS and Kubernetes work to be tagged. The
-  workflow of [Attestation](#attestation) is a proposal: adding it, the tag ruleset and the
-  `reference-release` environment is for the maintainers.
+- No attested release exists yet. The release workflow needs the `reference-release` environment
+  (camunda/infraex-terraform, see [Attestation](#attestation)) and a tag of a commit that contains
+  the workflow. Its OIDC signing, the attestation API and the upload have only run in unit tests
+  with a stub `gh`, never against GitHub.
+- The stable branches' weekly tags, `8.x-YYwWWa`, each get a release from
+  `internal_global_release_stable_branches.yml`, and only its GitHub App may create them. `publish`
+  refuses a tag that has a release, so the snapshot of a stable branch has no tag to be released on
+  yet: attaching it to the weekly release, or a tag of its own, is a decision for the maintainers.
 - The bundle assets change how the bundles are delivered, not what they hold. The Kubernetes
   bundles still carry the Helm values this repository renders; whether those snippets should move
   to camunda-platform-helm is a separate, open decision.
