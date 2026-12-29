@@ -99,7 +99,7 @@ jobs:
                       secret/data/products/smx/ci/artifact-encryption CI_ENCRYPTION_KEY;
 
             - name: Install asdf tools with cache
-              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a8235013b841108b1466013d3451e60a0fcdd83c # 3.0.30
+              uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@8dbac183aed4859abc1d7371af126ba15bb6ef5a # 3.0.33
 
             - name: Configure AWS CLI
               uses: ./.github/actions/aws-configure-cli

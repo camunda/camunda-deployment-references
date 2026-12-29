@@ -85,7 +85,7 @@ runs:
               fetch-depth: 0
 
         - name: Install asdf tools with cache for the project
-          uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@a8235013b841108b1466013d3451e60a0fcdd83c # 3.0.30
+          uses: camunda/infraex-common-config/.github/actions/asdf-install-tooling@8dbac183aed4859abc1d7371af126ba15bb6ef5a # 3.0.33
 
         - name: Set Terraform variables
           id: set-terraform-variables
@@ -280,7 +280,7 @@ runs:
 
         - name: Refresh Azure login after failed apply
           if: steps.apply.outputs.apply-rc != '0'
-          uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+          uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
           with:
               client-id: ${{ inputs.azure-client-id }}
               tenant-id: ${{ inputs.azure-tenant-id }}
@@ -350,7 +350,7 @@ runs:
 
         - name: Refresh Azure login before retry
           if: steps.classify-apply-failure.outputs.retry == 'true'
-          uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+          uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
           with:
               client-id: ${{ inputs.azure-client-id }}
               tenant-id: ${{ inputs.azure-tenant-id }}
@@ -382,7 +382,7 @@ runs:
 
         - name: Refresh Azure CLI login after Terraform
           if: inputs.login == 'true'
-          uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+          uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
           with:
               client-id: ${{ inputs.azure-client-id }}
               tenant-id: ${{ inputs.azure-tenant-id }}
