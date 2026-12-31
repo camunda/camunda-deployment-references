@@ -2001,6 +2001,10 @@
     {
       "version": "18.7.0-debian-12-r22",
       "newDigest": "sha256:0c332c845c04f63fea64589ab70bb7d3f6cf9fe09b5b4c736f375e95dc2f4c33"
+    },
+    {
+      "version": "19.0.0-debian-12-r0",
+      "newDigest": "sha256:1b0da512037152cfb98ce65a8137dbdd591a12e61d4acc9a990bb9076f97bbad"
     }
   ]
 }
