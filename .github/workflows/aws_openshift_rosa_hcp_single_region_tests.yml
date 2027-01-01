@@ -543,6 +543,11 @@ jobs:
                   yq '. *+ load("generic/openshift/single-region/helm-values/scc.yml")' values.yml > values-result.yml
                   cat values-result.yml && mv values-result.yml values.yml
 
+                  # ROSA HCP override: Raft segment preallocation for AWS EBS, kept out of
+                  # the generic OpenShift values (camunda/camunda#67137).
+                  yq '. *+ load("aws/openshift/rosa-hcp-single-region/helm-values/raft-segment-preallocation.yml")' values.yml > values-result.yml
+                  cat values-result.yml && mv values-result.yml values.yml
+
                   # Merge ECK Elasticsearch operator overlay (only for Elasticsearch scenarios)
                   if [[ "${{ matrix.declination.secondary_storage }}" != "rdbms" ]]; then
                     echo "Merging ECK Elasticsearch config"

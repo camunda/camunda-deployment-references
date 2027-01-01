@@ -1,0 +1,15 @@
+---
+# AWS ROSA HCP overlay, merged on top of the generic/openshift/single-region Helm values.
+#
+# Raft segment preallocation: FILL instead of the posix-or-fill default of 8.9+.
+# On AWS EBS (gp3, ext4) posix-or-fill raises commit and processing latency about 5x,
+# see https://github.com/camunda/camunda/issues/67137. Remove this overlay once the
+# product default changes or picks the strategy per file system.
+#
+# It stays out of generic/openshift, which other OpenShift platforms and storage use.
+# Merge it with yq like the other overlays; '*+' appends to orchestration.env:
+#   yq '. *+ load("aws/openshift/rosa-hcp-single-region/helm-values/raft-segment-preallocation.yml")' values.yml > values-result.yml
+orchestration:
+    env:
+        - name: CAMUNDA_CLUSTER_RAFT_SEGMENTPREALLOCATIONSTRATEGY
+          value: FILL
