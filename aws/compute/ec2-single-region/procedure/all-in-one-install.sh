@@ -119,6 +119,13 @@ for index in "${!IPS[@]}"; do
     # Creates temporary dynamic config file
     source "${CURRENT_DIR}/camunda-configure.sh"
 
+    # Raft segment preallocation: FILL instead of the posix-or-fill default of 8.9+.
+    # On AWS EBS (gp3, ext4) posix-or-fill raises commit and processing latency about 5x,
+    # see https://github.com/camunda/camunda/issues/67137. Remove this once the product
+    # default changes or picks the strategy per file system. Set here rather than in the
+    # shared configs/camunda-environment, which is the generic Debian file.
+    echo 'CAMUNDA_CLUSTER_RAFT_SEGMENTPREALLOCATIONSTRATEGY="FILL"' >> "${CURRENT_DIR}/camunda-environment.tmp"
+
     # Copy final config and enable all services
     source "${CURRENT_DIR}/camunda-services.sh"
 
