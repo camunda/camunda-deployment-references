@@ -63,7 +63,6 @@ Temporary Items
 # .tfstate files
 *.tfstate
 *.tfstate.*
-.terraform.lock.hcl
 *.plan
 tfplan.json
 tfplan-redacted.json
@@ -126,7 +125,6 @@ connectors-environment.tmp
 terraform.tfstate
 terraform.tfstate.backup
 .terraform
-.terraform.lock.hcl
 trivyreport.txt
 
 camunda-docs/**

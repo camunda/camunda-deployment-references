@@ -101,7 +101,7 @@ repos:
             name: Terraform test (touched states)
             entry: scripts/run-terraform-test-touched.sh
             language: script
-            files: \.(tf|tftest\.hcl)$
+            files: (\.(tf|tftest\.hcl)$|(^|/)\.terraform\.lock\.hcl$)
             pass_filenames: false
 
           - id: python-unittest-actions
