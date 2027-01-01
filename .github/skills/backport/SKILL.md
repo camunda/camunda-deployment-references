@@ -1,17 +1,19 @@
 ---
 name: backport
-description: 'Backport a merged pull request to one or more stable/X.Y branches by hand. Cherry-pick in a dedicated worktree, push a backport branch, and open a PR titled `[Backport stable/X.Y] <title>`. Resolve conflicts. Keep review findings in sync across sibling backports. USE WHEN: the user says "backport", "backport #N to stable/8.9", "cherry-pick to the stable branches". DO NOT USE FOR: merging PRs, or driving a backport to review-ready (use review-loop after the PRs exist).'
+description: 'Backport a pull request (open or merged) to one or more stable/X.Y branches by hand. Cherry-pick in a dedicated worktree, push a backport branch, and open a PR titled `[Backport stable/X.Y] <title>`. Resolve conflicts. Keep review findings in sync across sibling backports. USE WHEN: the user says "backport", "backport #N to stable/8.9", "cherry-pick to the stable branches". DO NOT USE FOR: merging PRs, or driving a backport to review-ready (use review-loop after the PRs exist).'
 argument-hint: '<pr-number|pr-url> <stable/X.Y> [<stable/X.Y> ...]'
 ---
 
-# Backport a merged PR
+# Backport a PR
 
 No automation creates backports in this repository. An agent or a person does it
 with the steps below. Never merge the result: a human merges on GitHub.
 
 ## Inputs
 
-- The source PR number `N` (it must be merged into `main` or another stable branch).
+- The source PR number `N`, open or merged, based on `main` or another stable branch.
+  Open the backports while the source PR is still open (see `AGENTS.md`,
+  "Companion PRs"), so that they are reviewed in the same context.
 - One or more target branches `stable/X.Y`. If the user gives none, ask. Do not guess.
 
 Read the PR first:
@@ -20,8 +22,10 @@ Read the PR first:
 gh pr view N --json title,state,mergeCommit,commits,labels,baseRefName
 ```
 
-If the PR is not merged, stop and say so. Use `mergeCommit` for a squash or
-merge commit, and the listed commits for a rebase merge. The `git fetch origin
+If the PR is open, cherry-pick its listed commits in order. If the source PR
+gets new commits later, cherry-pick them to each backport too. If the PR is
+merged, use `mergeCommit` for a squash or merge commit, and the listed commits
+for a rebase merge. The `git fetch origin
 pull/N/head` command below keeps those commits available when you delete the
 source branch.
 
@@ -34,7 +38,7 @@ Use one worktree per target. Never reuse one worktree across branches
 git fetch origin pull/N/head
 git fetch origin
 git worktree add -b backport-N-to-stable/X.Y debug/wt-bpN-X.Y origin/stable/X.Y
-git -C debug/wt-bpN-X.Y cherry-pick -x <sha>   # squash commit; for a merge commit add -m 1
+git -C debug/wt-bpN-X.Y cherry-pick -x <sha1> <sha2>   # open PR: list each commit in order; merged: the squash commit (add -m 1 for a merge commit)
 ```
 
 Run every later command for this target in `debug/wt-bpN-X.Y` (open a subshell or use
@@ -81,9 +85,10 @@ worktree lands next to the others under `debug/`.
 
 ## After the PRs exist
 
-- Run the `review-loop` skill on the new backport PR numbers, never on the
-  merged source PR: the loop edits labels and titles and requests reviews, which
-  a merged PR rejects.
+- Run the `review-loop` skill on the source PR while it is open: the loop finds
+  its open backports through `Backport of #N`. If the source PR is already
+  merged, run it on the backport PR numbers only: the loop edits labels and
+  titles and requests reviews, which a merged PR rejects.
 - A valid review finding on one backport is valid on every sibling that has the
   same code. Fix it on each branch (cherry-pick the fix commit with `-x`), and
   reply on each thread.
