@@ -1600,6 +1600,7 @@
                     "log_forwarder_ids": [],
                     "ocm_properties": {},
                     "properties": {},
+                    "proxy": true,
                     "sts": {
                       "instance_iam_roles": {}
                     },
