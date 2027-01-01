@@ -1,0 +1,46 @@
+{
+  "camunda_ports_security_group_id": {
+    "sensitive": false,
+    "value": "sg-0fixture000000001"
+  },
+  "components_log_group_name": {
+    "sensitive": false,
+    "value": "/ecs/fixture-components"
+  },
+  "ecs_cluster_arn": {
+    "sensitive": false,
+    "value": "arn:aws:ecs:eu-west-1:000000000000:cluster/fixture"
+  },
+  "ecs_cluster_id": {
+    "sensitive": false,
+    "value": "arn:aws:ecs:eu-west-1:000000000000:cluster/fixture"
+  },
+  "efs_security_group_id": {
+    "sensitive": false,
+    "value": "sg-0fixture000000003"
+  },
+  "egress_security_group_id": {
+    "sensitive": false,
+    "value": "sg-0fixture000000002"
+  },
+  "registry_credentials_arn": {
+    "sensitive": false,
+    "value": ""
+  },
+  "secrets_kms_key_arn": {
+    "sensitive": false,
+    "value": "arn:aws:kms:eu-west-1:000000000000:key/00000000-0000-0000-0000-000000000000"
+  },
+  "service_connect_namespace_arn": {
+    "sensitive": false,
+    "value": "arn:aws:servicediscovery:eu-west-1:000000000000:namespace/ns-fixture"
+  },
+  "task_execution_role_arn": {
+    "sensitive": false,
+    "value": "arn:aws:iam::000000000000:role/fixture-exec"
+  },
+  "task_execution_role_name": {
+    "sensitive": false,
+    "value": "fixture-exec"
+  }
+}

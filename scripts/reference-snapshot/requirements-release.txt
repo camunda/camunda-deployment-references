@@ -1,0 +1,5 @@
+# PyYAML for `release.py build` in .github/workflows/internal_global_reference_snapshot_release.yml:
+# the wheel of the Python in .tool-versions on the x86_64 Linux runner, installed with --require-hashes
+# --only-binary=:all:. A Python bump without a matching hash here stops the release before the build.
+pyyaml==6.0.4 \
+    --hash=sha256:c57e40928738c4a202852759f9e1ee2c7063429a9469ee1ac15651bbf7d69963

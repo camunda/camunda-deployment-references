@@ -1,0 +1,30 @@
+---
+# Secondary storage on Elasticsearch in the cluster, deployed by the ECK operator
+# (generic/kubernetes/operator-based/elasticsearch). ECK creates the elastic user Secret.
+
+orchestration:
+    data:
+        secondaryStorage:
+            type: elasticsearch
+            elasticsearch:
+                url: http://elasticsearch-es-http:9200
+                auth:
+                    username: elastic
+                    secret:
+                        existingSecret: elasticsearch-es-elastic-user
+                        existingSecretKey: elastic
+
+optimize:
+    database:
+        elasticsearch:
+            enabled: true
+            external: true
+            url:
+                protocol: http
+                host: elasticsearch-es-http
+                port: 9200
+            auth:
+                username: elastic
+                secret:
+                    existingSecret: elasticsearch-es-elastic-user
+                    existingSecretKey: elastic

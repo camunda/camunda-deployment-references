@@ -1,0 +1,17 @@
+---
+# Find Your Architecture answers for the GKE example bundle: Google GKE in one region with
+# Elasticsearch, Keycloak behind a TLS ingress, Connectors, Optimize and Camunda Hub, finished data kept
+# for weeks.
+graphVersion: 2
+choices:
+    platform: gke
+    regions: '1'
+    storage: search
+    signIn: keycloak
+    tls: https
+    connect: 'yes'
+    analyze: 'yes'
+    design: 'yes'
+    managementPlane: hub
+    retention: weeks
+    backup: none

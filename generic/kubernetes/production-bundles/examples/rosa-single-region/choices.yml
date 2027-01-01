@@ -1,0 +1,17 @@
+---
+# Find Your Architecture answers for the ROSA example bundle: ROSA HCP in one region with
+# Elasticsearch, Keycloak behind OpenShift Routes, Connectors, Optimize and Camunda Hub, finished data
+# kept for weeks.
+graphVersion: 2
+choices:
+    platform: rosa
+    regions: '1'
+    storage: search
+    signIn: keycloak
+    tls: https
+    connect: 'yes'
+    analyze: 'yes'
+    design: 'yes'
+    managementPlane: hub
+    retention: weeks
+    backup: none

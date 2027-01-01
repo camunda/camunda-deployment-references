@@ -1,0 +1,34 @@
+{
+  "alb_dns_name": {
+    "sensitive": false,
+    "value": "fixture-alb.eu-west-1.elb.amazonaws.com"
+  },
+  "alb_listener_http_management_arn": {
+    "sensitive": false,
+    "value": "arn:aws:elasticloadbalancing:eu-west-1:000000000000:listener/app/fixture/1/3"
+  },
+  "alb_listener_http_webapp_arn": {
+    "sensitive": false,
+    "value": "arn:aws:elasticloadbalancing:eu-west-1:000000000000:listener/app/fixture/1/2"
+  },
+  "nlb_grpc_arn": {
+    "sensitive": false,
+    "value": "arn:aws:elasticloadbalancing:eu-west-1:000000000000:loadbalancer/net/fixture-grpc/1"
+  },
+  "nlb_grpc_dns_name": {
+    "sensitive": false,
+    "value": "fixture-grpc.elb.eu-west-1.amazonaws.com"
+  },
+  "nlb_raft_arn": {
+    "sensitive": false,
+    "value": "arn:aws:elasticloadbalancing:eu-west-1:000000000000:loadbalancer/net/fixture-raft/1"
+  },
+  "nlb_raft_dns_name": {
+    "sensitive": false,
+    "value": "fixture-raft.elb.eu-west-1.amazonaws.com"
+  },
+  "public_base_url": {
+    "sensitive": false,
+    "value": "https://camunda.example.com"
+  }
+}

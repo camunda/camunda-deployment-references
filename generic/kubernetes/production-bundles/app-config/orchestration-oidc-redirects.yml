@@ -1,0 +1,14 @@
+---
+# Where the identity provider sends users back after sign-in, for the Orchestration Cluster
+# web applications behind exposure/contour-https.
+camunda:
+    security:
+        authentication:
+            oidc:
+                redirect-uri: https://${CAMUNDA_DOMAIN}/sso-callback
+    operate:
+        identity:
+            redirectRootUrl: https://${CAMUNDA_DOMAIN}/operate
+    tasklist:
+        identity:
+            redirectRootUrl: https://${CAMUNDA_DOMAIN}/tasklist

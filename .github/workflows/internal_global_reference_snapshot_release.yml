@@ -1,0 +1,158 @@
+---
+# desc: build, attest and upload the reference snapshot of a tag as a draft GitHub release
+name: Internal - Global - Reference Snapshot Release
+
+# A maintainer dispatches it on a tag, with the four expectations recorded at the rehearsal
+# (scripts/reference-snapshot/README.md, "Release"). The job builds the release assets twice and
+# compares them, attests them, verifies that attestation, then uploads a draft release. It never
+# publishes: a maintainer reviews the draft and publishes it.
+#
+# The path is SIGNER_WORKFLOW in scripts/reference-snapshot/release.py, the signer every build
+# provenance must name: rename both together (scripts/reference-snapshot/test_workflow.py).
+# GitHub runs the copy of this file at the dispatched tag, so only a tag that contains it can be
+# released.
+
+on:
+    # A tag push cannot carry the expectations: they are hashes of the tagged commit's build.
+    workflow_dispatch:
+        inputs:
+            bundles:
+                description: Bundle count of the rehearsal (release.py build --expect-bundles)
+                required: true
+                type: number
+            zip-sha256:
+                description: sha256 of the snapshot zip, from the rehearsal
+                required: true
+                type: string
+            manifest-sha256:
+                description: sha256 of manifest.json, from the rehearsal
+                required: true
+                type: string
+            sums-sha256:
+                description: sha256 of SHA256SUMS, from the rehearsal; it pins every asset
+                required: true
+                type: string
+
+# One run per tag. A second dispatch waits for the first instead of racing it for the same draft.
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+    environment:
+        name: Check the reference-release environment
+        # GitHub creates a missing environment, without any protection, when a job that names it
+        # runs. This job names none: it stops the run unless the environment already exists with
+        # its protection, so the release job never runs against an unprotected one. It reads the
+        # public environments API, with no permission.
+        if: github.ref_type == 'tag'
+        runs-on: ubuntu-latest
+        timeout-minutes: 5
+        permissions: {}
+        steps:
+            - name: Require reviewers, no admin bypass and tag-only deployments
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  REPOSITORY: ${{ github.repository }}
+                  ENVIRONMENT: reference-release
+              run: |
+                  set -euo pipefail
+                  if ! settings=$(gh api "repos/${REPOSITORY}/environments/${ENVIRONMENT}"); then
+                      echo "::error::environment ${ENVIRONMENT} does not exist: create it with its protection first (scripts/reference-snapshot/README.md, \"Attestation\")"
+                      exit 1
+                  fi
+                  policies=$(gh api "repos/${REPOSITORY}/environments/${ENVIRONMENT}/deployment-branch-policies?per_page=100")
+                  problems=()
+                  jq -e '.can_admins_bypass == false' <<<"${settings}" >/dev/null ||
+                      problems+=("administrators can bypass it")
+                  jq -e '.protection_rules[]? | select(.type == "required_reviewers" and .prevent_self_review == true and (.reviewers | length) > 0)' \
+                      <<<"${settings}" >/dev/null || problems+=("no required reviewers, or the dispatcher may approve their own run")
+                  jq -e '.deployment_branch_policy.custom_branch_policies == true' <<<"${settings}" >/dev/null ||
+                      problems+=("no custom deployment policy")
+                  jq -e '(.branch_policies | length) > 0 and all(.branch_policies[]; .type == "tag")' <<<"${policies}" >/dev/null ||
+                      problems+=("its deployment policies are not tag patterns only")
+                  for problem in ${problems[@]+"${problems[@]}"}; do
+                      echo "::error::environment ${ENVIRONMENT}: ${problem}"
+                  done
+                  (( ${#problems[@]} == 0 )) || exit 1
+                  jq -r '"environment ok, deployable from tags: " + ([.branch_policies[].name] | join(", "))' <<<"${policies}"
+
+    release:
+        name: Build, attest and upload the draft release
+        needs: environment
+        if: github.ref_type == 'tag'
+        runs-on: ubuntu-latest
+        # Two builds, about 600 provenance checks, and the paced upload: publish stops itself
+        # before 450 uploads, about 12 minutes of batches a minute. A re-run finishes the draft.
+        timeout-minutes: 90
+        environment: reference-release
+        permissions:
+            contents: write # create the draft release and upload its assets
+            id-token: write # the OIDC token the Sigstore certificate of the attestation is issued for
+            attestations: write # store the attestation
+        env:
+            BUNDLES: ${{ inputs.bundles }}
+            ZIP_SHA256: ${{ inputs.zip-sha256 }}
+            MANIFEST_SHA256: ${{ inputs.manifest-sha256 }}
+            SUMS_SHA256: ${{ inputs.sums-sha256 }}
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+              with:
+                  persist-credentials: false
+
+            # The versions of .tool-versions, with no cache: nothing restored can reach the build.
+            - name: Set up Python
+              uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+              with:
+                  python-version-file: .tool-versions
+
+            - name: Set up Node.js
+              uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+              with:
+                  node-version-file: .tool-versions
+                  package-manager-cache: false
+
+            - name: Install PyYAML
+              run: >-
+                  python3 -m pip install --quiet --require-hashes --only-binary=:all: --no-deps
+                  -r scripts/reference-snapshot/requirements-release.txt
+
+            # Two builds byte-compared, the full verification, then the assets, checked against the inputs.
+            - name: Build the release assets
+              run: >-
+                  python3 scripts/reference-snapshot/release.py build dist
+                  --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" --expect-bundles "$BUNDLES"
+                  --expect-zip-sha256 "$ZIP_SHA256" --expect-manifest-sha256 "$MANIFEST_SHA256" --expect-sums-sha256 "$SUMS_SHA256"
+
+            # One SLSA build provenance whose subjects are every asset of SHA256SUMS. A re-run attests again;
+            # each attestation verifies on its own.
+            - name: Attest the release assets
+              id: attest
+              uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+              with:
+                  subject-checksums: dist/SHA256SUMS
+
+            # Against the bundle just made, offline: no attestation API call per asset.
+            - name: Verify the build provenance of every asset
+              env:
+                  GH_TOKEN: ${{ github.token }}
+                  ATTESTATION_BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+              run: >-
+                  python3 scripts/reference-snapshot/release.py verify-provenance dist
+                  --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" --expect-bundles "$BUNDLES"
+                  --expect-zip-sha256 "$ZIP_SHA256" --expect-manifest-sha256 "$MANIFEST_SHA256" --expect-sums-sha256 "$SUMS_SHA256"
+                  --bundle "$ATTESTATION_BUNDLE" --run
+
+            # A draft only. --resume: a re-run, an hour after a pause at the rate limit, finishes the
+            # draft; with no draft yet, it creates one.
+            - name: Upload the draft release
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: >-
+                  python3 scripts/reference-snapshot/release.py publish dist
+                  --tag "$GITHUB_REF_NAME" --commit "$GITHUB_SHA" --expect-bundles "$BUNDLES"
+                  --expect-zip-sha256 "$ZIP_SHA256" --expect-manifest-sha256 "$MANIFEST_SHA256" --expect-sums-sha256 "$SUMS_SHA256"
+                  --publish --resume

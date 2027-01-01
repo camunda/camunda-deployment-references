@@ -1,0 +1,9 @@
+---
+# Keycloak issuer without ingress: keycloak-service:18080 resolves in the cluster and,
+# through port-forward, on the workstation.
+
+global:
+    identity:
+        auth:
+            issuer: http://keycloak-service:18080/auth/realms/camunda-platform
+            publicIssuerUrl: http://keycloak-service:18080/auth/realms/camunda-platform

@@ -4110,11 +4110,12 @@
             "tags": null
           }
         },
-        "module.orchestration_cluster.aws_iam_policy.s3_access": {
+        "module.orchestration_cluster.aws_iam_policy.s3_access[0]": {
           "identity": {
             "arn": null
           },
           "identity_schema_version": 0,
+          "index": 0,
           "mode": "managed",
           "name": "s3_access",
           "provider_name": "registry.terraform.io/hashicorp/aws",
@@ -4268,13 +4269,14 @@
             "role": "camunda-oc1-orchestration-task-role"
           }
         },
-        "module.orchestration_cluster.aws_kms_alias.s3": {
+        "module.orchestration_cluster.aws_kms_alias.s3[0]": {
           "identity": {
             "account_id": null,
             "name": null,
             "region": null
           },
           "identity_schema_version": 0,
+          "index": 0,
           "mode": "managed",
           "name": "s3",
           "provider_name": "registry.terraform.io/hashicorp/aws",
@@ -4286,13 +4288,14 @@
             "region": "eu-west-2"
           }
         },
-        "module.orchestration_cluster.aws_kms_key.s3": {
+        "module.orchestration_cluster.aws_kms_key.s3[0]": {
           "identity": {
             "account_id": null,
             "id": null,
             "region": null
           },
           "identity_schema_version": 0,
+          "index": 0,
           "mode": "managed",
           "name": "s3",
           "provider_name": "registry.terraform.io/hashicorp/aws",
@@ -4590,13 +4593,14 @@
             "target_type": "ip"
           }
         },
-        "module.orchestration_cluster.aws_s3_bucket.main": {
+        "module.orchestration_cluster.aws_s3_bucket.main[0]": {
           "identity": {
             "account_id": null,
             "bucket": null,
             "region": null
           },
           "identity_schema_version": 0,
+          "index": 0,
           "mode": "managed",
           "name": "main",
           "provider_name": "registry.terraform.io/hashicorp/aws",
@@ -4622,13 +4626,14 @@
             "timeouts": null
           }
         },
-        "module.orchestration_cluster.aws_s3_bucket_public_access_block.main": {
+        "module.orchestration_cluster.aws_s3_bucket_public_access_block.main[0]": {
           "identity": {
             "account_id": null,
             "bucket": null,
             "region": null
           },
           "identity_schema_version": 0,
+          "index": 0,
           "mode": "managed",
           "name": "main",
           "provider_name": "registry.terraform.io/hashicorp/aws",
@@ -4644,13 +4649,14 @@
             "skip_destroy": null
           }
         },
-        "module.orchestration_cluster.aws_s3_bucket_server_side_encryption_configuration.main": {
+        "module.orchestration_cluster.aws_s3_bucket_server_side_encryption_configuration.main[0]": {
           "identity": {
             "account_id": null,
             "bucket": null,
             "region": null
           },
           "identity_schema_version": 1,
+          "index": 0,
           "mode": "managed",
           "name": "main",
           "provider_name": "registry.terraform.io/hashicorp/aws",

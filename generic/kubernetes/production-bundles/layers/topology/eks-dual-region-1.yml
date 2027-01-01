@@ -1,0 +1,7 @@
+---
+# Region 1 of the dual-region Orchestration Cluster.
+
+orchestration:
+    partitioning:
+        numberOfZones: 2
+        zoneIndex: 1

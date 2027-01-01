@@ -1,0 +1,8 @@
+---
+# Delete finished data from the relational secondary storage after a time to live.
+camunda:
+    data:
+        secondary-storage:
+            rdbms:
+                history:
+                    default-history-ttl: ${HISTORY_RETENTION_TTL}

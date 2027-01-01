@@ -1,0 +1,9 @@
+---
+# The claim that identifies a user (and so who the admin role below goes to). The chart's
+# orchestration.security.authentication.oidc.usernameClaim is deprecated and defaults to
+# preferred_username, which some providers let users change: pick an immutable claim.
+camunda:
+    security:
+        authentication:
+            oidc:
+                username-claim: ${OIDC_USERNAME_CLAIM}

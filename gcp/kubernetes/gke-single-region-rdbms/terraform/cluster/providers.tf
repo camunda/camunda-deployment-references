@@ -1,0 +1,1 @@
+../../../gke-single-region/terraform/cluster/providers.tf

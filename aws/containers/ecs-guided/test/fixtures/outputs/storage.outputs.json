@@ -1,0 +1,75 @@
+{
+  "cluster_arn": {
+    "sensitive": false,
+    "value": "arn:aws:rds:eu-west-1:000000000000:cluster:fixture-camunda-db-cluster"
+  },
+  "cluster_identifier": {
+    "sensitive": false,
+    "value": "fixture-camunda-db-cluster"
+  },
+  "cluster_resource_id": {
+    "sensitive": false,
+    "value": "cluster-FIXTURE"
+  },
+  "databases": {
+    "sensitive": false,
+    "value": {
+      "camunda_hub": {
+        "auth": "iam",
+        "connect_policy_arn": "arn:aws:iam::000000000000:policy/fixture-rds-db-connect-camunda_hub",
+        "database_name": "camunda_hub",
+        "host": "fixture-camunda-db-cluster.cluster-abc.eu-west-1.rds.amazonaws.com",
+        "jdbc_url": "jdbc:aws-wrapper:postgresql://fixture-camunda-db-cluster.cluster-abc.eu-west-1.rds.amazonaws.com:5432/camunda_hub?wrapperPlugins=iam",
+        "password_secret_arn": "",
+        "port": 5432,
+        "username": "camunda_hub"
+      },
+      "management_identity": {
+        "auth": "iam",
+        "connect_policy_arn": "arn:aws:iam::000000000000:policy/fixture-rds-db-connect-management_identity",
+        "database_name": "management_identity",
+        "host": "fixture-camunda-db-cluster.cluster-abc.eu-west-1.rds.amazonaws.com",
+        "jdbc_url": "jdbc:aws-wrapper:postgresql://fixture-camunda-db-cluster.cluster-abc.eu-west-1.rds.amazonaws.com:5432/management_identity?wrapperPlugins=iam",
+        "password_secret_arn": "",
+        "port": 5432,
+        "username": "management_identity"
+      },
+      "oidc_provider": {
+        "auth": "password",
+        "connect_policy_arn": "",
+        "database_name": "oidc_provider",
+        "host": "fixture-camunda-db-cluster.cluster-abc.eu-west-1.rds.amazonaws.com",
+        "jdbc_url": "jdbc:postgresql://fixture-camunda-db-cluster.cluster-abc.eu-west-1.rds.amazonaws.com:5432/oidc_provider",
+        "password_secret_arn": "arn:aws:secretsmanager:eu-west-1:000000000000:secret:fixture-oidc_provider-db-password-AbCdEf",
+        "port": 5432,
+        "username": "oidc_provider"
+      }
+    }
+  },
+  "db_seed_done": {
+    "sensitive": false,
+    "value": "1234567890"
+  },
+  "rds_db_connect_policy_arns": {
+    "sensitive": false,
+    "value": {
+      "camunda": "arn:aws:iam::000000000000:policy/fixture-rds-db-connect-camunda"
+    }
+  },
+  "secondary_storage": {
+    "sensitive": false,
+    "value": {
+      "database_name": "camunda",
+      "host": "fixture-camunda-db-cluster.cluster-abc.eu-west-1.rds.amazonaws.com",
+      "iam_auth_enabled": true,
+      "jdbc_driver_class_name": "software.amazon.jdbc.Driver",
+      "jdbc_url": "jdbc:aws-wrapper:postgresql://fixture-camunda-db-cluster.cluster-abc.eu-west-1.rds.amazonaws.com:5432/camunda?wrapperPlugins=iam",
+      "port": 5432,
+      "type": "rdbms"
+    }
+  },
+  "security_group_id": {
+    "sensitive": false,
+    "value": "sg-0fixture000000004"
+  }
+}
