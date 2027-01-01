@@ -48,7 +48,7 @@ kustomize 5.8.3 # used by the tests
 # renovate: datasource=github-tags depName=FiloSottile/mkcert
 mkcert 1.4.4
 
-nodejs 24.22.3
+nodejs 26.15.1
 
 pre-commit 4.7.0
 
