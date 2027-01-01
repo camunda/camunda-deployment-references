@@ -39,9 +39,20 @@ variable "db_subnet_address_prefix" {
 }
 
 variable "api_server_authorized_ranges" {
-  description = "CIDR ranges authorized to access the Kubernetes API server"
+  description = "DEPRECATED: unused. Set api_server_authorized_ranges on the aks module instead."
   type        = string
-  default     = "*" # Allow all for testing, but in production use specific CIDR ranges
+  default     = "*"
+}
+
+variable "https_source_address_prefixes" {
+  description = "Source address prefixes for HTTPS to the AKS subnet; [\"*\"] allows all."
+  type        = list(string)
+  default     = ["*"]
+
+  validation {
+    condition     = length(var.https_source_address_prefixes) > 0 && (!contains(var.https_source_address_prefixes, "*") || length(var.https_source_address_prefixes) == 1)
+    error_message = "Provide at least one source prefix; '*' cannot be combined with other prefixes."
+  }
 }
 
 variable "tags" {
