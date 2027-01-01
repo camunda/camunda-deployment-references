@@ -2005,6 +2005,10 @@
     {
       "version": "19.0.0-debian-12-r0",
       "newDigest": "sha256:1b0da512037152cfb98ce65a8137dbdd591a12e61d4acc9a990bb9076f97bbad"
+    },
+    {
+      "version": "19.0.0-debian-12-r1",
+      "newDigest": "sha256:24d5263e3c73441c79b10d4adc23043eaad5b284fc42bb793f2bae4a3f6de4d2"
     }
   ]
 }
