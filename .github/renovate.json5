@@ -15,6 +15,28 @@
   // three now use. See MAINTENANCE.md, "Release duty".
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["github>camunda/infraex-common-config:default.json5"],
+  // Overrides the preset, which ignores smx-misc[bot] so that Renovate keeps
+  // rebasing a branch after `internal_global_maintenance.yml` and the lint
+  // auto-fix have committed to it. Here that sets off a push loop.
+  //
+  // Each bot push moves the branch away from the SHA Renovate cached, so its
+  // next run recomputes the branch. Renovate always rebuilds a branch as one
+  // commit on top of the base branch, and that commit cannot hold the
+  // regenerated golden files and READMEs. It differs from the branch, so
+  // Renovate force-pushes it, which drops the bot commits. The maintenance
+  // workflow commits them again, and the cycle restarts. In December 2026
+  // `renovate/stable/8.10-patch-patch-grouped` saw a force push roughly every
+  // 40 minutes, each time with the same tree. Every push started the cloud
+  // suites again.
+  //
+  // Not ignored, a bot commit marks the branch as edited, and Renovate leaves
+  // it alone. Each update then costs one Renovate push and the bot commits
+  // after it. To pull newer versions into an open pull request, tick its
+  // rebase checkbox: Renovate rebuilds the branch once, and the bot commits once.
+  //
+  // gitIgnoredAuthors is not a mergeable option: this list replaces the
+  // preset's instead of being added to it.
+  gitIgnoredAuthors: [],
   packageRules: [
     {
       // The Keycloak operator manifests and the Keycloak server image have to be the same
