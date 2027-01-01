@@ -36,3 +36,9 @@ variable "prefix" {
   description = "The prefix to use for names of resources"
   default     = "camunda"
 }
+
+variable "internal_load_balancers" {
+  type        = bool
+  description = "Use private subnets for internal application and gRPC load balancers. Changing this setting replaces the load balancers."
+  default     = false
+}

@@ -36,6 +36,12 @@ variable "cidr_blocks" {
   description = "The CIDR block to use for the VPC"
 }
 
+variable "internal_load_balancers" {
+  type        = bool
+  description = "Use private subnets for internal application and gRPC load balancers. Changing this setting replaces the load balancers."
+  default     = false
+}
+
 ################################################################
 #                      Security Options                        #
 ################################################################
