@@ -29,7 +29,7 @@ variable "engine_version" {
   description = "Aurora engine version. Must match the version of the global cluster."
   type        = string
   # renovate: datasource=custom.aurora-pg-camunda depName=aurora-postgresql versioning=loose
-  default = "18.6"
+  default = "18.7"
 }
 
 variable "auto_minor_version_upgrade" {
